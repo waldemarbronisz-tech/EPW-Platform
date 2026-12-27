@@ -6,6 +6,17 @@ zostawić.
 
 ---
 
+## Niewydane
+
+- **EPW Connect** — obce urządzenia (falownik, licznik, magazyn, pompa
+  ciepła) przez Modbus RTU/TCP, SunSpec, MQTT i REST jako tagi `Ext.*`.
+- **Energy Manager** — bilans, nadwyżka z PV, rezerwa magazynu, limit mocy,
+  harmonogramy; strona **Energia** w panelu.
+- Oba wyłączone, dopóki nie ma konfiguracji. Sprawdzone na symulatorach,
+  nie na urządzeniach. Opis: `shared/docs/EPW_CONNECT_I_ENERGY.md`.
+
+---
+
 ## 1.0.0 — 2026-09-20
 
 EPW OS 1.0.0 · EPW Studio 1.0.0 · EPW Logic Studio 1.0.0

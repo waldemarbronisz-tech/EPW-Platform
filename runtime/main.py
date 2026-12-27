@@ -393,7 +393,8 @@ def main():
                                    logic_engine=core.logic_engine,
                                    logic_reload_callback=core.reload_logic,
                                    project_reload_callback=core.reload_project,
-                                   controller_backup_core=core)
+                                   controller_backup_core=core,
+                                   connect_manager=core.connect_manager, energy_manager=core.energy_manager)
 
             def rebuild_window():
                 """Tears down and reconstructs the GUI window in place,

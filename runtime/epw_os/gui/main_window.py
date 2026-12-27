@@ -42,7 +42,7 @@ class MainWindow(QMainWindow):
                  startup_issues=None, force_manager=None, forces_changed_signal=None,
                  operating_mode=None, internal_bits=None,
                  logic_engine=None, logic_reload_callback=None, project_reload_callback=None,
-                 controller_backup_core=None):
+                 controller_backup_core=None, connect_manager=None, energy_manager=None):
         super().__init__()
         # EPWCore.reload_logic - the one operation that puts a NEW logic
         # program into the running scan (Project menu). A callback rather
@@ -419,6 +419,7 @@ class MainWindow(QMainWindow):
         from epw_os.gui.pages.page_alarms import PageAlarms
         from epw_os.gui.pages.page_trends import PageTrends
         from epw_os.gui.pages.page_bus_diagnostics import PageBusDiagnostics
+        from epw_os.gui.pages.page_energy import PageEnergy
 
         self.nav_tree = NavTreeWidget()
         self.nav_tree.setFixedWidth(190)
@@ -526,6 +527,9 @@ class MainWindow(QMainWindow):
         if is_feature_enabled(self.enabled_features, "system_topology"):
             self.page_topology = PageSystemTopology(self.tag_manager)
             _add_page("system_topology", self.page_topology)
+
+        self.page_energy = PageEnergy(connect_manager, energy_manager, self.access_manager)
+        _add_page("energy", self.page_energy)
 
         self.page_bus_diagnostics = None
         if is_feature_enabled(self.enabled_features, "bus_diagnostics"):
@@ -709,6 +713,7 @@ class MainWindow(QMainWindow):
         if self.page_trends is not None:
             self.page_trends.shutdown()
         # Bus Diagnostics' own refresh QTimer - same reasoning.
+        self.page_energy.shutdown()
         if self.page_bus_diagnostics is not None:
             self.page_bus_diagnostics.shutdown()
 

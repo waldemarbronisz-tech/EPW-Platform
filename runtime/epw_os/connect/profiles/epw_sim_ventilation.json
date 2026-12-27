@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "epw_sim_ventilation",
+  "manufacturer": "EPW",
+  "model": "SIM-VENT",
+  "category": "VENTILATION",
+  "protocol": "modbus",
+  "source_document": "EPW simulator (runtime/tools/connect_sim.py) - fictitious register map, not a real product",
+  "verified": false,
+  "word_order": "big",
+  "identity": [
+    {
+      "fc": 3,
+      "address": 0,
+      "type": "u16",
+      "equals": 20485
+    }
+  ],
+  "points": [
+    {
+      "point": "VENTILATION.SUPPLY_TEMPERATURE",
+      "fc": 4,
+      "address": 0,
+      "type": "i16",
+      "scale": 0.1
+    },
+    {
+      "point": "VENTILATION.EXTRACT_TEMPERATURE",
+      "fc": 4,
+      "address": 1,
+      "type": "i16",
+      "scale": 0.1
+    },
+    {
+      "point": "VENTILATION.HUMIDITY",
+      "fc": 4,
+      "address": 2,
+      "type": "u16",
+      "scale": 0.1
+    },
+    {
+      "point": "VENTILATION.FAN_SPEED",
+      "fc": 4,
+      "address": 3,
+      "type": "u16",
+      "scale": 1
+    },
+    {
+      "point": "VENTILATION.FILTER_STATUS",
+      "fc": 4,
+      "address": 4,
+      "type": "u16",
+      "scale": 1,
+      "map": {
+        "0": "OK",
+        "1": "REPLACE"
+      }
+    }
+  ]
+}

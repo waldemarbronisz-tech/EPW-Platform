@@ -39,6 +39,10 @@ class EPWCore:
         # the simulator). Declared here so a reload can tell "no bus
         # driver yet" from "a bus driver that has to be stopped first".
         self.modbus_driver = None
+        # EPW CONNECT (third-party devices) and ENERGY MANAGER - built in
+        # startup(), see _configure_connect().
+        self.connect_manager = None
+        self.energy_manager = None
         self.logic_engine = LogicEngine(self.tag_manager)
         self.safety_kernel = SafetyKernel(self.tag_manager)
         # Always starts at User, regardless of who was logged in on a
@@ -281,6 +285,63 @@ class EPWCore:
             self._startup_issue(f"MODBUS_NO_UNIT_ID.{card_id}", "startup.modbus_no_unit_id", {"card": card_id},
                                 f"Card {card_id} has no Modbus unit id in the project - it is not polled.",
                                 priority=2)
+
+    # --- EPW CONNECT / ENERGY MANAGER ----------------------------------------
+
+    def _configure_connect(self):
+        """(Re)builds the connected devices and the energy manager from the
+        project's `connect` / `energy` sections or this controller's own
+        files. Off, and creating nothing, when neither is configured. A
+        fault here is a startup issue, never a controller that does not
+        start."""
+        from epw_os.connect.manager import ConnectManager
+        from epw_os.energy.manager import EnergyManager
+        if self.connect_manager is None:
+            def audit(event_type, actor, detail, success=True):
+                self.audit_logger.record(event_type, actor, detail, success=success)
+
+            def has_level(level, required):
+                return self.api_auth.has_access(level, required)
+
+            def remote_allowed():
+                manager = getattr(self, "operating_mode", None)
+                return manager is None or manager.remote_allowed()
+
+            def simulated():
+                training = getattr(self, "training_mode", None)
+                return self.tag_manager.mode == "SIMULATION MODE" or (training is not None and training.active)
+
+            def busy_ports():
+                bus = self.project_manager.get_modbus_bus()
+                rtu = str(bus.get("transport") or "RTU").upper() == "RTU"
+                return [bus["port"]] if self.modbus_driver is not None and rtu and bus.get("port") else []
+
+            def switch(target, on):
+                record = self.command_manager.request_command_ex(target, "CLOSE" if on else "OPEN",
+                                                                 user="ENERGY MANAGER", source="ENERGY")
+                return record.state not in ("BLOCKED", "FAILED", "TIMEOUT"), record.reason or ""
+
+            self.connect_manager = ConnectManager(self.tag_manager, audit, has_level, remote_allowed, simulated,
+                                                  busy_ports=busy_ports, on_state=self._on_connect_state)
+            self.energy_manager = EnergyManager(self.tag_manager, switch, self.connect_manager.commands.execute,
+                                                audit, has_level, remote_allowed)
+        self.energy_manager.stop()
+        for name, manager in (("connect", self.connect_manager), ("energy", self.energy_manager)):
+            try:
+                manager.configure(self.project_manager.config.get(name))
+            except Exception as e:  # noqa: BLE001 - an optional module must not keep the controller down
+                log.error(f"{name} not configured: {e}", exc_info=True)
+                manager.issues = [f"{type(e).__name__}: {e}"]
+            for i, text in enumerate(manager.issues):
+                self.alarm_manager.trigger_alarm(f"{name.upper()}_CONFIG.{i}", f"EPW {name.upper()}: {text}", priority=2)
+
+    def _on_connect_state(self, device, previous):
+        alarm_id = f"CONNECT_{device.id}"
+        if device.state in ("OFFLINE", "WRONG_DEVICE"):
+            self.alarm_manager.trigger_alarm(alarm_id, f"{device.name}: {device.state} - {device.last_error}",
+                                             source_tag=f"Ext.{device.id}.ONLINE", priority=2)
+        elif device.state == "ONLINE":
+            self.alarm_manager.clear_alarm(alarm_id)
 
     def _driver_id_for_card(self, card_id, entry=None) -> str:
         if card_id in self._modbus_card_ids:
@@ -527,6 +588,8 @@ class EPWCore:
         # conditional preserves EXACTLY the same behavior for both cases,
         # not a new one).
         self.tag_manager.init_simulation_and_cabinet_tags()
+        # Before the logic program is loaded: it may read Ext.* / Energy.*.
+        self._configure_connect()
         # The four legacy simulated cabinet-status devices (Device.OrangePi.
         # Status / .ELA01. / .ADA01. / .Modbus., just seeded above) still
         # expect live comm status - registered here, unconditionally, same
@@ -830,6 +893,11 @@ class EPWCore:
         )
         self.mqtt_manager.set_command_handler(self.remote_commands.handle)
         self.mqtt_manager.start()
+
+        # 7. EPW CONNECT and ENERGY MANAGER: their tags exist since step 1,
+        # polling and deciding begin only when everything above runs.
+        self.connect_manager.start()
+        self.energy_manager.start()
 
         self.is_running = True
         self.lifecycle = "RUNNING"
@@ -1263,6 +1331,11 @@ class EPWCore:
             )
             if self.mqtt_manager is not None:
                 self.mqtt_manager.set_command_handler(self.remote_commands.handle)
+
+        # The project's connect/energy sections and the tags they create.
+        self._configure_connect()
+        self.connect_manager.start()
+        self.energy_manager.start()
 
         # 9. The logic program, last - it reads everything above.
         # reload_logic() re-reads the file itself, which is harmless
@@ -1732,6 +1805,13 @@ class EPWCore:
         # (disabled/library missing/no broker configured).
         if self.mqtt_manager is not None:
             self.mqtt_manager.stop()
+
+        # Before the drivers: the energy manager stops deciding while its
+        # outputs can still be reached, then the connected devices close.
+        if self.energy_manager is not None:
+            self.energy_manager.stop()
+        if self.connect_manager is not None:
+            self.connect_manager.stop()
 
         # A running presentation leaves a threading.Timer scheduled for
         # its next step - stop() cancels it (and restores state) before

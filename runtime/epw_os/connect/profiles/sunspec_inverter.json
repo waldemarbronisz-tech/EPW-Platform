@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "sunspec_inverter",
+  "manufacturer": "SunSpec",
+  "model": "Inverter models 101-103",
+  "category": "PV_INVERTER",
+  "protocol": "sunspec",
+  "source_document": "SunSpec Alliance information models 1 and 101-103 (Modbus)",
+  "verified": false,
+  "points": []
+}
