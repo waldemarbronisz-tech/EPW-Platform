@@ -5,11 +5,23 @@ from epw_os.gui.widgets.industrial_labels import StatusLabel
 from epw_os.gui.widgets.topology_canvas import TopologyCanvas
 from epw_os.gui.table_helpers import set_resizable_columns
 from epw_os.i18n import tr
+from epw_os.gui.pages.topology_model import CORE_NODE_NAME, build_topology
 
 class PageSystemTopology(QWidget):
-    def __init__(self, tag_manager, parent=None):
+    """The device tree, built from the PROJECT (Etap A).
+
+    It used to be four nodes written into this constructor - EPW
+    Controller, ELA-01, ADA-01, EPM-01 - identical on every
+    installation, named after hardware the project need not contain, and
+    unable to show a card it did. The project already knows how the
+    modules hang together (id, model, unit id, bus), so that is drawn.
+    """
+
+    def __init__(self, tag_manager, parent=None, project_manager=None):
         super().__init__(parent)
         self.tag_manager = tag_manager
+        self.project_manager = project_manager
+        self.topology = build_topology(self._project_devices())
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -38,30 +50,7 @@ class PageSystemTopology(QWidget):
         self.tree.setMinimumWidth(250)
         self.tree.setMinimumHeight(100)
 
-        root = QTreeWidgetItem(self.tree, ["ENTRY GATE"])
-        
-        pi = QTreeWidgetItem(root, ["EPW Controller"])
-        QTreeWidgetItem(pi, ["Protection Engine"])
-        QTreeWidgetItem(pi, ["Logic Engine"])
-        QTreeWidgetItem(pi, ["Event Recorder"])
-        QTreeWidgetItem(pi, ["Communication"])
-        QTreeWidgetItem(pi, ["Diagnostics"])
-
-        ela = QTreeWidgetItem(root, ["ELA-01"])
-        QTreeWidgetItem(ela, ["Digital Inputs"])
-        QTreeWidgetItem(ela, ["Diagnostics"])
-        QTreeWidgetItem(ela, ["Firmware"])
-
-        ada = QTreeWidgetItem(root, ["ADA-01"])
-        QTreeWidgetItem(ada, ["Digital Outputs"])
-        QTreeWidgetItem(ada, ["Diagnostics"])
-        QTreeWidgetItem(ada, ["Firmware"])
-
-        epm = QTreeWidgetItem(root, ["EPM-01"])
-        QTreeWidgetItem(epm, ["Measurements"])
-        QTreeWidgetItem(epm, ["Diagnostics"])
-        QTreeWidgetItem(epm, ["Firmware"])
-
+        self._build_tree_from_project()
         self.tree.expandAll()
         self.tree.itemSelectionChanged.connect(self.on_tree_selection_changed)
         left_splitter.addWidget(self.tree)
@@ -126,17 +115,19 @@ class PageSystemTopology(QWidget):
         # placeholder - see SESSION_REPORT.md's WYMAGA DECYZJI section
         # rather than inventing fake-but-plausible telemetry.
         #
-        # "EPM-01" is the one node without a name-matching Device.*.Status
-        # tag - Device.Modbus.Status is the closest real thing (EPM-01 is
-        # this project's Modbus-connected power meter in the default
-        # device set) but it's a protocol/channel status, not literally
-        # "is EPM-01 itself online". Flagged as WYMAGA DECYZJI too.
-        self._device_status_tags = {
-            "EPW Controller": "Device.OrangePi.Status",
-            "ELA-01": "Device.ELA01.Status",
-            "ADA-01": "Device.ADA01.Status",
-            "EPM-01": "Device.Modbus.Status",
-        }
+        # Etap A: the "EPM-01" -> Device.Modbus.Status row is gone. It
+        # showed a PROTOCOL's status under a device's name, because that
+        # device had no status tag of its own - a node reporting someone
+        # else's health, which is the one thing a status column must
+        # never do.
+        #
+        # Every card points at its OWN tag now, Device.<id>.Status, built
+        # from the project. A card whose tag does not exist has no live
+        # status and says so; it does not borrow one.
+        self._device_status_tags = {CORE_NODE_NAME: "Device.OrangePi.Status"}
+        for card in self.topology.all_cards():
+            self._device_status_tags[card.label()] = f"Device.{card.card_id}.Status"
+
         self.tag_manager.tag_changed.connect(self._on_device_status_tag_changed)
         self._seed_device_statuses()
 
@@ -155,7 +146,7 @@ class PageSystemTopology(QWidget):
         # file and in topology_canvas.py.
         NO_DATA = tr("pages.system_topology.no_data")
         self.sim_data = {
-            "EPW Controller": {
+            CORE_NODE_NAME: {
                 "Status": "RUNNING",
                 "CPU Load": NO_DATA,
                 "Memory Usage": NO_DATA,
@@ -217,8 +208,32 @@ class PageSystemTopology(QWidget):
             }
         }
 
-        # Default selection
-        self.tree.setCurrentItem(pi)
+        # Default selection: the CORE node, which is the one node every
+        # installation has. `pi` - the old hardcoded "EPW Controller"
+        # item - went with the hardcoded tree.
+        root = self.tree.topLevelItem(0)
+        if root is not None:
+            self.tree.setCurrentItem(root)
+
+    def _project_devices(self) -> list:
+        """ProjectManager.config["devices"] - one row per (card, kind).
+        An absent project manager (isolated widget tests) is an EMPTY
+        controller, not a default one."""
+        config = getattr(self.project_manager, "config", None)
+        return list(config.get("devices", [])) if isinstance(config, dict) else []
+
+    def _build_tree_from_project(self):
+        """EPW CORE, its buses, and the cards on each - nothing else.
+
+        A controller with no cards gets the CORE node alone. That is the
+        honest picture of an empty project; the four default devices
+        this used to draw were not.
+        """
+        root = QTreeWidgetItem(self.tree, [self.topology.core_name])
+        for bus in self.topology.buses:
+            bus_item = QTreeWidgetItem(root, [bus.label()])
+            for card in bus.cards:
+                QTreeWidgetItem(bus_item, [card.label()])
 
     def _seed_device_statuses(self):
         """Read each Device.*.Status tag's *current* value directly,

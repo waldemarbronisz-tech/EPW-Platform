@@ -33,7 +33,10 @@ from epw_os.i18n import tr
 # device_id (a project-configured one) falls back to showing the id
 # itself - never a fabricated name.
 _DEVICE_DISPLAY_NAMES = {
-    "OrangePi": "Orange Pi",
+    # Etap A: the compute node is EPW CORE, never the brand of the board
+    # inside it. The firmware rules, and swapping the computer must not
+    # rename anybody's screens.
+    "OrangePi": "EPW CORE",
     "ELA01": "ELA-01",
     "ADA01": "ADA-01",
     "Modbus": "Modbus RTU",
