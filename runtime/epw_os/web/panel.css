@@ -1,0 +1,134 @@
+/* EPW OS browser panel - the platform's Win98 / retro-industrial look,
+   values from shared/docs/STUDIO_UI_STANDARD.md (epw_os/core/themes.py
+   "industrial"): two greys, white wells, navy selection, 2 px bevels,
+   Tahoma 11 px. No framework, no fonts or assets from the internet. */
+:root {
+  --window-bg: #C0C0C0;
+  --panel-bg: #D4D0C8;
+  --field-bg: #FFFFFF;
+  --text: #000000;
+  --text-disabled: #808080;
+  --bevel-light: #FFFFFF;
+  --bevel-shadow: #808080;
+  --button-shadow: #404040;
+  --grid-line: #808080;
+  --accent-bg: #000080;
+  --accent-text: #FFFFFF;
+  --state-ok: #008000;
+  --state-alarm: #C00000;
+  --state-warning: #C08000;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  background: var(--window-bg);
+  color: var(--text);
+  font-family: Tahoma, "MS Sans Serif", "Segoe UI", Verdana, "DejaVu Sans", sans-serif;
+  font-size: 11px;
+}
+@media (max-width: 600px) { html, body { font-size: 14px; } }
+button, input, select {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--text);
+}
+.raised {
+  background: var(--panel-bg);
+  border: 2px solid;
+  border-color: var(--bevel-light) var(--bevel-shadow) var(--bevel-shadow) var(--bevel-light);
+}
+.sunken {
+  background: var(--field-bg);
+  border: 2px solid;
+  border-color: var(--bevel-shadow) var(--bevel-light) var(--bevel-light) var(--bevel-shadow);
+}
+button, .button {
+  background: var(--panel-bg);
+  border: 2px solid;
+  border-color: var(--bevel-light) var(--button-shadow) var(--button-shadow) var(--bevel-light);
+  padding: 4px 10px;
+  cursor: pointer;
+  min-height: 24px;
+}
+button:active { border-color: var(--button-shadow) var(--bevel-light) var(--bevel-light) var(--button-shadow); padding: 5px 9px 3px 11px; }
+button:disabled { color: var(--text-disabled); cursor: default; }
+button.primary { font-weight: bold; }
+input[type=text], input[type=password], select {
+  background: var(--field-bg);
+  border: 2px solid;
+  border-color: var(--bevel-shadow) var(--bevel-light) var(--bevel-light) var(--bevel-shadow);
+  padding: 3px 4px;
+  min-height: 24px;
+}
+.page-header {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: bold;
+  padding: 5px;
+}
+.section-header {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: bold;
+  padding: 2px 5px;
+  margin: 10px 0 4px;
+}
+#app { display: flex; min-height: 100vh; }
+#nav {
+  width: 150px;
+  flex: 0 0 150px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#nav button { text-align: left; width: 100%; }
+#nav button.active { background: var(--accent-bg); color: var(--accent-text); }
+#nav .spacer { flex: 1; }
+#main { flex: 1; padding: 6px; min-width: 0; }
+#status {
+  margin-top: 6px;
+  padding: 3px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+#status .warn { color: var(--state-alarm); font-weight: bold; }
+.cards { display: flex; flex-wrap: wrap; gap: 8px; }
+.card { flex: 1 1 260px; padding: 6px 8px; }
+.card h3 { margin: 0 0 4px; font-size: 12px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; }
+.kv .k { color: var(--button-shadow); }
+table { border-collapse: collapse; width: 100%; background: var(--field-bg); }
+th, td { border: 1px solid var(--grid-line); padding: 3px 6px; text-align: left; vertical-align: middle; }
+th { background: var(--panel-bg); font-weight: bold; }
+td.num, .mono { font-family: Consolas, "Courier New", "DejaVu Sans Mono", monospace; font-size: 12px; text-align: right; }
+.ok { color: var(--state-ok); font-weight: bold; }
+.alarm { color: var(--state-alarm); font-weight: bold; }
+.warning { color: var(--state-warning); font-weight: bold; }
+.muted { color: var(--text-disabled); }
+.lamp { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--button-shadow); vertical-align: middle; margin-right: 6px; background: var(--window-bg); }
+.lamp.on { background: #00C000; }
+.lamp.off { background: #404040; }
+.lamp.bad { background: var(--state-alarm); }
+.table-wrap { overflow-x: auto; }
+#login-screen { max-width: 360px; margin: 60px auto; padding: 0; }
+#login-screen form { padding: 12px; display: grid; gap: 8px; }
+#login-screen label { display: grid; gap: 2px; }
+#message { margin: 6px 0; padding: 4px 6px; min-height: 20px; }
+#message.error { color: var(--state-alarm); font-weight: bold; }
+#message.okmsg { color: var(--state-ok); font-weight: bold; }
+.hidden { display: none !important; }
+.row-actions button { margin-right: 4px; }
+@media (max-width: 600px) {
+  #app { flex-direction: column; }
+  #nav { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; }
+  #nav button { width: auto; flex: 1 1 30%; text-align: center; }
+  #nav .spacer { display: none; }
+  .card { flex: 1 1 100%; }
+  th, td { padding: 6px 4px; }
+  button { min-height: 32px; }
+}

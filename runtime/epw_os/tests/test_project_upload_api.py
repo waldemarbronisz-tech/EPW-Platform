@@ -106,8 +106,8 @@ def _operator(core):
 
 def test_project_header_and_settings_carry_the_settings_hash(client):
     http, core, path = client
-    header = http.get("/api/v1/project").json()
-    settings = http.get("/api/v1/project/settings").json()
+    header = http.get("/api/v1/project", headers=_operator(core)).json()
+    settings = http.get("/api/v1/project/settings", headers=_operator(core)).json()
     expected = pf.settings_hash(pf.read_project(path).project)
     assert header["revision"] == 1 and header["settings_hash"] == expected
     assert settings["loaded"] and settings["revision"] == 1 and settings["settings_hash"] == expected

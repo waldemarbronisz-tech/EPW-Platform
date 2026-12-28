@@ -72,12 +72,12 @@ def test_core_reads_devices_guards_writes_and_reloads(core):
     assert client.post("/api/v1/connect/devices/PC1/command", json=body, headers=eng).json()["result"] == "OK"
     assert writes == [(HP, "register", 11, 500)]
 
-    status = client.get("/api/v1/connect").json()
+    status = client.get("/api/v1/connect", headers=op).json()
     assert {d["id"]: d["state"] for d in status["devices"]} == {"PV1": "ONLINE", "MET": "ONLINE", "PC1": "ONLINE"}
     assert client.get("/api/v1/connect/config").status_code == 401
     assert client.get("/api/v1/connect/config", headers=eng).json()["devices"][0]["id"] == "PV1"
-    assert client.get("/api/v1/connect/devices/none/values").status_code == 404
-    assert len(client.get("/api/v1/connect/profiles").json()) >= 6
+    assert client.get("/api/v1/connect/devices/none/values", headers=op).status_code == 404
+    assert len(client.get("/api/v1/connect/profiles", headers=op).json()) >= 6
     assert client.post("/api/v1/connect/profiles", json={"schema": 1}, headers=eng).status_code == 400
 
     core.operating_mode.set_control_place("LOCAL", "panel", "Operator")
@@ -90,7 +90,7 @@ def test_core_reads_devices_guards_writes_and_reloads(core):
     core.energy_manager.loads["HEATER"].changed = 0
     assert client.post("/api/v1/energy/loads/HEATER", json={"value": True}, headers=op).status_code == 200
     assert wait(lambda: tags.get_value("ADA01.DO.5") is True or core.energy_manager.loads["HEATER"].error)
-    heater = client.get("/api/v1/energy").json()["loads"][0]
+    heater = client.get("/api/v1/energy", headers=op).json()["loads"][0]
     assert heater["on"] is True and heater["error"] == "", heater
     assert any(e.event_type == "ENERGY_LOAD_MANUAL" and e.actor == "API:Operator" for e in core.audit_logger.query(50))
 

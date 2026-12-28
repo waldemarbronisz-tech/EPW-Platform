@@ -10,6 +10,7 @@ tutaj dotyczy wszystkich trzech części platformy i wymaga uzgodnienia.
 | `PROJEKT_EPW_ZADANIA.md` | Jak runtime czyta `projekt.epw`, na czym opiera się kontrola składu, zadania do zgłoszenia i dług |
 | `MODULE_REGISTER_MAP.md` | Mapa rejestrów modułów ADA-16 i KARIS-8 (propozycja, kontrakt dla firmware); kod: `shared/module_catalog.py` |
 | `CORE01_BOARD.md` | Płyta CORE01 rev. D w EPW OS: piny, układy, watchdog, zasilanie, czujniki, diody (propozycja, niesprawdzone na sprzęcie) |
+| `REMOTE_ACCESS.md` | Dostęp zdalny: konta i trzy drogi wejścia, logowanie na odczytach, nasłuch i VPN, panel w przeglądarce |
 | `RUNTIME_CONTRACT.md` | Kontrakt między edytorem ekranów a runtime'em |
 | `REJESTR_UZUPELNIENIE.md` | Pełna lista sygnałów wystawianych przez runtime |
 | `PL_TERMINOLOGIA_DO_PRZEGLADU.md` | Terminologia polska do ujednolicenia |

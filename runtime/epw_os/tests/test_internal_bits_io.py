@@ -201,7 +201,8 @@ def test_rest_and_mqtt_reach_a_bit_only_where_the_project_allows_it(tmp_path):
     assert response.status_code == 403 and "not enabled" in response.json()["detail"]["reason"]
     assert tags.get_value("M.START") is False
     # ZDALNY allows remote writers at Operator
-    assert http.post("/api/v1/bits/M.ZDALNY", json={"value": True}).status_code == 403          # no token
+    # Etap 4: without any login the request never reaches the gate - 401 (it used to be the gate's 403).
+    assert http.post("/api/v1/bits/M.ZDALNY", json={"value": True}).status_code == 401          # no token
     assert http.post("/api/v1/bits/M.ZDALNY", json={"value": True}, headers=operator).json()["value"] is True
     assert tags.get_value("M.ZDALNY") is True
     # NASTAWA allows remote writers, but at Engineer

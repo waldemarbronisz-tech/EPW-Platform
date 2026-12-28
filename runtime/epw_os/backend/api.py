@@ -53,9 +53,21 @@ import threading
 import time
 
 from epw_os.core.access_manager import AccessLevel
+from epw_os.core.web_accounts import COOKIE_NAME
 
-app = FastAPI(title="EPW OS API")
+# No interactive docs and no OpenAPI document: etap 4 ("logowanie także na
+# odczytach, bez wyjątków poza prostym /health") - the API's own
+# description of itself is not served to an anonymous caller either.
+app = FastAPI(title="EPW OS API", docs_url=None, redoc_url=None, openapi_url=None)
 logger = logging.getLogger("API")
+
+# Headers a reverse proxy adds. A request carrying any of them did NOT come
+# from this controller itself even when its socket peer is 127.0.0.1 -
+# `tailscale serve`, nginx and friends all connect from the loopback
+# interface. Such a request is never treated as local (etap 4).
+PROXY_HEADERS = ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "forwarded", "via",
+                 "tailscale-user-login", "tailscale-user-name")
+_LOCAL_ADDRESSES = ("127.0.0.1", "::1", "localhost")
 
 
 # Models
@@ -94,35 +106,137 @@ def get_core(request: Request):
     return request.app.state.core
 
 
-def _require_operator(core=Depends(get_core), authorization: Optional[str] = Header(None)) -> str:
+class Identity(str):
+    """Who a request is - a str whose VALUE is the access level (so every
+    existing `level` comparison and `level.actor` keeps working) with
+    the person behind it attached, when there is one:
+
+      kind      "session"     a person at a browser (password + cookie)
+                "user_token"  a person's own remote token (Home Assistant)
+                "level_token" a machine with a per-level token (Studio)
+                "local"       anonymous read from the controller itself,
+                              allowed only by api.open_local_reads
+      user_id   the project's user id, or None for a machine
+      name      the person's name, or None
+      actor     what the audit trail records: "WEB:Jan Kowalski",
+                "API:Jan Kowalski", "API:Engineer", "LOCAL:User" - a name
+                whenever a person is known (etap 4: "kto, nie API:poziom")."""
+
+    def __new__(cls, level: str, kind: str = "level_token", user_id=None, name=None):
+        obj = str.__new__(cls, level)
+        obj.kind = kind
+        obj.user_id = user_id
+        obj.name = name
+        prefix = {"session": "WEB", "user_token": "API", "level_token": "API", "local": "LOCAL"}.get(kind, "API")
+        obj.actor = f"{prefix}:{name}" if name else f"{prefix}:{level}"
+        return obj
+
+    @property
+    def level(self) -> str:
+        return str(self)
+
+
+def _bearer(authorization: Optional[str]) -> Optional[str]:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return None
+
+
+def _identify(core, request: Optional[Request], authorization: Optional[str]) -> Optional[Identity]:
+    """The three ways in, in order: a browser session cookie, a person's
+    remote token, a machine's level token. None = nobody."""
+    if request is not None:
+        token = request.cookies.get(COOKIE_NAME)
+        accounts = getattr(core, "web_accounts", None)
+        if token and accounts is not None:
+            user = accounts.resolve_session(token)
+            if user is not None:
+                return Identity(user["level"], "session", user["id"], user.get("name") or user["id"])
+    token = _bearer(authorization)
+    if token:
+        access = getattr(core, "access_manager", None)
+        resolve_user = getattr(access, "resolve_remote_token", None)
+        user = resolve_user(token) if callable(resolve_user) else None
+        if user is not None:
+            return Identity(user["level"], "user_token", user["id"], user.get("name") or user["id"])
+        level = core.api_auth.resolve_level(token)
+        if level:
+            return Identity(level, "level_token")
+    return None
+
+
+def _client_host(request: Optional[Request]) -> str:
+    client = getattr(request, "client", None) if request is not None else None
+    return (client.host if client else "") or ""
+
+
+def _is_proxied(request: Optional[Request]) -> bool:
+    if request is None:
+        return False
+    return any(name in request.headers for name in PROXY_HEADERS)
+
+
+def _from_controller_itself(request: Optional[Request]) -> bool:
+    """A request from this very machine, not relayed by a proxy."""
+    return _client_host(request) in _LOCAL_ADDRESSES and not _is_proxied(request)
+
+
+def _open_local_reads(core) -> bool:
+    pm = getattr(core, "project_manager", None)
+    getter = getattr(pm, "get_api_settings", None)
+    settings = getter() if callable(getter) else {}
+    return bool((settings or {}).get("open_local_reads", False))
+
+
+def _require_reader(request: Request, core=Depends(get_core), authorization: Optional[str] = Header(None)) -> Identity:
+    """Etap 4: every read needs a login - a session, a person's token or a
+    machine's token - with one exception, /api/v1/health, which carries
+    no installation data. The controller's own setting
+    api.open_local_reads (controller.local.json) lets reads from the
+    controller ITSELF stay open; a request relayed by a proxy (`tailscale
+    serve` and the like arrive from 127.0.0.1 too) is recognised by its
+    headers and still has to log in. 401, not audited: a read refused is
+    noise, not an attack worth a register entry."""
+    identity = _identify(core, request, authorization)
+    if identity is not None:
+        return identity
+    if _open_local_reads(core) and _from_controller_itself(request):
+        return Identity(AccessLevel.USER, "local")
+    raise HTTPException(status_code=401, detail="Login required: a session, a user token or an API token "
+                                                "(Authorization: Bearer <token>).")
+
+
+def _require_operator(request: Request, core=Depends(get_core), authorization: Optional[str] = Header(None)) -> Identity:
     """FastAPI dependency gating any state-changing endpoint (today:
     POST /api/v1/commands) at Operator or above - the same rule
     mv_control.md documents for the GUI's own Force buttons ("User nie
-    steruje. Kropka" - GRANICE). The level comes ENTIRELY from
-    core.api_auth.resolve_level(token); a missing, malformed, or
-    unrecognized token resolves to None/User, exactly like an operator
-    who never entered a PIN on the physical HMI. Every rejection here
-    - not just a missing header, but also a valid-but-insufficient
-    token, should one ever exist for a level below Operator - is logged
-    to the audit trail as a failed authentication (Task, DOWOD:
-    "nieudane proby uwierzytelnienia trafiaja do dziennika
-    audytowego"), with the level actually resolved (or None) as the
-    recorded actor - never a client-supplied name."""
-    return _resolve_or_reject(core, authorization, AccessLevel.OPERATOR, "POST /api/v1/commands")
+    steruje. Kropka" - GRANICE). The identity comes ENTIRELY from what the
+    request presents (a session, a person's token, a level token - see
+    _identify()); a missing, malformed, or unrecognized credential is
+    nobody, exactly like an operator who never entered a PIN on the
+    physical HMI. Every rejection here - not just a missing header, but
+    also a valid-but-insufficient identity - is logged to the audit
+    trail as a failed authentication (Task, DOWOD: "nieudane proby
+    uwierzytelnienia trafiaja do dziennika audytowego"), with the
+    identity actually resolved (or none) as the recorded actor - never a
+    client-supplied name."""
+    return _resolve_or_reject(core, authorization, AccessLevel.OPERATOR, "POST /api/v1/commands", request=request)
 
 
-def _require_engineer(core=Depends(get_core), authorization: Optional[str] = Header(None)) -> str:
+def _require_engineer(request: Request, core=Depends(get_core), authorization: Optional[str] = Header(None)) -> Identity:
     """Engineer gate for the project endpoints (task "wysyłanie projektu
     na sterownik przez REST": "tokenu na poziomie Engineer") - the same
     rule the panel's own File > Open (install) applies."""
-    return _resolve_or_reject(core, authorization, AccessLevel.ENGINEER, "project install/download")
+    return _resolve_or_reject(core, authorization, AccessLevel.ENGINEER, "project install/download", request=request)
 
 
-def _require_engineer_readonly(core=Depends(get_core), authorization: Optional[str] = Header(None)) -> str:
-    """Engineer token, but nothing changes on the controller (a force
+def _require_engineer_readonly(request: Request, core=Depends(get_core),
+                               authorization: Optional[str] = Header(None)) -> Identity:
+    """Engineer, but nothing changes on the controller (a force
     heartbeat keeps what is held; inspecting a backup applies nothing) -
     allowed in LOCAL control too."""
-    return _resolve_or_reject(core, authorization, AccessLevel.ENGINEER, "engineer read", changes_state=False)
+    return _resolve_or_reject(core, authorization, AccessLevel.ENGINEER, "engineer read", changes_state=False,
+                              request=request)
 
 
 def _refuse_if_local(core, what: str):
@@ -144,15 +258,14 @@ def _refuse_if_local(core, what: str):
     })
 
 
-def _resolve_or_reject(core, authorization, required_level, what: str, changes_state: bool = True) -> str:
+def _resolve_or_reject(core, authorization, required_level, what: str, changes_state: bool = True,
+                       request: Optional[Request] = None) -> Identity:
     if changes_state:
         _refuse_if_local(core, what)
-    token = None
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization[7:].strip()
-    level = core.api_auth.resolve_level(token)
+    identity = _identify(core, request, authorization)
+    level = str(identity) if identity is not None else None
     if not core.api_auth.has_access(level, required_level):
-        actor = f"API:{level}" if level else "API (no/invalid token)"
+        actor = identity.actor if identity is not None else "API (no/invalid token)"
         if core.audit_logger is not None:
             core.audit_logger.record(
                 "API_AUTH_FAILED", actor,
@@ -160,12 +273,13 @@ def _resolve_or_reject(core, authorization, required_level, what: str, changes_s
             )
         raise HTTPException(
             status_code=401,
-            detail=f"Valid {required_level} (or higher) API token required (Authorization: Bearer <token>)",
+            detail=f"{required_level} (or higher) level required - sign in, or present a token "
+                   f"(Authorization: Bearer <token>)",
         )
     note = getattr(core, "note_api_access", None)
     if callable(note):
         note(level)        # the CORE board's STUDIO LED: an authenticated engineering link is live
-    return level
+    return identity
 
 
 @app.get("/api/v1/health")
@@ -178,7 +292,7 @@ def get_health(core=Depends(get_core)):
 
 
 @app.get("/api/v1/logic")
-def get_logic(core=Depends(get_core)):
+def get_logic(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """What the logic program is doing right now: whether a program is
     loaded at all, whether the scan is running, its cycle time, how many
     scans it has run, the longest one, which outputs it drives and why it
@@ -201,7 +315,7 @@ def reload_logic(core=Depends(get_core), level: str = Depends(_require_engineer)
     """Puts the project's current logic program into the scan without
     restarting the controller (Engineer token, audited) - see
     EPWCore.reload_logic()."""
-    result = core.reload_logic(actor=f"API:{level}", level=None)
+    result = core.reload_logic(actor=level.actor, level=None)
     if not result["success"]:
         raise HTTPException(status_code=409, detail={"error": "logic_reload_failed",
                                                      "reason": result["reason"],
@@ -210,7 +324,7 @@ def reload_logic(core=Depends(get_core), level: str = Depends(_require_engineer)
 
 
 @app.get("/api/v1/tags")
-def get_tags(core=Depends(get_core), prefix: Optional[str] = None):
+def get_tags(core=Depends(get_core), reader: Identity = Depends(_require_reader), prefix: Optional[str] = None):
     """Returns current tag values and qualities. BLAD 2 fix: this used
     to iterate a hardcoded empty list and always return [] - now reads
     the real TagManager. Optional "?prefix=" narrows the result to tag
@@ -234,7 +348,7 @@ def get_tags(core=Depends(get_core), prefix: Optional[str] = None):
 
 
 @app.get("/api/v1/tags/export")
-def export_tags(core=Depends(get_core)):
+def export_tags(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """Signal (tag) list export for Logic Studio/Synoptic Editor (Task:
     "eksport listy wszystkich tagow systemowych do pliku... Eksport
     przez REST API... zeby Logic Studio moglo pobrac ja bez plikow, gdy
@@ -251,7 +365,7 @@ def export_tags(core=Depends(get_core)):
 
 
 @app.get("/api/v1/tags/{tag_name}")
-def get_tag(tag_name: str, core=Depends(get_core)):
+def get_tag(tag_name: str, core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """Returns a specific tag."""
     tag = core.tag_manager.get_tag(tag_name)
     if not tag:
@@ -266,7 +380,7 @@ def get_tag(tag_name: str, core=Depends(get_core)):
 
 
 @app.get("/api/v1/alarms")
-def get_alarms(core=Depends(get_core)):
+def get_alarms(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """Returns all active alarms."""
     return [
         {
@@ -281,7 +395,7 @@ def get_alarms(core=Depends(get_core)):
 
 
 @app.get("/api/v1/project")
-def get_project(core=Depends(get_core)):
+def get_project(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """Which project this controller runs and which revision of it (task
     "runtime czyta projekt.epw", 5.2): name, description, author, dates,
     `revision`, `modified_by` ("studio" or "panel"), the module
@@ -304,7 +418,7 @@ def issue_command(cmd: CommandRequest, core=Depends(get_core), level: str = Depe
     request body claims (BLAD 1 - GRANICE: "dziennik audytowy ma
     zapisywac tozsamosc USTALONA przez system, a nie podawana w
     zapytaniu")."""
-    actor = f"API:{level}"
+    actor = level.actor
     record = core.command_manager.request_command_ex(cmd.device_tag, cmd.command, user=actor, source="API")
     success = record.state not in ("BLOCKED", "FAILED")
 
@@ -332,7 +446,7 @@ def issue_command(cmd: CommandRequest, core=Depends(get_core), level: str = Depe
 # --- the project file itself (task "wysyłanie projektu na sterownik przez REST") ----
 
 @app.get("/api/v1/project/settings")
-def get_project_settings(core=Depends(get_core)):
+def get_project_settings(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """The controller's settings as {path: value} plus the header's
     revision/settings_hash - what Studio diffs against its own project
     before sending, to show "tu 25 A, tam 40 A" instead of overwriting
@@ -357,7 +471,7 @@ def download_project_file(core=Depends(get_core), level: str = Depends(_require_
     if payload is None:
         raise HTTPException(status_code=404, detail="This controller has no projekt.epw.")
     if core.audit_logger is not None:
-        core.audit_logger.record("API_PROJECT_DOWNLOADED", f"API:{level}", core.project_manager.project_file,
+        core.audit_logger.record("API_PROJECT_DOWNLOADED", level.actor, core.project_manager.project_file,
                                  success=True)
     return Response(content=payload, media_type="application/gzip",
                     headers={"Content-Disposition": 'attachment; filename="projekt.epw"'})
@@ -371,7 +485,7 @@ def _forces_body(manager) -> dict:
 
 
 @app.get("/api/v1/forces")
-def get_forces(core=Depends(get_core)):
+def get_forces(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """Every active force - what Studio marks and what the panel's own
     indicator counts. Read-only, unauthenticated like the other views:
     a force is deliberately visible to everyone."""
@@ -389,7 +503,7 @@ def set_force(body: ForceRequest, core=Depends(get_core), level: str = Depends(_
     manager = getattr(core, "force_manager", None)
     if manager is None:
         raise HTTPException(status_code=404, detail="Forcing is not available on this controller.")
-    ok, reason = manager.force(body.tag, body.value, actor=f"API:{level}")
+    ok, reason = manager.force(body.tag, body.value, actor=level.actor)
     if not ok:
         raise HTTPException(status_code=403, detail={"error": "force_refused", "reason": reason})
     return {"forced": True, "tag": body.tag, "value": body.value, **_forces_body(manager)}
@@ -397,20 +511,18 @@ def set_force(body: ForceRequest, core=Depends(get_core), level: str = Depends(_
 
 @app.post("/api/v1/bits/{bit_id}")
 def write_internal_bit(bit_id: str, body: BitWriteRequest, core=Depends(get_core),
-                       authorization: Optional[str] = Header(None)):
+                       reader: Identity = Depends(_require_reader)):
     """Sets an internal IN bit from outside the logic (internal bits
     IN/OUT). The gate decides: the bit must be IN, the project must
-    allow remote writes to it, and the token's level must reach what the
-    bit demands. Every write and refusal is audited by the gate."""
+    allow remote writes to it, and the caller's level must reach what the
+    bit demands. Every write and refusal is audited by the gate - with
+    the person's name when one is signed in."""
     _refuse_if_local(core, f"POST /api/v1/bits/{bit_id}")
     gate = getattr(core, "internal_bits", None)
     if gate is None:
         raise HTTPException(status_code=404, detail="Internal bits are not available on this controller.")
-    token = None
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization[7:].strip()
-    level = core.api_auth.resolve_level(token)
-    ok, reason = gate.write(bit_id, body.value, actor=level or "no token", source="REST", level=level)
+    level = None if reader.kind == "local" else str(reader)
+    ok, reason = gate.write(bit_id, body.value, actor=reader.actor, source="REST", level=level)
     if not ok:
         raise HTTPException(status_code=403, detail={"error": "bit_write_refused", "reason": reason})
     tag = core.tag_manager.get_tag(bit_id)
@@ -432,7 +544,7 @@ def force_heartbeat(core=Depends(get_core), level: str = Depends(_require_engine
 @app.delete("/api/v1/forces/{tag_name}")
 def release_force(tag_name: str, core=Depends(get_core), level: str = Depends(_require_engineer)):
     manager = getattr(core, "force_manager", None)
-    if manager is None or not manager.release(tag_name, actor=f"API:{level}"):
+    if manager is None or not manager.release(tag_name, actor=level.actor):
         raise HTTPException(status_code=404, detail=f"{tag_name} is not forced.")
     return {"released": True, "tag": tag_name, **_forces_body(manager)}
 
@@ -443,14 +555,14 @@ def release_all_forces(core=Depends(get_core), level: str = Depends(_require_eng
     manager = getattr(core, "force_manager", None)
     if manager is None:
         raise HTTPException(status_code=404, detail="Forcing is not available on this controller.")
-    count = manager.release_all(actor=f"API:{level}", reason="released from Studio")
+    count = manager.release_all(actor=level.actor, reason="released from Studio")
     return {"released": count, **_forces_body(manager)}
 
 
 # --- the operating mode (MODE.* / REQ.MODE.*, core/operating_mode.py) ----------------------
 
 @app.get("/api/v1/control-place")
-def get_control_place(core=Depends(get_core)):
+def get_control_place(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """LOCAL or REMOTE - whether this link may change anything right now.
     Set from the panel only; this endpoint is read-only by design."""
     manager = getattr(core, "operating_mode", None)
@@ -459,7 +571,7 @@ def get_control_place(core=Depends(get_core)):
 
 
 @app.get("/api/v1/mode")
-def get_operating_mode(core=Depends(get_core)):
+def get_operating_mode(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """The controller's operating mode, the modes it knows and the level
     each one needs - the same table the panel and the logic use."""
     from epw_os.core import operating_mode as modes
@@ -469,7 +581,8 @@ def get_operating_mode(core=Depends(get_core)):
 
 
 @app.post("/api/v1/mode")
-def set_operating_mode(body: ModeRequest, core=Depends(get_core), authorization: Optional[str] = Header(None)):
+def set_operating_mode(body: ModeRequest, request: Request, core=Depends(get_core),
+                       authorization: Optional[str] = Header(None)):
     """Changes the operating mode. The level the token resolves to must
     reach what the mode demands (Operator for NORMAL/AUTO/MANUAL/
     EMERGENCY, Engineer for SERVICE/MAINTENANCE/TEST) - refusals are
@@ -481,8 +594,9 @@ def set_operating_mode(body: ModeRequest, core=Depends(get_core), authorization:
     if body.mode not in modes.MODES:
         raise HTTPException(status_code=400, detail={"error": "unknown_mode", "mode": body.mode,
                                                      "modes": list(modes.MODES)})
-    level = _resolve_or_reject(core, authorization, modes.REQUIRED_LEVEL[body.mode], f"POST /api/v1/mode {body.mode}")
-    ok, reason = manager.set_mode(body.mode, actor=f"API:{level}", level=level)
+    level = _resolve_or_reject(core, authorization, modes.REQUIRED_LEVEL[body.mode], f"POST /api/v1/mode {body.mode}",
+                               request=request)
+    ok, reason = manager.set_mode(body.mode, actor=level.actor, level=str(level))
     if not ok:
         raise HTTPException(status_code=403, detail={"error": "mode_refused", "reason": reason})
     return {"mode": manager.mode}
@@ -491,7 +605,7 @@ def set_operating_mode(body: ModeRequest, core=Depends(get_core), authorization:
 # --- protection tests (SPEC "Wymuszanie stanów - Powiązanie": the internal Omicron) --------
 
 @app.get("/api/v1/protection-tests")
-def list_protection_tests(core=Depends(get_core)):
+def list_protection_tests(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """Every report kept on the controller, the test in progress and what
     can be tested (process protections, commandable apparatuses)."""
     runner = getattr(core, "protection_tests", None)
@@ -509,7 +623,7 @@ def start_protection_test(body: ProtectionTestRequest, core=Depends(get_core),
     runner = getattr(core, "protection_tests", None)
     if runner is None:
         raise HTTPException(status_code=404, detail="Protection tests are not available on this controller.")
-    actor = f"API:{level}"
+    actor = level.actor
     if body.kind == "process":
         report = runner.start_process_test(body.id, actor=actor)
     elif body.kind == "apparatus":
@@ -522,7 +636,7 @@ def start_protection_test(body: ProtectionTestRequest, core=Depends(get_core),
 
 
 @app.get("/api/v1/protection-tests/{test_id}")
-def get_protection_test(test_id: str, core=Depends(get_core)):
+def get_protection_test(test_id: str, core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     runner = getattr(core, "protection_tests", None)
     report = runner.get(test_id) if runner is not None else None
     if report is None:
@@ -545,7 +659,7 @@ def get_controller_backup(core=Depends(get_core), level: str = Depends(_require_
     See core/controller_backup.py.
 
     Engineer token, audited."""
-    actor = f"API:{level}"
+    actor = level.actor
     try:
         data = core.backup_bundle(actor=actor, level=None)
     except PermissionError as e:
@@ -586,7 +700,7 @@ async def restore_controller(request: Request, restore_audit: bool = False,
 
     The answer carries `checklist`: the secrets nobody can restore for
     you, by name. Engineer token, audited."""
-    actor = f"API:{level}"
+    actor = level.actor
     payload = await request.body()
     if not payload:
         raise HTTPException(status_code=400, detail={"error": "empty_body"})
@@ -600,7 +714,7 @@ async def restore_controller(request: Request, restore_audit: bool = False,
 
 
 @app.get("/api/v1/controller/settings")
-def get_controller_settings(core=Depends(get_core)):
+def get_controller_settings(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """What stays on THIS controller and is not in the project
     (controller.local.json: language, REST host/port, retentions, the
     database size warning, the I/O driver, file paths) - read-only, so
@@ -616,7 +730,7 @@ def get_controller_settings(core=Depends(get_core)):
 
 
 @app.get("/api/v1/counters")
-def get_switching_counters(core=Depends(get_core)):
+def get_switching_counters(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     """Every switching counter as the panel shows it (closes, opens,
     closed time, threshold). {"available": false} when the module is
     not in the composition."""
@@ -639,7 +753,7 @@ def reset_switching_counter(tag_name: str, core=Depends(get_core), level: str = 
         raise HTTPException(status_code=404, detail="Switching counters are not in this controller's composition.")
     if tag_name not in manager.get_all_snapshots():
         raise HTTPException(status_code=404, detail=f"No switching counter for {tag_name}.")
-    actor = f"API:{level}"
+    actor = level.actor
     old = manager.reset_counter(tag_name)
     manager.flush_to_project()
     if core.audit_logger is not None:
@@ -673,7 +787,7 @@ async def install_project(request: Request, expected_revision: Optional[int] = N
     install is refused with 409 and the current header, so Studio looks
     again instead of overwriting blind (SPEC "Wersjonowanie": "rozjazd =
     ZATRZYMAĆ SIĘ")."""
-    actor = f"API:{level}"
+    actor = level.actor
     pm = core.project_manager
     header = pm.get_project_header()
     current = header.get("revision")
@@ -728,6 +842,172 @@ async def install_project(request: Request, expected_revision: Optional[int] = N
     return {"installed": True, "path": pm.project_file, "revision": revision, "settings_hash": settings_hash,
             "previous_revision": current, "restart_scheduled": restart_scheduled,
             "reloaded": reloaded, "actor": actor}
+
+
+# --- sessions, accounts, the browser panel (etap 4, "dostęp zdalny") --------------------
+
+class LoginRequest(BaseModel):
+    user: str
+    password: str
+
+
+class PasswordRequest(BaseModel):
+    password: str
+    current_password: Optional[str] = None
+
+
+def _cookie_secure(core) -> bool:
+    pm = getattr(core, "project_manager", None)
+    getter = getattr(pm, "get_api_settings", None)
+    settings = getter() if callable(getter) else {}
+    return bool((settings or {}).get("cookie_secure", False))
+
+
+@app.post("/api/v1/session")
+def open_session(body: LoginRequest, request: Request, response: Response, core=Depends(get_core)):
+    """A person signs in with the password of their account (core/
+    web_accounts.py): on success an HttpOnly session cookie, on failure
+    one and the same 401 whatever the cause (the log has the cause), and
+    an audit entry either way - with the login name as presented, marked
+    as a claim, never as an identity."""
+    accounts = getattr(core, "web_accounts", None)
+    if accounts is None:
+        raise HTTPException(status_code=503, detail="Password sign-in is not available on this controller.")
+    token, user, reason = accounts.login(body.user, body.password, address=_client_host(request))
+    audit = getattr(core, "audit_logger", None)
+    if token is None:
+        if audit is not None:
+            audit.record("WEB_LOGIN_FAILED", f"WEB:claimed {body.user!r}", f"{reason}; from {_client_host(request) or '?'}",
+                         success=False)
+        raise HTTPException(status_code=401, detail="Sign-in refused.")
+    if audit is not None:
+        audit.record("WEB_LOGIN", f"WEB:{user.get('name') or user['id']}", f"from {_client_host(request) or '?'}",
+                     success=True)
+    response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="strict", secure=_cookie_secure(core), path="/")
+    return {"user": user["id"], "name": user.get("name") or user["id"], "level": user["level"],
+            "zones": list(user.get("zones") or [])}
+
+
+@app.get("/api/v1/session")
+def whoami(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
+    """Who this request is - what the panel shows in its corner and what
+    decides which buttons it offers. Never a token, never a hash."""
+    manager = getattr(core, "operating_mode", None)
+    return {"kind": reader.kind, "level": str(reader), "user": reader.user_id, "name": reader.name,
+            "actor": reader.actor, "remote_allowed": bool(manager is None or manager.remote_allowed())}
+
+
+@app.delete("/api/v1/session")
+def close_session(request: Request, response: Response, core=Depends(get_core)):
+    accounts = getattr(core, "web_accounts", None)
+    token = request.cookies.get(COOKIE_NAME)
+    identity = _identify(core, request, None)
+    if identity is None:
+        raise HTTPException(status_code=401, detail="No session to close.")
+    if accounts is not None and accounts.logout(token):
+        audit = getattr(core, "audit_logger", None)
+        if audit is not None and identity is not None:
+            audit.record("WEB_LOGOUT", identity.actor, "", success=True)
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return {"signed_out": True}
+
+
+@app.get("/api/v1/accounts")
+def list_accounts(core=Depends(get_core), level: Identity = Depends(_require_engineer_readonly)):
+    """The controller's accounts as the Engineer sees them: who exists
+    (from the project), their level and zones, which of the three
+    credentials each one has. Never a PIN, a token or a hash."""
+    accounts = getattr(core, "web_accounts", None)
+    if accounts is None:
+        raise HTTPException(status_code=503, detail="Accounts are not available on this controller.")
+    return {"accounts": accounts.accounts(),
+            "note": "Accounts (identity, level, zones, enabled) are the project's user list, edited in Studio; "
+                    "the PIN, the password and the remote token of each are set on this controller."}
+
+
+@app.put("/api/v1/accounts/{user_id}/password")
+def set_account_password(user_id: str, body: PasswordRequest, request: Request, core=Depends(get_core),
+                         authorization: Optional[str] = Header(None)):
+    """Sets a person's web password: an Engineer for anybody, a signed-in
+    person for themselves (with their current password). Audited with
+    who did it, for whom; the password itself never leaves this request."""
+    accounts = getattr(core, "web_accounts", None)
+    if accounts is None:
+        raise HTTPException(status_code=503, detail="Accounts are not available on this controller.")
+    identity = _identify(core, request, authorization)
+    if identity is None:
+        raise HTTPException(status_code=401, detail="Sign in first.")
+    is_self = identity.user_id is not None and identity.user_id == user_id
+    if not is_self and not core.api_auth.has_access(str(identity), AccessLevel.ENGINEER):
+        raise HTTPException(status_code=403, detail="Only an Engineer may set another person's password.")
+    if is_self and not core.api_auth.has_access(str(identity), AccessLevel.ENGINEER):
+        if not body.current_password or accounts.login(user_id, body.current_password, address="")[0] is None:
+            raise HTTPException(status_code=403, detail="The current password is required to change your own.")
+    _refuse_if_local(core, f"PUT /api/v1/accounts/{user_id}/password")
+    ok, reason = accounts.set_password(user_id, body.password, actor=identity.actor)
+    audit = getattr(core, "audit_logger", None)
+    if audit is not None:
+        audit.record("WEB_PASSWORD_SET" if ok else "WEB_PASSWORD_REFUSED", identity.actor,
+                     f"user {user_id}" + ("" if ok else f": {reason}"), success=ok)
+    if not ok:
+        raise HTTPException(status_code=400, detail={"error": "password_refused", "reason": reason})
+    return {"user": user_id, "password_set": True}
+
+
+@app.delete("/api/v1/accounts/{user_id}/password")
+def clear_account_password(user_id: str, core=Depends(get_core), level: Identity = Depends(_require_engineer)):
+    accounts = getattr(core, "web_accounts", None)
+    if accounts is None:
+        raise HTTPException(status_code=503, detail="Accounts are not available on this controller.")
+    existed = accounts.clear_password(user_id)
+    audit = getattr(core, "audit_logger", None)
+    if audit is not None:
+        audit.record("WEB_PASSWORD_CLEARED", level.actor, f"user {user_id}", success=existed)
+    return {"user": user_id, "password_set": False, "existed": existed}
+
+
+@app.get("/api/v1/points")
+def get_points(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
+    """What the browser panel needs to label and scale what it shows: the
+    point registry (address, kind, description, location, the analog
+    scaling), the apparatuses with their commands, and every command the
+    controller knows (CommandManager's own definitions - the only ones a
+    POST /api/v1/commands can name)."""
+    pm = getattr(core, "project_manager", None)
+    registry = pm.get_point_registry() if pm is not None and hasattr(pm, "get_point_registry") else []
+    analog = {}
+    for record in (pm.get_analog_points() if pm is not None and hasattr(pm, "get_analog_points") else []):
+        analog[record.get("tag")] = {k: record.get(k) for k in
+                                     ("signal_type", "raw_min", "raw_max", "eng_min", "eng_max", "unit", "decimals")}
+    points = []
+    for point in registry:
+        entry = dict(point)
+        if entry.get("address") in analog:
+            entry["analog"] = analog[entry["address"]]
+        points.append(entry)
+    manager = getattr(core, "command_manager", None)
+    definitions = getattr(manager, "_definitions", {}) or {}
+    commands = [{"id": key, "target": d.target, "action": d.action, "output_tag": d.output_tag}
+                for key, d in sorted(definitions.items())]
+    return {"points": points,
+            "apparatuses": pm.get_apparatuses() if pm is not None and hasattr(pm, "get_apparatuses") else [],
+            "commands": commands}
+
+
+# The panel itself: plain files (no framework, no build step, nothing
+# fetched from the internet), served next to the API. The files carry no
+# installation data - every number on them comes from the endpoints
+# above, which require a login.
+_WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
+if os.path.isdir(_WEB_DIR):
+    from fastapi.staticfiles import StaticFiles  # noqa: E402
+    from fastapi.responses import RedirectResponse  # noqa: E402
+
+    @app.get("/", include_in_schema=False)
+    def panel_root():
+        return RedirectResponse(url="/panel/")
+
+    app.mount("/panel", StaticFiles(directory=_WEB_DIR, html=True), name="panel")
 
 
 # --- EPW CONNECT and ENERGY MANAGER (own module; it uses the guards above) ---------

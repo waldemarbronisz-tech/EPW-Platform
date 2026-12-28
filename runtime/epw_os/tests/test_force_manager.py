@@ -191,7 +191,7 @@ def test_rest_forces_need_an_engineer_token_and_are_visible_to_everyone(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["forced"] and body["forces"][0]["tag"] == "ELA1.DI.1" and body["heartbeat_timeout_s"] == 0.3
-    assert http.get("/api/v1/forces").json()["forces"][0]["actor"] == "API:Engineer"
+    assert http.get("/api/v1/forces", headers=_engineer(core)).json()["forces"][0]["actor"] == "API:Engineer"
     assert core.tag_manager.get_value("ELA1.DI.1") is True
 
     refused = http.post("/api/v1/forces", json={"tag": "ADA1.DO.2", "value": True}, headers=_engineer(core))
@@ -203,5 +203,5 @@ def test_rest_forces_need_an_engineer_token_and_are_visible_to_everyone(client):
     http.post("/api/v1/forces", json={"tag": "ELA1.DI.1", "value": True}, headers=_engineer(core))
     http.post("/api/v1/forces", json={"tag": "ADA1.DO.1", "value": False}, headers=_engineer(core))
     assert http.delete("/api/v1/forces", headers=_engineer(core)).json()["released"] == 2
-    assert http.get("/api/v1/forces").json()["forces"] == []
+    assert http.get("/api/v1/forces", headers=_engineer(core)).json()["forces"] == []
     assert core.audit_logger.types().count("FORCE_SET") == 3 and "FORCE_RELEASED_ALL" in core.audit_logger.types()

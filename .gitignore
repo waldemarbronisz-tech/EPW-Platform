@@ -43,6 +43,8 @@ lerna-debug.log*
 runtime/epw_os/config/access.local.json
 # Skróty tokenów REST API
 runtime/epw_os/config/api_tokens.local.json
+# Skróty haseł kont do panelu w przeglądarce (etap 4)
+runtime/epw_os/config/web_accounts.local.json
 # Hasło do brokera MQTT — nie może być skrótem, bo musi trafić
 # do brokera jawnie przy każdym połączeniu
 runtime/epw_os/config/mqtt.local.json

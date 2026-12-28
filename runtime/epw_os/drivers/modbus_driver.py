@@ -890,12 +890,20 @@ class ModbusDriver(BaseDriver):
                 state["ai_status"][n] = ai_status
                 updates.append((ai_status_tag(card_id, n), int(ai_status), "GOOD"))
                 value = MC.ai_engineering_raw(raw, mode)
+                tag = format_address(card_id, "AI", n)
                 if value is None or not settings_ok:
                     # An input the project does not use - or a module not yet
                     # running the project's modes: whatever it measures now is
-                    # not this point's signal, and 0 mA is not a reading.
+                    # not this point's signal, and 0 mA is not a reading. The
+                    # tag is still refreshed every cycle, as "not read" (or
+                    # the last good value, uncertain): a tag never touched
+                    # goes STALE and the SafetyKernel would then call the
+                    # whole module unhealthy and block EVERY command.
+                    if n in state["last_ai"]:
+                        updates.append((tag, state["last_ai"][n], "UNCERTAIN"))
+                    else:
+                        updates.append((tag, 0.0, "NOT_INITIALIZED"))
                     continue
-                tag = format_address(card_id, "AI", n)
                 if ai_status in MC.AI_STATUS_VALUE_USABLE:
                     state["last_ai"][n] = value
                     updates.append((tag, value, "GOOD" if ai_status == MC.AI_STATUS_OK else "UNCERTAIN"))

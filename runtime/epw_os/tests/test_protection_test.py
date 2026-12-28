@@ -179,7 +179,8 @@ def test_rest_lists_starts_and_reports_a_test_for_an_engineer(tmp_path):
     core = _Core(tmp_path, delay=0.2)
     app.state.core = core
     http = TestClient(app)
-    listing = http.get("/api/v1/protection-tests").json()
+    engineer = {"Authorization": f"Bearer {core.tokens['Engineer']}"}
+    listing = http.get("/api/v1/protection-tests", headers=engineer).json()
     assert listing["available"] and listing["candidates"]["process"][0]["id"] == "PP1" and listing["running"] is None
     assert http.post("/api/v1/protection-tests", json={"kind": "process", "id": "PP1"}).status_code == 401
     engineer = {"Authorization": f"Bearer {core.tokens['Engineer']}"}
@@ -189,10 +190,10 @@ def test_rest_lists_starts_and_reports_a_test_for_an_engineer(tmp_path):
     started = http.post("/api/v1/protection-tests", json={"kind": "process", "id": "PP1"}, headers=engineer)
     assert started.status_code == 200 and started.json()["result"] == "RUNNING"
     test_id = started.json()["id"]
-    assert http.get("/api/v1/protection-tests").json()["running"]["id"] == test_id
+    assert http.get("/api/v1/protection-tests", headers=engineer).json()["running"]["id"] == test_id
     deadline = time.time() + 10
-    while time.time() < deadline and http.get(f"/api/v1/protection-tests/{test_id}").json()["result"] == "RUNNING":
+    while time.time() < deadline and http.get(f"/api/v1/protection-tests/{test_id}", headers=engineer).json()["result"] == "RUNNING":
         time.sleep(0.05)
-    final = http.get(f"/api/v1/protection-tests/{test_id}").json()
+    final = http.get(f"/api/v1/protection-tests/{test_id}", headers=engineer).json()
     assert final["result"] == "PASS", final
-    assert http.get("/api/v1/protection-tests/nope").status_code == 404
+    assert http.get("/api/v1/protection-tests/nope", headers=engineer).status_code == 404

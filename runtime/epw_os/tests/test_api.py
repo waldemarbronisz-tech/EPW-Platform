@@ -114,6 +114,15 @@ def _make_client(**kwargs):
     return TestClient(app), core
 
 
+def _make_reader_client(**kwargs):
+    """A client signed in as a machine with the Operator token - what every
+    read endpoint needs since etap 4 ("logowanie także na odczytach")."""
+    tmp_path = tempfile.mkdtemp()
+    core, tokens = _make_authed_core_and_tokens(tmp_path, **kwargs)
+    app.state.core = core
+    return TestClient(app, headers={"Authorization": f"Bearer {tokens['Operator']}"}), core
+
+
 def _make_authed_core_and_tokens(tmp_path, **kwargs):
     """Builds a MockCore and separately captures the plaintext tokens
     ApiAuth generated for it - by constructing ApiAuth's config file
@@ -238,7 +247,7 @@ def test_bad_token_authentication_failure_is_also_audited():
 # --- BLAD 2: /api/v1/tags returns real content, not just "a list" --------------
 
 def test_api_tags_returns_actual_tag_content():
-    client, core = _make_client()
+    client, core = _make_reader_client()
     response = client.get("/api/v1/tags")
     assert response.status_code == 200
     body = response.json()
@@ -253,27 +262,34 @@ def test_api_tags_returns_actual_tag_content():
 
 
 def test_api_tags_prefix_filter():
-    client, core = _make_client(extra_tags=[("DI2", False, TagType.BOOL)])
+    client, core = _make_reader_client(extra_tags=[("DI2", False, TagType.BOOL)])
     response = client.get("/api/v1/tags", params={"prefix": "DI"})
     names = {t["name"] for t in response.json()}
     assert names == {"DI1", "DI2"}
 
 
-def test_api_tags_endpoints_need_no_authentication():
-    """GET endpoints stay open - a User-level caller sees this much in
-    the GUI with no PIN either (al_matrix.md)."""
+def test_api_read_endpoints_need_a_login_except_health():
+    """Etap 4 (masterprompt: "logowanie także na odczytach, bez wyjątków
+    poza prostym /health"): /health stays open and carries no installation
+    data; every other read needs a session or a token. This test used to
+    assert the opposite ("need no authentication") - that was the hole the
+    owner found in the code and closed here."""
     client, core = _make_client()
     assert client.get("/api/v1/health").status_code == 200
-    assert client.get("/api/v1/tags").status_code == 200
-    assert client.get("/api/v1/alarms").status_code == 200
+    assert client.get("/api/v1/tags").status_code == 401
+    assert client.get("/api/v1/alarms").status_code == 401
+    reader, core = _make_reader_client()
+    assert reader.get("/api/v1/tags").status_code == 200
+    assert reader.get("/api/v1/alarms").status_code == 200
 
 
 # --- Task: GET /api/v1/tags/export - signal-list export for Logic Studio ------
 
-def test_api_tags_export_needs_no_authentication():
+def test_api_tags_export_needs_a_login():
     client, core = _make_client()
-    response = client.get("/api/v1/tags/export")
-    assert response.status_code == 200
+    assert client.get("/api/v1/tags/export").status_code == 401
+    reader, core = _make_reader_client()
+    assert reader.get("/api/v1/tags/export").status_code == 200
 
 
 def test_api_tags_export_matches_build_tag_list_export():
@@ -281,7 +297,7 @@ def test_api_tags_export_matches_build_tag_list_export():
     of the export logic (already covered exhaustively by
     test_tag_export.py)."""
     from epw_os.core.tag_export import build_tag_list_export
-    client, core = _make_client()
+    client, core = _make_reader_client()
     response = client.get("/api/v1/tags/export")
     body = response.json()
     expected = build_tag_list_export(core.tag_manager, core.project_manager)
@@ -293,7 +309,7 @@ def test_api_tags_export_matches_build_tag_list_export():
 def test_api_tags_export_route_does_not_shadow_the_single_tag_route():
     """/api/v1/tags/export must resolve to the export endpoint, not be
     swallowed by GET /api/v1/tags/{tag_name} with tag_name="export"."""
-    client, core = _make_client()
+    client, core = _make_reader_client()
     response = client.get("/api/v1/tags/export")
     assert response.status_code == 200
     body = response.json()
@@ -301,7 +317,7 @@ def test_api_tags_export_route_does_not_shadow_the_single_tag_route():
 
 
 def test_api_tags_export_marks_system_theme_writable():
-    client, core = _make_client()
+    client, core = _make_reader_client()
     body = client.get("/api/v1/tags/export").json()
     theme = next(t for t in body["tags"] if t["name"] == "System.Theme")
     assert theme["direction"] == "READ_WRITE"
@@ -366,7 +382,7 @@ def test_api_health_returns_status_and_subsystems():
 
 
 def test_api_alarms_returns_real_alarm_content():
-    client, core = _make_client()
+    client, core = _make_reader_client()
     response = client.get("/api/v1/alarms")
     body = response.json()
     assert len(body) == 1

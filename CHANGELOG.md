@@ -8,6 +8,19 @@ zostawić.
 
 ## Niewydane
 
+- **Dostęp zdalny** (etap 4) — logowanie także na odczytach API (jedyny
+  wyjątek `GET /api/v1/health`; `/docs` wyłączone; ustawienie
+  `api.open_local_reads` tylko dla połączeń z samego sterownika, ruch
+  przez pośrednika rozpoznawany po nagłówkach); hasło i sesja dla kont
+  z projektu (`core/web_accounts.py`: PBKDF2-SHA256, plik poza gitem,
+  wygasanie sesji, limit prób, `tools/epw_web_password.py`); dziennik
+  zapisuje kto (`WEB:<osoba>`, `API:<osoba>`), nie sam poziom; konto
+  wyłączone nie wchodzi żadną drogą. Panel w przeglądarce `/panel/`
+  (Win98, bez frameworka i zasobów z internetu, czytelny na telefonie):
+  przegląd, wejścia, wyjścia, analogi, alarmy, moduły, energia, konta;
+  sterowanie wyłącznie przez `POST /api/v1/commands` z potwierdzeniem,
+  z poszanowaniem LOCAL/REMOTE. Opis: `shared/docs/REMOTE_ACCESS.md`.
+
 - **EPW Connect** — obce urządzenia (falownik, licznik, magazyn, pompa
   ciepła) przez Modbus RTU/TCP, SunSpec, MQTT i REST jako tagi `Ext.*`.
 - **Energy Manager** — bilans, nadwyżka z PV, rezerwa magazynu, limit mocy,

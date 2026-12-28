@@ -134,7 +134,9 @@ def test_rest_reports_the_scan(core):
     from epw_os.backend.api import app
     app.state.core = core
 
-    response = TestClient(app).get("/api/v1/logic")
+    # Etap 4: reads need a login - a machine token planted the way the auth module stores them.
+    core.api_auth._token_hashes["Operator"] = core.api_auth._hash_token("logic-reader")
+    response = TestClient(app).get("/api/v1/logic", headers={"Authorization": "Bearer logic-reader"})
 
     assert response.status_code == 200
     body = response.json()
