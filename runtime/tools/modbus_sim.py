@@ -64,6 +64,7 @@ class VirtualBus:
         self.on_close = None
         self.writes = []
         self._silent = set()      # units that do not answer at all (a dead card, a cut wire)
+        self._exceptions = {}     # unit -> Modbus exception code it answers EVERYTHING with (e.g. 6 = busy)
         self._lock = threading.RLock()
         bus = self
 
@@ -124,6 +125,16 @@ class VirtualBus:
     def is_silent(self, unit: int) -> bool:
         return int(unit) in self._silent
 
+    def set_exception(self, unit: int, code):
+        """A unit that answers every request with a Modbus exception
+        (6 = SLAVE_DEVICE_BUSY while it starts up, 2 = ILLEGAL_DATA_ADDRESS
+        for a card without the asked block); None = back to normal."""
+        with self._lock:
+            if code is None:
+                self._exceptions.pop(int(unit), None)
+            else:
+                self._exceptions[int(unit)] = int(code)
+
     def set_input(self, unit: int, channel: int, value: bool):
         with self._lock:
             self.units[unit].inputs[channel - 1] = bool(value)
@@ -166,6 +177,8 @@ class VirtualBus:
         target = self.units.get(unit)
         if target is None:
             return self._exception(function, 11)   # gateway: no such unit
+        if unit in self._exceptions:
+            return self._exception(function, self._exceptions[unit])
         if self.on_request:
             self.on_request(unit, pdu)
         with self._lock:

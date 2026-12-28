@@ -876,17 +876,44 @@ def required_schema_version(project: Project) -> int:
 _SECRET_MARKERS = ("password", "token", "secret", "api_key", "apikey")
 
 
+def _is_secret_key(key) -> bool:
+    return any(marker in str(key).lower() for marker in _SECRET_MARKERS)
+
+
+def _scrub_url(text: str) -> str:
+    """A URL without its login (`user:pass@`) and without query parameters
+    whose name says secret (review 912dcba, point 13). Anything that is
+    not a URL comes back unchanged."""
+    if "://" not in text:
+        return text
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+    try:
+        parts = urlsplit(text)
+    except ValueError:
+        return text
+    if not parts.scheme or not parts.netloc:
+        return text
+    netloc = parts.netloc.rsplit("@", 1)[-1]
+    query = parts.query
+    if query:
+        kept = [(k, v) for k, v in parse_qsl(query, keep_blank_values=True) if not _is_secret_key(k)]
+        query = urlencode(kept)
+    return urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+
+
 def strip_secrets(value):
     """A deep copy of `value` (dicts/lists/scalars) without any dict key
     that names a secret - "password", "token", "secret", "api_key" in any
-    case, anywhere in the key. What a project file must never carry
+    case, anywhere in the key - and with every URL stripped of its login
+    and secret query parameters. What a project file must never carry
     (SPEC_PROJEKT_EPW.md "Co ZOSTAJE poza projektem"); the controller
     keeps those in connect_secrets.local.json."""
     if isinstance(value, dict):
-        return {k: strip_secrets(v) for k, v in value.items()
-                if not any(marker in str(k).lower() for marker in _SECRET_MARKERS)}
+        return {k: strip_secrets(v) for k, v in value.items() if not _is_secret_key(k)}
     if isinstance(value, list):
         return [strip_secrets(v) for v in value]
+    if isinstance(value, str):
+        return _scrub_url(value)
     return value
 
 
@@ -910,6 +937,17 @@ def energy_section(project: Project) -> dict:
     return data
 
 
+def module_unit_id_issues(project: Project) -> list:
+    """[(card id, unit id)] for every ADA-16 / KARIS-8 card whose unit id
+    is outside the 1..127 these modules answer (shared/module_catalog.py
+    MAX_UNIT_ID; review 912dcba, point 15). First-generation cards are
+    not checked - they take the full Modbus range."""
+    from shared.module_catalog import is_catalog_model, valid_unit_id
+    return [(card.id, card.modbus_unit_id) for card in project.cards
+            if is_catalog_model(card.model) and card.modbus_unit_id is not None
+            and not valid_unit_id(card.modbus_unit_id)]
+
+
 def duplicate_unit_ids(project: Project) -> list:
     """[(bus, unit id, [card ids])] for every Modbus unit id used by more
     than one card ON THE SAME BUS. The same id on bus A and on bus B is
@@ -923,10 +961,23 @@ def duplicate_unit_ids(project: Project) -> list:
     return [(bus, unit, ids) for (bus, unit), ids in seen.items() if len(ids) > 1]
 
 
+# The fields a schema-2 reader does not know. A file written as schema 2
+# must not carry them (review 912dcba, point 12): the program of commit
+# 0315230 would report each one as an unknown field - 104 warnings on an
+# ordinary project - and drop them on its next save anyway.
+_SCHEMA_3_CARD_FIELDS = ("bus", "link_loss_ms", "di_stretch_ms", "rgb")
+_SCHEMA_3_POINT_FIELDS = ("on_link_loss", "filter_ms")
+
+
+def _without(record: dict, keys) -> dict:
+    return {k: v for k, v in record.items() if k not in keys}
+
+
 def _to_json_dict(project: Project) -> dict:
+    version = required_schema_version(project)
     data = {
         "format": FORMAT_MARKER,
-        "schema_version": required_schema_version(project),
+        "schema_version": version,
         "project": asdict(project.metadata),
         "revision": project.revision,
         "modified_by": project.modified_by,
@@ -940,11 +991,13 @@ def _to_json_dict(project: Project) -> dict:
     if project.modules:
         data["modules"] = list(project.modules)
     if project.cards:
-        data["cards"] = [asdict(c) for c in project.cards]
+        data["cards"] = [asdict(c) if version >= 3 else _without(asdict(c), _SCHEMA_3_CARD_FIELDS)
+                         for c in project.cards]
     if project.locations:
         data["locations"] = [asdict(l) for l in project.locations]
     if project.points:
-        data["points"] = [asdict(p) for p in project.points]
+        data["points"] = [asdict(p) if version >= 3 else _without(asdict(p), _SCHEMA_3_POINT_FIELDS)
+                         for p in project.points]
     if project.devices:
         data["devices"] = [
             {

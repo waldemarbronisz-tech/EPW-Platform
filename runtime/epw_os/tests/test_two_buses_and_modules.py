@@ -214,14 +214,18 @@ def test_inputs_outputs_and_analog_values_flow_through_the_image_block(two_buses
         assert _wait(lambda: ada.coil(2) is False, timeout=2.0)
         assert _wait(lambda: events.updates.get("ADA1.DO.2") == (False, "GOOD"))
 
-        # The ADA1.DI.1-driven LED 2 and the constant LED 1 were written once each; DI.1 changes -> LED 2 again.
+        # The constant LED 1 was written once; LED 2 follows ADA1.DI.1 - with
+        # no tag reader at all the tag is unknown and the LED stays DARK
+        # (review 912dcba, point 10), not on_false.
         words_before = dict(ada.rgb)
         assert words_before[1] == MC.rgb_words(pf.RgbEffect(mode="ON", green=255, brightness=100))
-        assert words_before[2] == MC.rgb_words(pf.RgbEffect(mode="BLINK", blue=255, period_ms=500))
+        assert words_before[2] == [0, 0, 0, 0]
         writes_before = len([w for w in bus_a.writes if w[1] == "register" and MC.RGB_BASE < w[2] <= MC.RGB_BASE + 20])
         time.sleep(0.3)
         writes_after = len([w for w in bus_a.writes if w[1] == "register" and MC.RGB_BASE < w[2] <= MC.RGB_BASE + 20])
         assert writes_after == writes_before, "LED registers must be written only on a change"
+        driver_a._tag_reader = lambda tag: False if tag == "ADA1.DI.1" else None
+        assert _wait(lambda: ada.rgb[2] == MC.rgb_words(pf.RgbEffect(mode="BLINK", blue=255, period_ms=500)))
         driver_a._tag_reader = lambda tag: True if tag == "ADA1.DI.1" else None
         assert _wait(lambda: ada.rgb[2] == MC.rgb_words(pf.RgbEffect(mode="ON", red=255)))
         assert ada.rgb[1] == words_before[1]
@@ -283,6 +287,10 @@ def test_link_loss_is_handled_by_the_module_itself_not_the_controller(two_buses)
 def test_one_dead_bus_does_not_stop_the_other_and_a_silent_module_is_asked_less_often(two_buses):
     bus_a, bus_b, ada, karis = two_buses
     project = _project()
+    # A long link-loss time, so the probe pause is bounded by silent_retry_
+    # max_s (1 s here) and not by a third of the link-loss time (review
+    # 912dcba, point 14) - this test is about the backoff itself.
+    project.cards[0].link_loss_ms = 6000
     view = _view(project)
     events_bus = EventBus()
     events = _Events(events_bus)

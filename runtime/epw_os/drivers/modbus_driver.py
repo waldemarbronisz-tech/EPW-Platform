@@ -118,6 +118,15 @@ class ModbusError(Exception):
     def is_exception(self) -> bool:
         return self.exception_code is not None
 
+    @property
+    def is_missing_block(self) -> bool:
+        """The device answered "I do not have that" - ILLEGAL_FUNCTION /
+        ILLEGAL_DATA_ADDRESS / ILLEGAL_DATA_VALUE. A firmware without the
+        block. ACKNOWLEDGE / SLAVE_DEVICE_BUSY / SLAVE_DEVICE_FAILURE and
+        the gateway codes are transient and say nothing about the map
+        (review 912dcba, point 9)."""
+        return self.exception_code in (1, 2, 3)
+
 
 class TransportUnavailable(Exception):
     """The bus cannot be opened on this controller at all (an RTU bus
@@ -491,7 +500,13 @@ class ModbusDriver(BaseDriver):
         self._retries = 1
         self._ai_signed = False
         self._read_back_outputs = True
-        self._silent_retry_max = 5.0
+        self._silent_retry_max = 2.0
+        # The end of the last complete polling cycle (monotonic) - what the
+        # CORE board's watchdog judges, against max_cycle_s(): a thread
+        # that is blocked is still "alive", a stale stamp is not (review
+        # 912dcba, point 1).
+        self.last_cycle_at = None
+        self._started_at = None
         self._diag_interval = 5.0
         self._settings_retry_max = 60.0
         self._modules = {"settings": {}, "rgb": {}}
@@ -523,7 +538,7 @@ class ModbusDriver(BaseDriver):
             self._retries = int(settings.get("retries", 1))
             self._ai_signed = bool(settings.get("ai_signed", False))
             self._read_back_outputs = bool(settings.get("read_back_outputs", True))
-            self._silent_retry_max = max(self._poll_interval, float(settings.get("silent_retry_max_s", 5.0)))
+            self._silent_retry_max = max(self._poll_interval, float(settings.get("silent_retry_max_s", 2.0)))
             self._diag_interval = max(0.5, float(settings.get("diag_interval_s", 5.0)))
             self._settings_retry_max = max(1.0, float(settings.get("settings_retry_max_s", 60.0)))
             self._modules = {
@@ -572,7 +587,7 @@ class ModbusDriver(BaseDriver):
     def _fresh_state() -> dict:
         return {
             "online": False, "backoff": 0.0, "next_poll": 0.0, "failures": 0,
-            "legacy": False, "ident": None, "ident_checked": False, "type_mismatch": False,
+            "legacy": False, "legacy_until": 0.0, "ident": None, "ident_checked": False, "type_mismatch": False,
             "settings_state": SETTINGS_UNKNOWN, "settings_retry_at": 0.0, "settings_retry_s": 2.0,
             "module_crc": None, "status_word": None, "diag_at": 0.0, "voltages": None,
             "rgb_sent": {}, "last_ai": {}, "ai_status": {},
@@ -617,9 +632,52 @@ class ModbusDriver(BaseDriver):
     def is_alive(self) -> bool:
         return self.is_running and self._thread is not None and self._thread.is_alive()
 
+    # -- liveness for the CORE board's watchdog --------------------------------------------
+
+    def _request_time_s(self) -> float:
+        """The longest one request may take: every attempt timing out."""
+        transport = str(self._bus.get("transport") or "RTU").upper()
+        per_attempt = self._timeout if transport == "TCP" else (self._rtu_timeout + 0.1)
+        return per_attempt * (self._retries + 1)
+
+    def max_cycle_s(self) -> float:
+        """The longest LEGITIMATE polling cycle: every card asked, every
+        request timing out (a silent module is a legitimate state), the
+        discovery probes while a sweep runs, the poll interval - with a
+        half on top and half a second, so a slow machine never looks
+        hung. Beyond this the loop is stuck, whatever its thread says."""
+        with self._lock:
+            cards = list(self._cards)
+            discovering = self._discovery is not None and self._discovery["running"]
+            rgb_rules = self._modules["rgb"]
+        requests = 0
+        for card in cards:
+            if card.get("spec") is not None:
+                # IDENT, IMAGE, settings blocks + commit + read-back, voltages, the configured LEDs
+                blocks = len(card["spec"].settings_blocks)
+                requests += 2 + 2 * blocks + 1 + 1 + min(MC.RGB_COUNT, len(rgb_rules.get(card["id"]) or []))
+            else:
+                from epw_os.drivers import device_blocks as B
+                requests += len([k for k in card["kinds"] if k in ("DI", "DO", "AI")]) + len(B.blocks_for_model(card["model"]))
+        if discovering:
+            requests += DISCOVERY_PROBES_PER_CYCLE * 2
+        return 1.5 * (self._poll_interval + requests * self._request_time_s()) + 0.5
+
+    def is_responsive(self, now: float = None) -> bool:
+        """True while the polling loop completes its cycles in time. Before
+        the first cycle: measured from start(). Not running: False."""
+        if not self.is_running:
+            return False
+        now = time.monotonic() if now is None else now
+        last = self.last_cycle_at if self.last_cycle_at is not None else self._started_at
+        if last is None:
+            return False
+        return now - last <= self.max_cycle_s()
+
     # -- polling -----------------------------------------------------------------------
 
     def _run_loop(self):
+        self._started_at = time.monotonic()
         while self.is_running:
             cycle_start = time.time()
             with self._lock:
@@ -637,25 +695,44 @@ class ModbusDriver(BaseDriver):
                     self._after_poll(card, state, self.poll_card(card, client))
                 self._discovery_step(client)
             elapsed_ms = (time.time() - cycle_start) * 1000.0
+            self.last_cycle_at = time.monotonic()
             self.event_bus.emit("driver_scan_cycle", self.name, elapsed_ms)
             remaining = self._poll_interval - (time.time() - cycle_start)
             if remaining > 0:
                 time.sleep(remaining)
 
+    def _silent_pause_cap(self, card: dict) -> float:
+        """The longest pause between probes of a silent card: silent_retry_
+        max_s, but for a module with link-loss handling never more than a
+        third of its link-loss time and never more than 2 s - a live
+        module that lost a few frames must be reached again well before
+        it drops its outputs (review 912dcba, point 14)."""
+        cap = self._silent_retry_max
+        if card.get("spec") is not None:
+            words = self._modules["settings"].get(card["id"]) or {}
+            link_loss_s = words.get(MC.SETTINGS_LINK_LOSS, 0) * 0.1
+            if link_loss_s > 0:
+                cap = min(cap, 2.0, link_loss_s / 3.0)
+        return max(self._poll_interval, cap)
+
     def _after_poll(self, card: dict, state: dict, ok: bool):
         """The silent-card schedule: a card that answered is asked every
         cycle; one that did not is asked after a pause that doubles up to
-        silent_retry_max_s. Its return resets the pause at once."""
+        _silent_pause_cap(). Its return resets the pause at once."""
         if ok:
             state["online"], state["failures"], state["backoff"], state["next_poll"] = True, 0, 0.0, 0.0
             return
         state["failures"] += 1
         if state["online"] or state["failures"] == 1:
             # Whatever we knew about the module may be stale after a
-            # power cycle: identity, settings, LEDs are checked again
-            # when it answers next.
-            state.update(online=False, ident_checked=False, rgb_sent={}, settings_retry_at=0.0)
-        state["backoff"] = min(self._silent_retry_max, max(self._poll_interval, state["backoff"] * 2))
+            # power cycle: identity, settings, LEDs - and whether it is a
+            # module of this generation at all - are checked again when it
+            # answers next.
+            state.update(online=False, ident_checked=False, rgb_sent={}, settings_retry_at=0.0,
+                         legacy=False, legacy_until=0.0)
+            if state["settings_state"] == SETTINGS_UNSUPPORTED:
+                state["settings_state"] = SETTINGS_UNKNOWN
+        state["backoff"] = min(self._silent_pause_cap(card), max(self._poll_interval, state["backoff"] * 2))
         state["next_poll"] = time.monotonic() + state["backoff"]
 
     def poll_card(self, card: dict, client=None) -> bool:
@@ -671,6 +748,13 @@ class ModbusDriver(BaseDriver):
         t0 = time.perf_counter()
         try:
             handled = False
+            if card.get("spec") is not None and state["legacy"] and time.monotonic() >= state["legacy_until"]:
+                # A "legacy" verdict is never final (review 912dcba, point
+                # 9): after UNSUPPORTED_BLOCK_RETRY_S the module is asked
+                # again whether it is one of ours.
+                state.update(legacy=False, ident_checked=False)
+                if state["settings_state"] == SETTINGS_UNSUPPORTED:
+                    state["settings_state"] = SETTINGS_UNKNOWN
             if card.get("spec") is not None and not state["legacy"]:
                 result = self._poll_module(card, state, client)
                 if result is not None:
@@ -726,7 +810,7 @@ class ModbusDriver(BaseDriver):
             try:
                 values = client.read_registers(card["unit"], B.FC_READ_INPUT_REGISTERS, start, count)
             except ModbusError as e:
-                if e.is_exception:
+                if e.is_missing_block:
                     self._unsupported_blocks[(card["id"], block)] = now + UNSUPPORTED_BLOCK_RETRY_S
                     log.info(f"{self.name}: card {card['id']} has no {block} block ({e}) - not asked again for "
                              f"{UNSUPPORTED_BLOCK_RETRY_S:.0f} s.")
@@ -751,16 +835,17 @@ class ModbusDriver(BaseDriver):
             try:
                 words = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *MC.IDENT_BLOCK)
             except ModbusError as e:
-                if not e.is_exception:
-                    raise
+                if not e.is_missing_block:
+                    raise                       # silence, BUSY, a gateway: a comm error, retried next cycle
                 words = None
             state["ident_checked"] = True
             ident = MC.decode_ident(words) if words else None
             if ident is None:
                 # Something answers at this address, but it is not a module
                 # of this generation (an older card, a wrong unit id):
-                # read it the old way and say so.
+                # read it the old way and say so - and ask again later.
                 state["legacy"] = True
+                state["legacy_until"] = time.monotonic() + UNSUPPORTED_BLOCK_RETRY_S
                 state["ident"] = None
                 self._set_settings_state(card_id, state, SETTINGS_UNSUPPORTED)
                 log.warning(f"{self.name}: card {card_id} (unit {unit}) does not identify itself as an EPW module - "
@@ -777,10 +862,10 @@ class ModbusDriver(BaseDriver):
         try:
             image = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *spec.image_block)
         except ModbusError as e:
-            if not e.is_exception:
+            if not e.is_missing_block:
                 raise
             state["legacy"] = True
-            self._unsupported_blocks[(card_id, "IMAGE")] = time.monotonic() + UNSUPPORTED_BLOCK_RETRY_S
+            state["legacy_until"] = time.monotonic() + UNSUPPORTED_BLOCK_RETRY_S
             log.info(f"{self.name}: card {card_id} has no IMAGE block ({e}) - read as a first-generation card.")
             return None
 
@@ -839,22 +924,26 @@ class ModbusDriver(BaseDriver):
         if not words:
             self._set_settings_state(card_id, state, SETTINGS_NONE)
             return
-        if state["type_mismatch"] or state["settings_state"] == SETTINGS_UNSUPPORTED:
+        now = time.monotonic()
+        if state["type_mismatch"]:
+            return
+        if state["settings_state"] == SETTINGS_UNSUPPORTED and now < state["settings_retry_at"]:
             return
         expected = MC.settings_crc(words)
         if accepted and state["module_crc"] == expected:
             state["settings_retry_s"] = 2.0
             self._set_settings_state(card_id, state, SETTINGS_OK)
             return
-        now = time.monotonic()
         if now < state["settings_retry_at"]:
             return
         try:
             ok = self._send_settings(unit, spec, words, client)
         except ModbusError as e:
-            if e.is_exception:
+            if e.is_missing_block:
+                state["settings_retry_at"] = now + UNSUPPORTED_BLOCK_RETRY_S
                 self._set_settings_state(card_id, state, SETTINGS_UNSUPPORTED)
-                log.warning(f"{self.name}: card {card_id} refuses its settings registers ({e}) - not sent again.")
+                log.warning(f"{self.name}: card {card_id} refuses its settings registers ({e}) - asked again in "
+                            f"{UNSUPPORTED_BLOCK_RETRY_S:.0f} s.")
                 return
             raise
         if ok:
@@ -897,7 +986,7 @@ class ModbusDriver(BaseDriver):
         try:
             words = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *MC.VOLTAGES_BLOCK)
         except ModbusError as e:
-            if not e.is_exception:
+            if not e.is_missing_block:
                 raise
             self._unsupported_blocks[(card_id, "VOLTAGES")] = now + UNSUPPORTED_BLOCK_RETRY_S
             return []
@@ -924,7 +1013,7 @@ class ModbusDriver(BaseDriver):
             try:
                 client.write_registers(unit, MC.rgb_registers(n), words)
             except ModbusError as e:
-                if not e.is_exception:
+                if not e.is_missing_block:
                     raise
                 self._unsupported_blocks[(card_id, "RGB")] = time.monotonic() + UNSUPPORTED_BLOCK_RETRY_S
                 return
@@ -955,12 +1044,14 @@ class ModbusDriver(BaseDriver):
 
     # -- discovery -----------------------------------------------------------------------------
 
-    def start_discovery(self, first: int = 1, last: int = 247) -> dict:
+    def start_discovery(self, first: int = MC.MIN_UNIT_ID, last: int = MC.MAX_UNIT_ID) -> dict:
         """Starts a sweep of unit ids on this bus (Engineer). Runs inside
         the polling thread, a couple of probes per cycle, so normal
         polling goes on; reads IDENT only - writes nothing to anything.
-        Refused while a sweep is already running."""
-        first, last = max(1, int(first)), min(247, int(last))
+        The modules of this generation answer 1..127 (module_catalog.
+        MAX_UNIT_ID), so that is the whole range swept. Refused while a
+        sweep is already running."""
+        first, last = max(MC.MIN_UNIT_ID, int(first)), min(MC.MAX_UNIT_ID, int(last))
         if last < first:
             raise ValueError("the last unit id is below the first")
         with self._lock:

@@ -14,6 +14,9 @@ RESTART_EXIT_CODE = 3
 # (battery run out, pushbutton held). The Raspberry Pi 5 service unit
 # (deploy/rpi5/epw-os.service) runs `systemctl poweroff` on it.
 SHUTDOWN_EXIT_CODE = 4
+# How stale the process loop's heartbeat may get before the CORE board
+# stops kicking the hardware watchdog (EPWCore.supervise_process_loop).
+PROCESS_HEARTBEAT_MAX_AGE_S = 5.0
 
 
 def run_backend(core: EPWCore, fastapi_app=None):
@@ -530,6 +533,15 @@ def main():
             core.event_bus.subscribe("project_reloaded", on_project_reloaded)
             bridge.project_reloaded.connect(lambda ok: rebuild_window() if ok else None)
 
+            # The CORE board's watchdog supervises this very loop: a Qt
+            # event loop that stopped turning (a blocked GUI thread) stops
+            # the kicks, whatever the other threads do (review 912dcba, p. 1).
+            from PySide6.QtCore import QTimer
+            heartbeat_timer = QTimer()
+            heartbeat_timer.setInterval(500)
+            heartbeat_timer.timeout.connect(core.heartbeat)
+            heartbeat_timer.start()
+            core.supervise_process_loop(PROCESS_HEARTBEAT_MAX_AGE_S)
             exit_code = app.exec()
             # Defense in depth: closeEvent() already calls this on a normal
             # window close, but app.exec() can also return via app.quit()
@@ -545,10 +557,14 @@ def main():
         except Exception as e:
             log.warning(f"Could not start GUI: {e}. Running Headless.")
             exit_code = 0
+            core.supervise_process_loop(PROCESS_HEARTBEAT_MAX_AGE_S)
             while core.is_running and not core.restart_requested and not core.shutdown_requested:
+                core.heartbeat()
                 time.sleep(1.0)
     else:
+        core.supervise_process_loop(PROCESS_HEARTBEAT_MAX_AGE_S)
         while core.is_running and not core.restart_requested and not core.shutdown_requested:
+            core.heartbeat()
             time.sleep(1.0)
         exit_code = 0
 

@@ -85,6 +85,13 @@ class TagManager:
         self._configured_tags = set()   # channel tags the last configure() created - see reconfigure()
         self._lock = threading.RLock()
         self.mode = "SIMULATION MODE" # LIVE MODE or SIMULATION MODE
+        # When the SafetyKernel's own thread last ran check_watchdogs() -
+        # the kernel calls it at the start of EVERY health cycle, so this
+        # is the stamp of that loop's work, read by the CORE board's
+        # watchdog (hardware/core_board.py) without touching
+        # safety_kernel.py. Only that thread refreshes it (the MQTT
+        # manager calls check_watchdogs() too, from its own thread).
+        self.safety_kernel_cycle_at = None
         # Bug fix (Task: "System.Mode nie jest zarejestrowany"): set_mode()
         # below has ALWAYS called update_tag("System.Mode", ...) - since
         # the very first version of this class - but nothing ever
@@ -370,6 +377,8 @@ class TagManager:
             return True
 
     def check_watchdogs(self):
+        if threading.current_thread().name == "SafetyKernel":
+            self.safety_kernel_cycle_at = time.monotonic()
         with self._lock:
             now = time.time()
             for name, tag in self._tags.items():

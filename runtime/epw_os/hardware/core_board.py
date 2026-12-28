@@ -1,47 +1,58 @@
 """CoreBoardService - what EPW OS does with the CORE01 board.
 
-Runs its own thread at 50 Hz on top of a HardwareBackend (the real board
-or the fake) and, every tick:
+Two threads on top of a HardwareBackend (the real board or the fake):
 
-  watchdog   one level change on WD_KICK - ONLY while everything that has
-             to be alive is alive: the controller's own periodic loop
-             (the SafetyKernel health thread), the logic scan when a
-             program is loaded, and the polling thread of every bus the
-             project configures. A silent MODULE is not a reason: the
-             thread that polls it is alive, the module is just not
-             answering - that is an alarm, not a reboot.
+THE FAST LOOP, 50 Hz, pins only (never I2C - a hung I2C bus must never
+stop the watchdog, review 912dcba, points 3 and 4). Every tick, each
+part on its own (one failing part never stops the others):
+  inputs     PWR_OK_N, battery, button (polled; PWR_OK_N also arrives as
+             an edge event from the backend's own thread, see below);
+  watchdog   one level change on WD_KICK - ONLY while every supervised
+             loop is doing its work: not "its thread is alive" (a blocked
+             thread is alive) but "its last completed cycle is recent"
+             (point 1). Supervised: the controller's own periodic loop
+             (SafetyKernel - read through the age of its every-cycle call of
+             TagManager.check_watchdogs(), safety_kernel.py itself
+             untouched), the process
+             loop (Qt / headless, EPWCore.heartbeat() once main.py registers
+             it), the logic scan when a program is loaded, and the polling
+             loop of every configured bus (ModbusDriver.is_responsive(),
+             judged against that bus's longest legitimate cycle, so a
+             silent MODULE is an alarm, never a reboot);
   power      PWR_OK_N up (24 V going): no new write may start (core/
              write_gate.py); when the supply is back, the dip goes to the
-             audit trail with its length.
-  battery    on battery longer than the project's battery_shutdown_s: a
-             safe shutdown - converted into a restart when the 24 V comes
-             back while it is under way.
-  button     a short press tests every LED; held for 3 s: a safe shutdown.
-  RGB        the project's four CORE LED rules (constant or tag-driven;
-             blink/pulse/heartbeat computed here), written on a change and
-             again whenever the LED driver turns out reset by the board's
-             watchdog.
+             audit trail with its length;
+  battery    on battery longer than battery_shutdown_s: a safe shutdown -
+             converted into a restart when the 24 V comes back while it
+             is under way;
+  button     a short press tests every LED; held for 3 s: a safe shutdown;
+  shutdown   the pending shutdown's countdown.
 
-and once a second: the sensors into tags and alarms (temperature,
-humidity and dew point from the SHT41; 24 V, its current and the PSU
-temperature from the INA237; 5 V and 3.3 V from the ADS1015), the fan
-from the temperature (full speed on a sensor fault), the six status
-LEDs.
+THE SLOW LOOP, 10 Hz, everything that can block (I2C, the network):
+  once a second the sensors into tags and alarms (SHT41 temperature,
+  humidity, dew point; INA237 24 V, current, PSU temperature; ADS1015
+  5 V and 3.3 V), the fan from the temperature (full speed on a sensor
+  fault); every slow tick the six status LEDs (GPIO, cheap) and the four
+  RGB LEDs - their LP5012 is powered from CORE_OK, the watchdog's own
+  output, so it is dead until the kicks run: it is initialised only then,
+  probed at most once a second, and never touched in open() (point 2).
 
 Everything is read from the core; nothing here commands an output or
 touches a protection: "the screen informs, the hardware protects".
 """
 import math
-import socket
 import threading
 import time
+from pathlib import Path
 
 from epw_os.core import write_gate
 from epw_os.core.logging import log
 from epw_os.hardware.backend import RGB_COUNT, STATUS_LEDS, SensorError
 
-TICK_S = 0.02                       # 50 Hz: WD_KICK changes level once per tick
-SLOW_PERIOD_S = 1.0                 # sensors, fan, status LEDs
+TICK_S = 0.02                       # the fast loop: WD_KICK changes level once per tick (50/s)
+SLOW_TICK_S = 0.1                   # the slow loop: LEDs, RGB effects
+SENSOR_PERIOD_S = 1.0               # sensors and fan
+RGB_PROBE_PERIOD_S = 1.0            # how often the LED driver may be READ (is it still configured?)
 SHUTDOWN_GRACE_S = 3.0              # between the decision and the exit, for a 24 V that may come back
 BUTTON_SHORT_S = 1.0
 BUTTON_LONG_S = 3.0
@@ -49,6 +60,8 @@ LED_TEST_S = 2.0
 FAN_FAULT_AFTER_S = 10.0
 STUDIO_LED_HOLD_S = 15.0
 NET_CHECK_PERIOD_S = 5.0
+ERROR_LOG_PERIOD_S = 30.0           # one log line per failing part per this long
+SYS_CLASS_NET = Path("/sys/class/net")
 
 TAG_PREFIX = "Cabinet.Core."
 TAGS = {
@@ -65,18 +78,17 @@ TAGS = {
     "PowerOk": ("BOOL", "24 V supply present (PWR_OK_N low)."),
     "OnBattery": ("BOOL", "The controller runs from its battery."),
     "Button": ("BOOL", "The CORE board pushbutton is pressed."),
-    "WatchdogKicking": ("BOOL", "WD_KICK is being toggled - every supervised loop is alive."),
+    "WatchdogKicking": ("BOOL", "WD_KICK is being toggled - every supervised loop is doing its work."),
 }
 ALARM_PRIORITY = {"CORE_TEMPERATURE": 3, "CORE_CONDENSATION": 3, "CORE_SUPPLY_24V": 3, "CORE_SUPPLY_5V": 3,
                   "CORE_SUPPLY_3V3": 3, "CORE_FAN": 2, "CORE_BATTERY": 2, "CORE_SENSOR_SHT41": 2,
-                  "CORE_SENSOR_INA237": 2, "CORE_SENSOR_ADS1015": 2, "CORE_POWER_DIP": 2}
+                  "CORE_SENSOR_INA237": 2, "CORE_SENSOR_ADS1015": 2}
 
 DEFAULT_CONFIG = {
     "board": "", "temperature_offset_c": 0.0, "temperature_alarm_c": 60.0, "condensation_margin_c": 2.0,
     "fan_on_c": 40.0, "fan_full_c": 60.0, "fan_min_rpm": 300, "v24_min": 20.4, "v24_max": 28.0,
     "v5_min": 4.5, "v5_max": 5.5, "v3v3_min": 3.0, "v3v3_max": 3.6, "battery_shutdown_s": 300, "rgb": [],
 }
-
 
 def normalize_config(config) -> dict:
     out = dict(DEFAULT_CONFIG)
@@ -105,6 +117,31 @@ def fan_speed_for(temperature_c, fan_on_c: float, fan_full_c: float) -> float:
     if fan_full_c <= fan_on_c:
         return 1.0 if temperature_c >= fan_on_c else 0.0
     return max(0.0, min(1.0, (float(temperature_c) - fan_on_c) / (fan_full_c - fan_on_c)))
+
+
+def network_up(sys_class_net=SYS_CLASS_NET) -> bool:
+    """Is any interface but `lo` up with a carrier? Read from the kernel's
+    own interface state, never from the hostname - on Raspberry Pi OS
+    the hostname resolves to 127.0.1.1 whatever the cable does (review
+    912dcba, point 8)."""
+    root = Path(sys_class_net)
+    try:
+        interfaces = [p for p in root.iterdir() if p.name != "lo"]
+    except OSError:
+        return False
+    for interface in interfaces:
+        try:
+            if (interface / "operstate").read_text().strip() != "up":
+                continue
+        except OSError:
+            continue
+        try:
+            carrier = (interface / "carrier").read_text().strip()
+        except OSError:
+            carrier = "1"
+        if carrier == "1":
+            return True
+    return False
 
 
 def rgb_effect_output(effect, now: float) -> tuple:
@@ -136,6 +173,9 @@ def rgb_effect_output(effect, now: float) -> tuple:
     return red, green, blue, int(round(brightness * level))
 
 
+RGB_DARK = (0, 0, 0, 0)
+
+
 class CoreBoardService:
     def __init__(self, core, backend, config: dict, clock=time.monotonic, liveness=None):
         self.core = core
@@ -143,18 +183,21 @@ class CoreBoardService:
         self.cfg = normalize_config(config)
         self.clock = clock
         self._liveness = liveness or self.default_liveness
-        self._thread = None
+        self._fast_thread = None
+        self._slow_thread = None
         self._stop = threading.Event()
-        self._lock = threading.RLock()
+        self._lock = threading.RLock()        # the fast loop's state (pins, power, shutdown)
+        self._alarm_lock = threading.Lock()   # the alarm set, touched by both loops
         now = clock()
         self.state = {
             "backend": getattr(backend, "name", "?"), "board": self.cfg["board"],
             "temperature": None, "humidity": None, "dew_point": None, "v24": None, "i24": None, "psu_temperature": None,
             "v5": None, "v3v3": None, "fan_speed": 0.0, "fan_rpm": None, "power_ok": True, "on_battery": False,
             "button": False, "kicking": False, "liveness": {}, "sensor_faults": [], "alarms": [],
-            "leds": {name: False for name in STATUS_LEDS}, "rgb": {}, "shutdown_pending": None, "led_test_until": None,
+            "leds": {name: False for name in STATUS_LEDS}, "rgb": {}, "rgb_ready": False,
+            "shutdown_pending": None, "led_test_until": None, "errors": {},
         }
-        self._last_slow = now - SLOW_PERIOD_S
+        self._last_sensors = now - SENSOR_PERIOD_S
         self._last_net_check = 0.0
         self._net_ok = False
         self._power_lost_at = None
@@ -163,88 +206,178 @@ class CoreBoardService:
         self._button_long_done = False
         self._fan_slow_since = None
         self._rgb_sent = {}
+        self._rgb_probe_at = None
         self._led_sent = {}
         self._active_alarms = set()
         self._tags_added = False
+        self._error_logged_at = {}
 
     # -- lifecycle ------------------------------------------------------------------------------
 
     def start(self):
         self.backend.open()
         self._add_tags()
+        callback = getattr(self.backend, "set_power_callback", None)
+        if callable(callback):
+            callback(self._on_power_edge)
         self._stop.clear()
-        self._thread = threading.Thread(target=self._run, daemon=True, name="CoreBoard")
-        self._thread.start()
+        self._fast_thread = threading.Thread(target=self._run_fast, daemon=True, name="CoreBoard")
+        self._slow_thread = threading.Thread(target=self._run_slow, daemon=True, name="CoreBoard-i2c")
+        self._fast_thread.start()
+        self._slow_thread.start()
         log.info(f"CORE board service started ({self.cfg['board']}, backend {self.state['backend']}).")
 
     def stop(self):
         self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
-            self._thread = None
-        try:
-            for name in STATUS_LEDS:
-                self.backend.set_led(name, False)
-            self.backend.close()
-        except Exception as e:  # noqa: BLE001 - stopping
-            log.warning(f"CORE board backend did not close cleanly: {e}")
+        for thread in (self._fast_thread, self._slow_thread):
+            if thread is not None:
+                thread.join(timeout=2.0)
+        self._fast_thread = self._slow_thread = None
+        # A stopped program leaves the fan at FULL speed (review 912dcba,
+        # point 6) and the status LEDs dark; whatever fails here is logged.
+        self._guard("stop.fan", self.backend.set_fan, 1.0)
+        for name in STATUS_LEDS:
+            self._guard("stop.leds", self.backend.set_led, name, False)
+        self._guard("stop.close", self.backend.close)
         log.info("CORE board service stopped.")
 
     def is_alive(self) -> bool:
-        return self._thread is not None and self._thread.is_alive()
+        return (self._fast_thread is not None and self._fast_thread.is_alive()
+                and self._slow_thread is not None and self._slow_thread.is_alive())
 
-    def _run(self):
-        while not self._stop.wait(TICK_S):
-            try:
-                self.tick(self.clock())
-            except Exception:  # noqa: BLE001 - one bad tick must not stop the watchdog for good
-                log.error("CORE board tick failed", exc_info=True)
+    def _run_fast(self):
+        # Deadline scheduling: the tick's own duration does not stretch the
+        # period, so WD_KICK keeps its 50 changes per second (the board
+        # needs at least 20).
+        deadline = time.monotonic() + TICK_S
+        while not self._stop.wait(max(0.0, deadline - time.monotonic())):
+            deadline += TICK_S
+            if deadline < time.monotonic() - TICK_S:
+                deadline = time.monotonic() + TICK_S      # fell behind (a suspended machine): do not burst
+            self.tick(self.clock())
 
-    # -- one tick (public: tests drive it with their own clock) ---------------------------------------
+    def _run_slow(self):
+        while not self._stop.wait(SLOW_TICK_S):
+            self.slow_tick(self.clock())
+
+    def _guard(self, part: str, fn, *args):
+        """Runs one part of a tick; a failure is logged (once per part per
+        ERROR_LOG_PERIOD_S) and never reaches the other parts - a dead LED
+        driver must not block the watchdog or the shutdown (review 912dcba,
+        point 3). Returns the part's result, or None when it failed."""
+        try:
+            result = fn(*args)
+            self.state["errors"].pop(part, None)
+            return result
+        except Exception as e:  # noqa: BLE001 - this is the one place a part's failure is contained
+            self.state["errors"][part] = f"{type(e).__name__}: {e}"
+            now = self.clock()
+            if now - self._error_logged_at.get(part, -ERROR_LOG_PERIOD_S) >= ERROR_LOG_PERIOD_S:
+                self._error_logged_at[part] = now
+                log.error(f"CORE board: {part} failed - {type(e).__name__}: {e}")
+            return None
+
+    # -- the fast tick (public: tests drive it with their own clock) -----------------------------------
 
     def tick(self, now: float):
         with self._lock:
-            inputs = self.backend.read_inputs()
-            self._watchdog()
-            self._power(inputs, now)
-            self._battery(inputs, now)
-            self._button(inputs, now)
-            if now - self._last_slow >= SLOW_PERIOD_S:
-                self._last_slow = now
-                self._sensors(now)
-                self._fan(now)
-                self._status_leds(now)
-            self._rgb(now)
-            self._shutdown_step(now)
+            inputs = self._guard("inputs", self.backend.read_inputs)
+            self._guard("watchdog", self._watchdog)
+            if inputs is not None:
+                self._guard("power", self._apply_power, bool(inputs.get("power_ok", True)), now)
+                self._guard("battery", self._battery, bool(inputs.get("on_battery", False)), now)
+                self._guard("button", self._button, bool(inputs.get("button", False)), now)
+            else:
+                # The pins cannot be read: keep counting an already running
+                # battery shutdown, judge nothing new.
+                self._guard("battery", self._battery, self.state["on_battery"], now)
+            self._guard("shutdown", self._shutdown_step, now)
+
+    # -- the slow tick (I2C and the network; never holds the fast lock during a backend call) ---------------
+
+    def slow_tick(self, now: float):
+        if now - self._last_sensors >= SENSOR_PERIOD_S:
+            self._last_sensors = now
+            self._guard("sensors", self._sensors, now)
+            self._guard("fan", self._fan, now)
+        self._guard("leds", self._status_leds, now)
+        self._guard("rgb", self._rgb, now)
 
     # -- watchdog ----------------------------------------------------------------------------------
 
     def default_liveness(self) -> dict:
-        """{loop: alive} for every loop the watchdog supervises."""
+        """{loop: doing its work} for every loop the watchdog supervises -
+        each judged by the age of what it last COMPLETED, not by whether
+        its thread exists (review 912dcba, point 1):
+          main     SafetyKernel's periodic loop: its call of TagManager.
+                   check_watchdogs() (every cycle, stamped by TagManager
+                   when made from the kernel's thread) is at most three
+                   poll intervals (+1 s) old; thread alive until the
+                   first cycle. safety_kernel.py itself is not touched.
+          process  the Qt / headless loop, once main.py registered it:
+                   EPWCore.heartbeat() within process_heartbeat_max_age_s.
+          logic    the scan loop, while a program is loaded: last_scan_at
+                   at most three cycle times (+1 s) old.
+          bus_X    ModbusDriver.is_responsive(): the last complete polling
+                   cycle within that bus's longest legitimate cycle (every
+                   card timing out) - a silent module is not a hung loop."""
         core = self.core
-        out = {}
-        kernel = getattr(core, "safety_kernel", None)
-        thread = getattr(kernel, "_thread", None)
-        out["main"] = bool(getattr(core, "is_running", False)) and thread is not None and thread.is_alive()
+        now = time.monotonic()
+        out = {"main": bool(getattr(core, "is_running", False)) and self._kernel_working(core)}
+        max_age = getattr(core, "process_heartbeat_max_age_s", None)
+        if max_age:
+            beat = getattr(core, "process_heartbeat_at", None)
+            out["process"] = beat is not None and now - beat <= float(max_age)
         logic = getattr(core, "logic_engine", None)
         if logic is not None:
             status = logic.get_status() if hasattr(logic, "get_status") else {}
             if status.get("loaded"):
-                scan = getattr(logic, "_scan_thread", None)
-                out["logic"] = bool(getattr(logic, "is_running", False)) and scan is not None and scan.is_alive()
+                out["logic"] = self._logic_working(logic, status, now)
         for driver in getattr(core, "modbus_drivers", None) or []:
-            out[f"bus_{getattr(driver, 'bus_name', '?')}"] = bool(driver.is_alive())
+            responsive = getattr(driver, "is_responsive", None)
+            out[f"bus_{getattr(driver, 'bus_name', '?')}"] = bool(responsive() if callable(responsive) else driver.is_alive())
         return out
+
+    @staticmethod
+    def _kernel_working(core) -> bool:
+        """The SafetyKernel's loop calls TagManager.check_watchdogs() at
+        the start of every cycle; TagManager stamps that call when it
+        comes from the kernel's own thread (safety_kernel_cycle_at). The
+        stamp's age is the loop's health - safety_kernel.py untouched.
+        Until the first cycle only the thread's existence can be checked."""
+        kernel = getattr(core, "safety_kernel", None)
+        if kernel is None:
+            return True                      # nothing to supervise (a bare core in a test)
+        thread = getattr(kernel, "_thread", None)
+        if thread is None or not thread.is_alive():
+            return False
+        tags = getattr(core, "tag_manager", None)
+        stamp = getattr(tags, "safety_kernel_cycle_at", None)
+        if stamp is None:
+            return True                      # started, first cycle not done yet
+        interval = float(getattr(kernel, "poll_interval", 1.0) or 1.0)
+        return time.monotonic() - float(stamp) <= max(3.0 * interval, 1.0) + 1.0
+
+    @staticmethod
+    def _logic_working(logic, status: dict, now: float) -> bool:
+        if not getattr(logic, "is_running", False):
+            return False
+        last = getattr(logic, "last_scan_at", None)
+        if last is None:
+            scan = getattr(logic, "_scan_thread", None)
+            return scan is not None and scan.is_alive()
+        cycle_s = float(status.get("cycle_time_ms") or 100) / 1000.0
+        return now - float(last) <= max(3.0 * cycle_s, 1.0) + 1.0
 
     def _watchdog(self):
         liveness = self._liveness()
         alive = all(liveness.values()) if liveness else False
         if alive != self.state["kicking"]:
             if alive:
-                log.info("CORE board: watchdog kicks resumed - every supervised loop is alive.")
+                log.info("CORE board: watchdog kicks resumed - every supervised loop is doing its work.")
             else:
                 dead = sorted(name for name, ok in liveness.items() if not ok) or ["(nothing supervised)"]
-                log.error(f"CORE board: watchdog kicks STOPPED - not alive: {', '.join(dead)}")
+                log.error(f"CORE board: watchdog kicks STOPPED - not working: {', '.join(dead)}")
             self._publish("WatchdogKicking", alive)
         self.state["kicking"], self.state["liveness"] = alive, liveness
         if alive:
@@ -252,8 +385,12 @@ class CoreBoardService:
 
     # -- power, battery, button -------------------------------------------------------------------------
 
-    def _power(self, inputs: dict, now: float):
-        ok = bool(inputs.get("power_ok", True))
+    def _on_power_edge(self, power_ok: bool):
+        """The backend's edge event on PWR_OK_N - from its thread, at once."""
+        with self._lock:
+            self._guard("power_edge", self._apply_power, bool(power_ok), self.clock())
+
+    def _apply_power(self, ok: bool, now: float):
         if ok != self.state["power_ok"]:
             self.state["power_ok"] = ok
             self._publish("PowerOk", ok)
@@ -268,8 +405,7 @@ class CoreBoardService:
             self._audit("POWER_DIP", f"24 V supply dipped for {held:.3f} s; writes were suspended meanwhile")
             log.warning(f"CORE board: 24 V supply back after {held:.3f} s.")
 
-    def _battery(self, inputs: dict, now: float):
-        on_battery = bool(inputs.get("on_battery", False))
+    def _battery(self, on_battery: bool, now: float):
         if on_battery != self.state["on_battery"]:
             self.state["on_battery"] = on_battery
             self._publish("OnBattery", on_battery)
@@ -290,8 +426,7 @@ class CoreBoardService:
             if limit > 0 and now - self._battery_since >= limit:
                 self._begin_shutdown(now, f"on the battery for {limit:.0f} s", convertible=True)
 
-    def _button(self, inputs: dict, now: float):
-        pressed = bool(inputs.get("button", False))
+    def _button(self, pressed: bool, now: float):
         if pressed != self.state["button"]:
             self.state["button"] = pressed
             self._publish("Button", pressed)
@@ -308,7 +443,6 @@ class CoreBoardService:
             if held < BUTTON_SHORT_S and not self._button_long_done:
                 self.state["led_test_until"] = now + LED_TEST_S
                 self._audit("LED_TEST", "pushbutton pressed - LED test")
-                self._status_leds(now)
 
     # -- shutdown ---------------------------------------------------------------------------------------
 
@@ -337,7 +471,7 @@ class CoreBoardService:
         else:
             log.error(f"CORE board: {method} not available - {reason}")
 
-    # -- sensors, fan, alarms ---------------------------------------------------------------------------------
+    # -- sensors, fan, alarms (the slow loop) -----------------------------------------------------------------
 
     def _sensors(self, now: float):
         faults = []
@@ -355,7 +489,7 @@ class CoreBoardService:
                            f"Controller temperature {temperature:.1f} C above {cfg['temperature_alarm_c']} C.")
             self._alarm_if(temperature - dew < float(cfg["condensation_margin_c"]), "CORE_CONDENSATION",
                            f"Condensation risk: temperature {temperature:.1f} C, dew point {dew:.1f} C.")
-        except SensorError as e:
+        except (SensorError, OSError) as e:
             faults.append("SHT41")
             self.state.update(temperature=None, humidity=None, dew_point=None)
             self._mark_bad("Temperature", "Humidity", "DewPoint")
@@ -369,7 +503,7 @@ class CoreBoardService:
             self._clear("CORE_SENSOR_INA237")
             self._alarm_if(not float(cfg["v24_min"]) <= v24 <= float(cfg["v24_max"]), "CORE_SUPPLY_24V",
                            f"24 V supply at {v24:.2f} V, outside {cfg['v24_min']}-{cfg['v24_max']} V.")
-        except SensorError as e:
+        except (SensorError, OSError) as e:
             faults.append("INA237")
             self._mark_bad("Supply24V", "Current24V", "PsuTemperature")
             self._alarm("CORE_SENSOR_INA237", f"24 V monitor not answering ({e}).")
@@ -384,7 +518,7 @@ class CoreBoardService:
                            f"5 V rail at {v5:.2f} V, outside {cfg['v5_min']}-{cfg['v5_max']} V.")
             self._alarm_if(not float(cfg["v3v3_min"]) <= v3v3 <= float(cfg["v3v3_max"]), "CORE_SUPPLY_3V3",
                            f"3.3 V rail at {v3v3:.2f} V, outside {cfg['v3v3_min']}-{cfg['v3v3_max']} V.")
-        except SensorError as e:
+        except (SensorError, OSError) as e:
             faults.append("ADS1015")
             self._mark_bad("Supply5V", "Supply3V3")
             self._alarm("CORE_SENSOR_ADS1015", f"Rail monitor not answering ({e}).")
@@ -407,25 +541,31 @@ class CoreBoardService:
                 self._fan_slow_since = None
                 self._clear("CORE_FAN")
 
-    # -- LEDs ----------------------------------------------------------------------------------------------
+    # -- LEDs (the slow loop) ----------------------------------------------------------------------------------
+
+    def _led_test_active(self, now: float) -> bool:
+        until = self.state["led_test_until"]
+        if until is None:
+            return False
+        if now < until:
+            return True
+        self.state["led_test_until"] = None
+        return False
 
     def _status_leds(self, now: float):
-        test = self.state["led_test_until"] is not None and now < self.state["led_test_until"]
-        if self.state["led_test_until"] is not None and not test:
-            self.state["led_test_until"] = None
-        if test:
+        if self._led_test_active(now):
             wanted = {name: True for name in STATUS_LEDS}
         else:
             pending = self.state["shutdown_pending"] is not None
             blink = int(now * 4) % 2 == 0
-            alarms = self._core_active_alarms()
+            with self._alarm_lock:
+                own = set(self._active_alarms)
             wanted = {
                 "NET": self._network_ok(now),
                 "STUDIO": (now - float(getattr(self.core, "last_authenticated_api_access", 0.0) or 0.0)) < STUDIO_LED_HOLD_S
                 if hasattr(self.core, "last_authenticated_api_access") else False,
-                "TEMP": "CORE_TEMPERATURE" in self._active_alarms or "CORE_CONDENSATION" in self._active_alarms
-                or "CORE_SENSOR_SHT41" in self._active_alarms,
-                "ALARM": bool(alarms) or pending and blink,
+                "TEMP": bool(own & {"CORE_TEMPERATURE", "CORE_CONDENSATION", "CORE_SENSOR_SHT41"}),
+                "ALARM": bool(self._core_active_alarms()) or (pending and blink),
                 "BUS_A": self._bus_all_answering("A"),
                 "BUS_B": self._bus_all_answering("B"),
             }
@@ -464,42 +604,67 @@ class CoreBoardService:
         api_running = True
         if health is not None and hasattr(health, "get_health"):
             api_running = health.get_health().get("API") == "RUNNING"
-        self._net_ok = api_running and self._has_address()
+        self._net_ok = api_running and network_up(SYS_CLASS_NET)
         return self._net_ok
 
-    @staticmethod
-    def _has_address() -> bool:
-        try:
-            infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-        except OSError:
-            return False
-        return any(not info[4][0].startswith("127.") for info in infos)
+    def _rgb_tag_value(self, tag_name: str):
+        """The tag's value when it exists and its quality is GOOD, else
+        None - and None means the LED stays dark (review 912dcba, p. 10)."""
+        tags = getattr(self.core, "tag_manager", None)
+        if tags is None or not tag_name:
+            return None
+        tag = tags.get_tag(tag_name)
+        if tag is None:
+            return None
+        quality = getattr(tag, "quality", None)
+        quality = getattr(quality, "value", quality)
+        if quality != "GOOD":
+            return None
+        return tag.value
 
     def _rgb(self, now: float):
+        """The four RGB LEDs on the LP5012. The chip is powered from CORE_OK
+        - the watchdog's output - so while the kicks are not running it is
+        dead by design: nothing is attempted. Once they run it is
+        initialised, and READ (did the watchdog reset it?) at most once
+        per RGB_PROBE_PERIOD_S; the effects are written on a change."""
+        if not self.state["kicking"]:
+            if self.state["rgb_ready"]:
+                self.state["rgb_ready"], self._rgb_sent = False, {}
+            return
+        if not self.state["rgb_ready"] or self._rgb_probe_at is None or now - self._rgb_probe_at >= RGB_PROBE_PERIOD_S:
+            if self._rgb_probe_at is not None and now - self._rgb_probe_at < RGB_PROBE_PERIOD_S:
+                return                                   # a failed attempt less than a second ago: wait
+            self._rgb_probe_at = now
+            if not self.state["rgb_ready"] or self.backend.rgb_needs_init():
+                if self.backend.rgb_init() is False:
+                    self.state["rgb_ready"] = False
+                    return
+                self._rgb_sent = {}
+                self.state["rgb_ready"] = True
         rules = self.cfg["rgb"]
-        test = self.state["led_test_until"] is not None and now < self.state["led_test_until"]
-        if self.backend.rgb_needs_init():
-            self.backend.rgb_init()
-            self._rgb_sent = {}
-        tags = getattr(self.core, "tag_manager", None)
+        test = self._led_test_active(now)
         for n in range(1, RGB_COUNT + 1):
             if test:
                 output = (255, 255, 255, 255)
             elif n <= len(rules):
                 rule = rules[n - 1]
-                tag = rule.get("tag", "") if isinstance(rule, dict) else getattr(rule, "tag", "")
-                on_true = rule.get("on_true") if isinstance(rule, dict) else getattr(rule, "on_true", None)
-                on_false = rule.get("on_false") if isinstance(rule, dict) else getattr(rule, "on_false", None)
+                get = (lambda k, d=None, r=rule: r.get(k, d)) if isinstance(rule, dict) else (lambda k, d=None, r=rule: getattr(r, k, d))
+                tag = get("tag", "") or ""
                 if tag:
-                    value = tags.get_value(tag) if tags is not None else None
-                    effect = on_true if value is True else on_false
+                    value = self._rgb_tag_value(tag)
+                    effect = get("on_true") if value is True else get("on_false") if value is False else None
                 else:
-                    effect = on_true
-                output = rgb_effect_output(effect or {}, now)
+                    effect = get("on_true")
+                output = rgb_effect_output(effect, now) if effect is not None else RGB_DARK
             else:
-                output = (0, 0, 0, 0)
+                output = RGB_DARK
             if self._rgb_sent.get(n) != output:
-                self.backend.set_rgb(n, *output)
+                try:
+                    self.backend.set_rgb(n, *output)
+                except OSError:
+                    self.state["rgb_ready"] = False      # the chip is gone: back to the once-a-second probe
+                    raise
                 self._rgb_sent[n] = output
         self.state["rgb"] = dict(self._rgb_sent)
 
@@ -547,19 +712,21 @@ class CoreBoardService:
 
     def _alarm(self, alarm_id: str, message: str):
         manager = getattr(self.core, "alarm_manager", None)
-        if alarm_id not in self._active_alarms:
+        with self._alarm_lock:
+            new = alarm_id not in self._active_alarms
             self._active_alarms.add(alarm_id)
             self.state["alarms"] = sorted(self._active_alarms)
-            if manager is not None:
-                manager.trigger_alarm(alarm_id, message, priority=ALARM_PRIORITY.get(alarm_id, 2))
+        if new and manager is not None:
+            manager.trigger_alarm(alarm_id, message, priority=ALARM_PRIORITY.get(alarm_id, 2))
 
     def _clear(self, alarm_id: str):
         manager = getattr(self.core, "alarm_manager", None)
-        if alarm_id in self._active_alarms:
+        with self._alarm_lock:
+            was = alarm_id in self._active_alarms
             self._active_alarms.discard(alarm_id)
             self.state["alarms"] = sorted(self._active_alarms)
-            if manager is not None:
-                manager.clear_alarm(alarm_id)
+        if was and manager is not None:
+            manager.clear_alarm(alarm_id)
 
     def _audit(self, event_type: str, detail: str):
         audit = getattr(self.core, "audit_logger", None)

@@ -54,7 +54,26 @@ zostawić.
   a powrót 24 V w trakcie = restart. Kod wyjścia 4 = wyłączenie. Pliki
   wdrożeniowe `runtime/deploy/rpi5/` (nakładka RS-485, usługa systemd,
   reguła polkit) i `runtime/RASPBERRY_PI_5_DEPLOYMENT.md` — **niesprawdzone
-  na sprzęcie**; biblioteki `gpiod` i `smbus2` opcjonalne, do zatwierdzenia.
+  na sprzęcie**; biblioteki `gpiod` i `smbus2` w `runtime/requirements-rpi5.txt`.
+- **Poprawki po przeglądzie 912dcba** (każda z testem padającym przed
+  poprawką): watchdog ocenia WIEK ostatniego obiegu każdej pętli, nie
+  `is_alive()` wątku (SafetyKernel przez wiek tagu `Safety.System.Healthy`,
+  pętla procesu przez `EPWCore.heartbeat()` z `main.py`, skan logiki,
+  każda magistrala względem najdłuższego dopuszczalnego obiegu); usługa
+  płyty w dwóch wątkach (piny 50 Hz, I2C i sieć osobno), każda część tiku
+  osobno odporna; LP5012 (zasilany z CORE_OK) nie dotykany w `open()`,
+  inicjowany dopiero przy działającym watchdogu, czytany najwyżej raz na
+  sekundę; PWR_OK_N jako zdarzenie zbocza; wentylator na pełne obroty po
+  zatrzymaniu (`close()`, `ExecStopPost`); układ PWM po nazwie urządzenia;
+  dioda NET ze stanu interfejsów; wyjątki przejściowe (4, 5, 6) nie czynią
+  modułu „starym”, werdykt sprawdzany ponownie co 30 s i po powrocie;
+  dioda RGB z nieznanym tagiem zgaszona; `link_loss_ms` > 0 nigdy nie daje
+  rejestru 0; plik schematu 2 bez nowych pól (czytnik 0315230: 0 ostrzeżeń);
+  loginy i tokeny wycinane z adresów URL; przerwa dla milczącego modułu
+  ≤ 1/3 `link_loss_ms`, maks. 2 s; adresy ADA-16/KARIS-8 1–127 także w
+  wykrywaniu; przykrycie sekcji projektu plikiem `*.local.json` zgłaszane;
+  KARIS-8 rewizja A. Wdrożenie: `RuntimeWatchdogSec`, `dtparam=watchdog=on`,
+  kwarc 14,7456 MHz potwierdzony, kierunek RS-485 bez `rs485-rts-active-low`.
 
 ---
 

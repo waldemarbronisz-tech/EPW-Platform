@@ -81,6 +81,13 @@ class HardwareBackend:
         in their logical sense (True = 24 V fine / on battery / pressed)."""
         return {"power_ok": True, "on_battery": False, "button": False}
 
+    def set_power_callback(self, callback):
+        """callback(power_ok: bool), called from the backend's own thread
+        the moment PWR_OK_N changes level - an edge event, not a poll: a
+        few milliseconds are all there is (review 912dcba, point 5). The
+        default keeps it for subclasses that deliver edges."""
+        self._power_callback = callback
+
     def set_led(self, name: str, on: bool):
         """One of STATUS_LEDS."""
 
@@ -94,8 +101,13 @@ class HardwareBackend:
         watchdog resets it) and every LED has to be written again."""
         return False
 
-    def rgb_init(self):
-        """Puts the LED driver back into operation after a reset."""
+    def rgb_init(self) -> bool:
+        """Puts the LED driver into operation (after power-up or a reset).
+        False when the chip did not answer - it is powered from the
+        board's CORE_OK, i.e. from the watchdog's own output, so it is
+        dead until the kicks have been running for a moment; the service
+        simply tries again later. Never raises for that."""
+        return True
 
     # -- fan --------------------------------------------------------------------------------
 

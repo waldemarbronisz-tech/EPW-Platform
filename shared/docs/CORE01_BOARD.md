@@ -36,16 +36,39 @@ dotyka zabezpieczeń: „ekran informuje, sprzęt chroni”.
 
 ## Watchdog
 
-WD_KICK zmienia stan co 20 ms **tylko wtedy**, gdy żyją wszystkie pilnowane
-pętle: wątek okresowy sterownika (SafetyKernel), skan logiki (gdy program
-jest wgrany) i wątek odpytywania **każdej** skonfigurowanej magistrali.
-Milczący moduł nie zatrzymuje kopnięć — jego wątek żyje, a brak odpowiedzi
-to alarm, nie powód do restartu. Tag `Cabinet.Core.WatchdogKicking`.
+WD_KICK zmienia stan co 20 ms **tylko wtedy**, gdy każda pilnowana pętla
+**pracuje** — nie „jej wątek istnieje” (zablokowany wątek nadal jest
+„żywy”), lecz „jej ostatni zakończony obieg jest świeży” (przegląd 912dcba,
+pkt 1):
+
+| pętla | znacznik | dopuszczalny wiek |
+|---|---|---|
+| `main` — pętla okresowa sterownika (SafetyKernel) | wiek ostatniego wywołania `TagManager.check_watchdogs()` z wątku kernela (kernel robi je na początku każdego obiegu; `TagManager` zapisuje znacznik tylko dla wątku o nazwie `SafetyKernel`); `safety_kernel.py` nietknięty | 3 × `poll_interval` + 1 s; do pierwszego obiegu wystarczy żywy wątek |
+| `process` — pętla procesu (Qt albo tryb bez ekranu) | `EPWCore.heartbeat()` wołane z `main.py` (QTimer 500 ms / pętla 1 s), po `supervise_process_loop()` | 5 s |
+| `logic` — skan logiki, gdy program jest wgrany | `LogicEngine.last_scan_at` | 3 × czas cyklu + 1 s |
+| `bus_A`, `bus_B` — wątek każdej skonfigurowanej magistrali | `ModbusDriver.last_cycle_at` wobec `max_cycle_s()` | najdłuższy **dopuszczalny** obieg: każda karta z pełnym limitem czasu i ponowieniami, próby wykrywania, odstęp — razy 2, plus 1 s |
+
+Milczący moduł nie zatrzymuje kopnięć: jego limit czasu jest wliczony w
+najdłuższy dopuszczalny obieg, a brak odpowiedzi to alarm, nie powód do
+zatrzymania watchdoga. Tag `Cabinet.Core.WatchdogKicking`.
+
+Zawieszenie wątku SafetyKernel przed jego pierwszym obiegiem nie jest
+wykrywane (wtedy liczy się tylko `is_alive()`) — świadome ograniczenie bez
+zmiany `safety_kernel.py`.
+
+Usługa płyty pracuje w dwóch wątkach: szybki (50 Hz, same piny: wejścia,
+WD_KICK, zasilanie, akumulator, przycisk, odliczanie wyłączenia) i wolny
+(10 Hz: czujniki I2C co 1 s, wentylator, diody, RGB, sieć). Każda część
+obiegu jest osobno odporna na błąd — martwy LP5012 nie blokuje ani
+watchdoga, ani wyłączenia. LP5012 jest zasilany z CORE_OK (wyjście
+watchdoga): nie jest dotykany w `open()`, inicjowany dopiero gdy kopnięcia
+trwają, czytany najwyżej raz na sekundę.
 
 ## Zasilanie
 
-- PWR_OK_N = 1: `write_gate.suspend_writes()` — `atomic_write_json`,
-  zapis projektu i historian nie zaczynają nowych zapisów. Po powrocie:
+- PWR_OK_N = 1 (zdarzenie zbocza gpiod z własnego wątku, nie odpytywanie):
+  `write_gate.suspend_writes()` natychmiast — `atomic_write_json`, zapis
+  projektu i historian nie zaczynają nowych zapisów. Po powrocie:
   `resume_writes()` i wpis `POWER_DIP` (czas trwania) w dzienniku.
 - Akumulator: tag `Cabinet.Core.OnBattery`, alarm `CORE_BATTERY`, wpisy
   `BATTERY_POWER` / `MAINS_POWER`. Dłużej niż `core.battery_shutdown_s`:
@@ -79,17 +102,34 @@ wentylator 40–60 °C, min. 300 obr/min, akumulator 300 s.
 
 | dioda | świeci gdy |
 |---|---|
-| NET | podsystem API pracuje i maszyna ma adres IP spoza 127.0.0.0/8 |
+| NET | podsystem API pracuje i jakiś interfejs poza `lo` jest `up` z nośną (`/sys/class/net`; nazwa hosta nie jest sprawdzana — na Raspberry Pi OS wskazuje 127.0.1.1) |
 | STUDIO | w ciągu ostatnich 15 s przyszło uwierzytelnione zapytanie REST (token) |
 | TEMP | aktywny alarm temperatury, skraplania lub błędu SHT41 |
 | ALARM | dowolny aktywny alarm; miga w czasie odliczania do wyłączenia |
 | BUS A / BUS B | sterownik magistrali żyje, port otwarty, wszystkie jej karty ONLINE |
-| RGB1–4 | reguły `core.rgb` z projektu (stałe albo od tagu BOOL); tryby OFF, ON, BLINK, PULSE, PATTERN, HEARTBEAT liczone w EPW OS; rejestry pisane tylko przy zmianie i po wykrytym resecie LP5012 |
+| RGB1–4 | reguły `core.rgb` z projektu (stałe albo od tagu BOOL); tryby OFF, ON, BLINK, PULSE, PATTERN, HEARTBEAT liczone w EPW OS; rejestry pisane tylko przy zmianie i po wykrytym resecie LP5012. Tag nieznany, nieodczytany albo o złej jakości = dioda **zgaszona** (nie `on_false`) — tak samo na modułach |
+
+Po zatrzymaniu programu wentylator idzie na pełne obroty (`close()` i
+`ExecStopPost` usługi, także po awarii procesu). Układ PWM wybierany po
+urządzeniu `1f00098000.pwm` (RP1 PWM0), nie po kolejności — Raspberry Pi 5
+ma drugi układ PWM dla własnego wentylatora.
+
+## Co robi płytka, gdy WD_KICK ustaje (właściciel, 2026-12)
+
+Nie resetuje Raspberry Pi i nie odcina zasilania. Po ok. 1–4 s puszcza
+przekaźnik „STAN CORE” (styk zgłasza awarię na zewnątrz), gasną diody
+sterowane z systemu, zapala się ALARM. Bezpieczne wyłączenie (`poweroff`)
+działa więc bez przeszkód; po nim Raspberry Pi wstaje dopiero po odłączeniu
+i ponownym podaniu 24 V. Zawieszony Linux restartuje wbudowany watchdog
+Raspberry Pi (`dtparam=watchdog=on`, `RuntimeWatchdogSec` w systemd), bo
+płytka tego nie robi.
 
 ## Do potwierdzenia na sprzęcie
 
-- rejestry i identyfikator INA237 (0x2370), kolejność bajtów przez `smbus2`;
-- kwarc i polaryzacja RTS/DE SC16IS752, nazwy `/dev/ttySC*`;
-- etykieta układu GPIO (`pinctrl-rp1`) i numer `pwmchip`;
-- co robi CORE01 po ustaniu WD_KICK przy zamierzonym `poweroff`;
+- identyfikator INA237 (0x2370) i kolejność bajtów przez `smbus2` — tylko
+  ostrzeżenie w dzienniku, nie blokuje startu;
+- etykieta układu GPIO (`pinctrl-rp1`; bez niej ostrzeżenie i układ o
+  największej liczbie linii) i nazwa urządzenia PWM;
+- nazwy `/dev/ttySC*`; oscyloskop na RS-485 (kwarc 14,7456 MHz i kierunek
+  RTS/DE potwierdzone ze schematu);
 - progi i krzywa wentylatora.

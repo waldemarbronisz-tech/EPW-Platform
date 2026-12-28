@@ -32,15 +32,16 @@ magistrale RS-485 obsługują moduły ADA-16 i KARIS-8.
   i zgłasza problem startowy „płyta niedostępna”):
 
   ```bash
-  sudo apt-get install -y python3-libgpiod i2c-tools device-tree-compiler
+  sudo apt-get install -y i2c-tools device-tree-compiler
   # w środowisku wirtualnym EPW OS:
-  pip install gpiod smbus2
+  pip install -r requirements.txt -r requirements-rpi5.txt
   ```
 
-  `gpiod` (wiązania Pythona libgpiod 2.x, LGPL-2.1) obsługuje piny,
-  `smbus2` (MIT) magistrale I2C. **Do zatwierdzenia przez właściciela** —
-  nie są wpisane do `requirements.txt`, import jest opcjonalny
-  (`epw_os/hardware/core01_backend.py`).
+  `requirements-rpi5.txt`: `gpiod` (wiązania Pythona libgpiod 2.x,
+  LGPL-2.1) obsługuje piny, `smbus2` (MIT) magistrale I2C. Główny
+  `requirements.txt` jest bez zmian; import jest opcjonalny
+  (`epw_os/hardware/core01_backend.py`) — bez tych pakietów EPW OS startuje
+  z problemem startowym „płyta niedostępna”.
 
 ## 2. Konfiguracja systemu (`/boot/firmware/config.txt`)
 
@@ -68,18 +69,37 @@ sudo reboot
 ls /dev/ttySC*          # oczekiwane: /dev/ttySC0 (magistrala A), /dev/ttySC1 (B)
 ```
 
-**Do potwierdzenia:** częstotliwość kwarcu SC16IS752 (w pliku 14,7456 MHz;
-parametr `xtal=`), polaryzacja DE/RE względem RTS (jeśli odwrotna, dopisz
-`rs485-rts-active-low;`), czy reset GPIO24 wymaga ustawienia z systemu,
-nazwy portów. Nazwy portów wpisuje się w Studiu (Skład urządzenia,
+Kwarc SC16IS752: 14,7456 MHz (potwierdzone ze schematu). Kierunek RS-485:
+RTS = 0 podczas nadawania, tranzystor na płytce odwraca sygnał, więc DE = 1
+— zwykłe ustawienie `SER_RS485_RTS_ON_SEND`, **bez** `rs485-rts-active-low`.
+Reset UART (GPIO24) podciągnięty rezystorem 10 kΩ, program go nie dotyka.
+**Do potwierdzenia na pierwszej płytce:** oscyloskop na RS-485 (obowiązkowo)
+i nazwy portów. Nazwy portów wpisuje się w Studiu (Skład urządzenia,
 magistrala A / B); EPW OS niczego nie zakłada.
 
 ### 2.2. Sprawdzenie układów I2C
 
 ```bash
 i2cdetect -y 1     # 0x40 INA237, 0x44 SHT41, 0x48 ADS1015
-i2cdetect -y 3     # 0x14 LP5012
-ls /sys/class/pwm/ # pwmchip* z kanałem 0 dla GPIO12
+i2cdetect -y 3     # 0x14 LP5012 - odpowie dopiero, gdy EPW OS kopie WD_KICK (EN z CORE_OK)
+readlink -f /sys/class/pwm/pwmchip*/device   # EPW OS bierze układ z 1f00098000.pwm (RP1 PWM0, GPIO12)
+```
+
+### 2.3. Watchdog Raspberry Pi dla zawieszonego Linuksa
+
+Płytka CORE01 nie resetuje Pi, gdy WD_KICK ustaje (tylko puszcza przekaźnik
+„STAN CORE” i zapala ALARM). Zawieszony Linux ma restartować wbudowany
+watchdog Raspberry Pi, karmiony przez systemd. W `config.txt` jest
+`dtparam=watchdog=on` (snippet), a w `/etc/systemd/system.conf`:
+
+```
+[Manager]
+RuntimeWatchdogSec=15s
+RebootWatchdogSec=10min
+```
+
+```bash
+sudo systemctl daemon-reexec
 ```
 
 ## 3. Instalacja aplikacji
@@ -113,10 +133,14 @@ uruchamia ponownie), `4` = **bezpieczne wyłączenie** (płyta CORE: akumulator
 dłużej niż `battery_shutdown_s` albo przycisk przytrzymany 3 s) —
 `RestartPreventExitStatus=4` nie uruchamia ponownie, a `ExecStopPost`
 wykonuje `systemctl poweroff`. Reguła polkit pozwala użytkownikowi usługi
-wyłączyć maszynę bez hasła. **Do potwierdzenia:** czy po `poweroff` płyta
-odcina zasilanie Pi (watchdog przestaje dostawać WD_KICK — co wtedy robi
-CORE01, trzeba sprawdzić na sprzęcie; jeśli resetuje Pi zamiast je
-wyłączyć, bezpieczne wyłączenie wymaga innego sygnału do płyty).
+wyłączyć maszynę bez hasła. Pierwszy `ExecStopPost` zawsze (także po awarii
+procesu) ustawia wentylator na pełne obroty.
+
+Co robi płytka po ustaniu WD_KICK (właściciel): nie resetuje Pi i nie
+odcina zasilania; po ok. 1–4 s puszcza przekaźnik „STAN CORE”, gasną diody
+sterowane z systemu, zapala się ALARM. **Po `poweroff` Raspberry Pi wstaje
+dopiero po odłączeniu i ponownym podaniu 24 V** — tak wygląda bezpieczne
+wyłączenie od strony obsługi.
 
 Jeśli 24 V wróci w czasie 3 s odliczania do wyłączenia, EPW OS zamiast
 wyłączenia robi restart (kod 3).
@@ -125,8 +149,8 @@ wyłączenia robi restart (kod 3).
 
 | element | zachowanie | ustawienie w projekcie (`core`) |
 |---|---|---|
-| WD_KICK (GPIO17) | 50 zmian/s, tylko gdy żyją: wątek SafetyKernel, skan logiki (gdy program wgrany), wątki wszystkich magistral | — |
-| PWR_OK_N (GPIO27) = 1 | żadnych nowych zapisów na kartę; po powrocie wpis `POWER_DIP` w dzienniku | — |
+| WD_KICK (GPIO17) | 50 zmian/s, tylko gdy pracują (świeży ostatni obieg, nie „żywy wątek”): pętla SafetyKernel, pętla procesu (Qt / bez ekranu), skan logiki (gdy program wgrany), wątki wszystkich magistral | — |
+| PWR_OK_N (GPIO27) = 1 | zdarzenie zbocza: natychmiast żadnych nowych zapisów na kartę; po powrocie wpis `POWER_DIP` w dzienniku | — |
 | akumulator (GPIO4) | tag `Cabinet.Core.OnBattery`, alarm; po `battery_shutdown_s` bezpieczne wyłączenie | `battery_shutdown_s` |
 | przycisk (GPIO26) | krótko: test diod 2 s; 3 s: bezpieczne wyłączenie | — |
 | SHT41 | `Cabinet.Core.Temperature/Humidity/DewPoint`, alarmy temperatury i skraplania | `temperature_offset_c`, `temperature_alarm_c`, `condensation_margin_c` |

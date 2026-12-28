@@ -106,15 +106,12 @@ def test_an_old_project_opens_without_warnings_and_saves_without_losses_as_schem
     for key, value in OLD_FILE.items():
         if key in _HEADER or key == "project":
             continue
-        if key == "cards":
-            # the only difference: the new fields, written at their defaults
-            for before, after in zip(value, saved["cards"]):
-                assert {k: after[k] for k in before} == before
-                assert set(after) - set(before) == {"bus", "link_loss_ms", "di_stretch_ms", "rgb"}
-        elif key == "points":
-            for before, after in zip(value, saved["points"]):
-                assert {k: after[k] for k in before} == before
-                assert set(after) - set(before) == {"on_link_loss", "filter_ms"}
+        if key in ("cards", "points"):
+            # Field for field the same - a schema-2 file carries NONE of
+            # the new fields (review of 912dcba, point 12), so the program
+            # of commit 0315230 opens it without a single warning.
+            for before, after in zip(value, saved[key]):
+                assert after == before
         else:
             assert saved[key] == value, key
     assert saved["project"]["created_at"] == OLD_FILE["project"]["created_at"]

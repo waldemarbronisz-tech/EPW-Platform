@@ -25,9 +25,17 @@ class FakeBackend(HardwareBackend):
         self.kicks = []                    # clock() of every level change on WD_KICK
         self.rgb_lost = False              # a test sets it: "the watchdog reset the LED driver"
         self.rgb_inits = 0
+        self._power_callback = None
 
     def open(self):
         self.opened = True
+
+    def trigger_power(self, power_ok: bool):
+        """The PWR_OK_N edge event: the input changes and the service's
+        callback fires at once, as the real backend's gpiod thread does."""
+        self.inputs["power_ok"] = bool(power_ok)
+        if self._power_callback is not None:
+            self._power_callback(bool(power_ok))
 
     def close(self):
         self.opened = False
@@ -52,10 +60,11 @@ class FakeBackend(HardwareBackend):
     def rgb_needs_init(self) -> bool:
         return self.rgb_lost
 
-    def rgb_init(self):
+    def rgb_init(self) -> bool:
         self.rgb_lost = False
         self.rgb_inits += 1
         self.rgb = {n: None for n in self.rgb}
+        return True
 
     def set_fan(self, speed: float):
         self.fan_speed = max(0.0, min(1.0, float(speed)))

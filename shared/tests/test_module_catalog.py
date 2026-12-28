@@ -173,7 +173,9 @@ def test_rgb_words_pack_the_modules_registers_and_follow_the_tag():
     rule = pf.RgbRule(tag="COMM.ALL_OK", on_true=constant.on_true, on_false=constant.on_false)
     assert mc.rgb_effect_for(rule, True) is rule.on_true
     assert mc.rgb_effect_for(rule, False) is rule.on_false
-    assert mc.rgb_effect_for(rule, None) is rule.on_false                 # unread tag counts as FALSE
+    # An unread/unknown tag lights NOTHING (review of 912dcba, point 10) -
+    # "no alarm = green" must not show green when nobody knows the state.
+    assert mc.rgb_words(mc.rgb_effect_for(rule, None)) == [0, 0, 0, 0]
 
 
 def test_ai_values_convert_to_the_units_the_projects_scaling_expects():
