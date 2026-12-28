@@ -191,6 +191,7 @@ _PAGE_ID_TO_HELP_TOPIC = {
     "intrusion_history": "intr_history",
     "intrusion_config": "intr_zones_lines",
     "power_quality": "pq_what",
+    "energy": "energy_what",
     "trends": "trends_page",
     "events": "ea_recorder",
     "alarms": "alm_source",

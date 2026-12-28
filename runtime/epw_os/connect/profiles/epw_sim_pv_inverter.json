@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "epw_sim_pv_inverter",
+  "manufacturer": "EPW",
+  "model": "SIM-PV",
+  "category": "PV_INVERTER",
+  "protocol": "modbus",
+  "source_document": "EPW simulator (runtime/tools/connect_sim.py) - fictitious register map, not a real product",
+  "verified": false,
+  "word_order": "big",
+  "identity": [
+    {
+      "fc": 3,
+      "address": 0,
+      "type": "u16",
+      "equals": 20481
+    }
+  ],
+  "points": [
+    {
+      "point": "PV.ACTIVE_POWER",
+      "fc": 4,
+      "address": 0,
+      "type": "i32",
+      "scale": 1,
+      "poll_s": 2
+    },
+    {
+      "point": "PV.DC_VOLTAGE",
+      "fc": 4,
+      "address": 2,
+      "type": "u16",
+      "scale": 0.1
+    },
+    {
+      "point": "PV.DAILY_ENERGY",
+      "fc": 4,
+      "address": 3,
+      "type": "u16",
+      "scale": 0.1,
+      "poll_s": 30
+    },
+    {
+      "point": "PV.TOTAL_ENERGY",
+      "fc": 4,
+      "address": 4,
+      "type": "u32",
+      "scale": 0.1,
+      "poll_s": 60
+    },
+    {
+      "point": "PV.INVERTER_STATUS",
+      "fc": 4,
+      "address": 6,
+      "type": "u16",
+      "scale": 1,
+      "map": {
+        "0": "OFF",
+        "1": "RUNNING",
+        "2": "FAULT"
+      }
+    },
+    {
+      "point": "PV.TEMPERATURE",
+      "fc": 4,
+      "address": 7,
+      "type": "i16",
+      "scale": 0.1,
+      "invalid": [
+        -32768
+      ]
+    }
+  ]
+}

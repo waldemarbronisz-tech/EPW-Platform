@@ -81,6 +81,14 @@ EMULATED_HOLDING_REGISTERS = DIAG_CMD + 1
 
 
 def blocks_for_model(model: str) -> tuple:
+    """The first-generation blocks of a model. A module of the CORE01
+    generation (shared/module_catalog.py: "ADA-16", "KARIS-8") carries
+    NONE of them - its diagnostics live in its own IMAGE/VOLTAGES blocks
+    and the driver reads those; the prefix rule below must not turn
+    "ADA-16" into an ADA01 with a PROT block."""
+    from shared.module_catalog import is_catalog_model
+    if is_catalog_model(model):
+        return ()
     text = (model or "").upper()
     for prefix, blocks in BLOCKS_BY_MODEL_PREFIX.items():
         if text.startswith(prefix):

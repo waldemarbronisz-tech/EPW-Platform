@@ -116,13 +116,22 @@ import tempfile
 import types
 import typing
 import zlib
-from dataclasses import MISSING, asdict, dataclass, field, fields
+from dataclasses import MISSING, asdict, dataclass, field, fields, is_dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional
 
 FORMAT_MARKER = "EPW_PROJECT_FILE"
-SCHEMA_VERSION = 2
+# 3 (2026-12): a second Modbus bus (modbus_bus_b, Card.bus), module settings
+# derived for the CORE01-generation modules (Card.link_loss_ms/di_stretch_ms/
+# rgb, Point.on_link_loss/filter_ms), the CORE board and the connect/energy
+# sections. A file is WRITTEN as version 3 only when it carries any of that
+# (required_schema_version()) - a project that uses none of it still says 2
+# and opens in an older program unchanged. One that does say 3 is refused by
+# an older program outright: a version-2 reader would silently poll a bus-B
+# card on bus A and drop every module setting on its next save.
+SCHEMA_VERSION = 3
+_SCHEMA_VERSION_BASE = 2
 
 
 def _utc_now_iso() -> str:
@@ -139,6 +148,41 @@ class ProjectMetadata:
     author: str = ""
     created_at: str = field(default_factory=_utc_now_iso)
     modified_at: str = field(default_factory=_utc_now_iso)
+
+
+BUS_A = "A"
+BUS_B = "B"
+BUSES = (BUS_A, BUS_B)
+
+
+@dataclass
+class RgbEffect:
+    """What one RGB LED does: `mode` is one of shared/module_catalog.py's
+    RGB_MODES (OFF, ON, BLINK, PULSE, PATTERN, HEARTBEAT - the module's
+    own register values, by name), colour 0-255 per channel, brightness
+    0-255, `period_ms` for the blinking/pulsing modes. The same shape
+    drives a module's four LEDs (Card.rgb) and the CORE board's four
+    (CoreBoardConfig.rgb)."""
+
+    mode: str = "OFF"
+    red: int = 0
+    green: int = 0
+    blue: int = 0
+    brightness: int = 255
+    period_ms: int = 1000
+
+
+@dataclass
+class RgbRule:
+    """One LED's rule: a constant effect (`tag` empty - `on_true` applies
+    always) or one that follows a BOOL tag (`on_true` while the tag is
+    TRUE, `on_false` otherwise; a tag nobody has read yet counts as
+    FALSE). The controller sends the LED's registers only when the
+    effect that applies changes."""
+
+    tag: str = ""
+    on_true: RgbEffect = field(default_factory=RgbEffect)
+    on_false: RgbEffect = field(default_factory=RgbEffect)
 
 
 @dataclass
@@ -186,6 +230,24 @@ class Card:
     channel_kinds: Dict[str, int] = field(default_factory=dict)
     modbus_unit_id: Optional[int] = None
     location: str = ""
+    # 2026-12, CORE01 rev. D: two RS-485 buses. "A" (Project.modbus_bus,
+    # every card ever saved before this field existed) or "B"
+    # (Project.modbus_bus_b). The same modbus_unit_id may appear once on
+    # EACH bus, never twice on one - duplicate_unit_ids() below.
+    bus: str = BUS_A
+    # Module settings the controller derives and sends to an ADA-16 /
+    # KARIS-8 (shared/module_catalog.py). Meaningless for other models
+    # and ignored there. link_loss_ms: how long the module waits without
+    # a valid frame before it applies its link-loss output states (0 =
+    # never - the module keeps the last state forever; 5 s is also the
+    # firmware's factory value). di_stretch_ms (ADA-16): short input
+    # pulses are stretched to at least this, so a pushbutton tap is not
+    # lost between two polls; 0 = off.
+    link_loss_ms: int = 5000
+    di_stretch_ms: int = 0
+    # The module's four RGB LEDs, index = LED number - 1; fewer entries
+    # = the remaining LEDs are left OFF.
+    rgb: list[RgbRule] = field(default_factory=list)
 
 
 @dataclass
@@ -262,6 +324,13 @@ class Point:
     # name the logic's OUT bit whose TRUE permits switching it ON - the
     # same hard gate an apparatus's permission_bit is. "" = none.
     permission_bit: str = ""
+    # 2026-12, module settings (shared/module_catalog.py). on_link_loss -
+    # DO point only, and only one NO apparatus drives (an apparatus's own
+    # safeState.onLinkLoss decides for its outputs; a pulsed output is
+    # always OFF): "OFF" | "HOLD" | "ON", None = OFF. filter_ms - AI
+    # point only: the module's input filter time constant, None/0 = off.
+    on_link_loss: Optional[str] = None
+    filter_ms: Optional[int] = None
 
 
 def effective_location(point: Point, card) -> str:
@@ -550,13 +619,132 @@ class ModbusBusConfig:
     has no baud rate)."""
 
     transport: str = "RTU"  # "RTU" (serial) | "TCP"
-    port: str = ""          # RTU: "/dev/ttyUSB0" or "COM3"
-    baud_rate: int = 9600   # RTU only
-    parity: str = "N"       # RTU only - "N" | "E" | "O"
+    port: str = ""          # RTU: "/dev/ttySC0" or "COM3"
+    baud_rate: int = 115200  # RTU only - CORE01's buses run 115200 8E1 (2026-12; was 9600 8N1)
+    parity: str = "E"       # RTU only - "N" | "E" | "O"
     data_bits: int = 8      # RTU only
     stop_bits: int = 1      # RTU only
     host: str = ""          # TCP only - the Modbus TCP gateway's address
     tcp_port: int = 502     # TCP only
+
+    @property
+    def configured(self) -> bool:
+        """A bus somebody actually pointed at a port or a host - the
+        untouched default is written to no file and polls nothing."""
+        return bool(self.port or self.host)
+
+
+@dataclass
+class CoreBoardConfig:
+    """The CORE01 board under the controller (Raspberry Pi 5) - what the
+    project says about it. `board` "" = no board (a PC, CI): the
+    controller's hardware layer stays idle and reports nothing.
+    "CORE01-D" = rev. D. Every threshold here is a PROPOSAL (2026-12),
+    adjustable because that is the point of having them in the file:
+    24 V 20.4-28 V (the modules accept 18-30 V), 5 V 4.5-5.5 V, 3.3 V
+    3.0-3.6 V. The fan runs from `fan_on_c` and reaches full speed at
+    `fan_full_c`; a sensor fault means full speed regardless. An alarm
+    above `temperature_alarm_c`, and a condensation alarm when the
+    measured temperature comes within `condensation_margin_c` of the
+    dew point. `battery_shutdown_s`: how long the controller may run
+    from the battery before it shuts down safely. Pins and chip
+    addresses are NOT here - they are the board revision, the
+    controller knows them from `board`."""
+
+    board: str = ""
+    temperature_offset_c: float = 0.0
+    temperature_alarm_c: float = 60.0
+    condensation_margin_c: float = 2.0
+    fan_on_c: float = 40.0
+    fan_full_c: float = 60.0
+    fan_min_rpm: int = 300
+    v24_min: float = 20.4
+    v24_max: float = 28.0
+    v5_min: float = 4.5
+    v5_max: float = 5.5
+    v3v3_min: float = 3.0
+    v3v3_max: float = 3.6
+    battery_shutdown_s: int = 300
+    rgb: list[RgbRule] = field(default_factory=list)
+
+
+@dataclass
+class ConnectDevice:
+    """One third-party device of EPW Connect (runtime/epw_os/connect/):
+    the same keys ConnectManager.configure() reads from connect.local.json
+    today, so asdict() of this IS a device entry there. `connection` is
+    protocol-specific (Modbus: transport/host/tcp_port/port/unit; REST:
+    url; MQTT: host/port/prefix) and kept as the adapter's own dict. NO
+    SECRET ever: a "password"/"token"/"secret" key anywhere inside it is
+    dropped on save (strip_secrets()) - those live in the controller's
+    connect_secrets.local.json, keyed by this `id`. `allow_control` is
+    off by default: a device is read until somebody decides otherwise."""
+
+    id: str
+    profile: str
+    name: str = ""
+    enabled: bool = True
+    allow_control: bool = False
+    connection: dict = field(default_factory=dict)
+
+
+@dataclass
+class ConnectConfig:
+    """The project's EPW Connect section. `enabled` False (the default)
+    = the subsystem stays off, exactly like a missing connect.local.json.
+    A connect.local.json ON the controller still wins over this section
+    (ConnectManager.load_config()) - a bench override, not the normal
+    way."""
+
+    enabled: bool = False
+    devices: list[ConnectDevice] = field(default_factory=list)
+
+
+@dataclass
+class EnergyLoad:
+    """One controllable load of the Energy Manager - the keys of
+    runtime/epw_os/energy/config.py's LOAD_DEFAULTS, field for field.
+    `output` is {"target": "<DO address>"} or {"device", "command",
+    "on", "off"} (a Connect command); `comfort` {} = none (the runtime's
+    None), otherwise {"tag", "min", "max"}; `schedule` entries are
+    {"from": "HH:MM", "to": "HH:MM", "days": [1..7]}; `require` entries
+    {"tag", "equals"}."""
+
+    id: str
+    power_w: float
+    name: str = ""
+    enabled: bool = True
+    priority: int = 50
+    surplus: bool = False
+    output: dict = field(default_factory=dict)
+    schedule: list = field(default_factory=list)
+    schedule_needs_surplus: bool = False
+    min_soc: Optional[float] = None
+    require: list = field(default_factory=list)
+    comfort: dict = field(default_factory=dict)
+    sheddable: bool = True
+    allowed_on_backup: bool = False
+    min_run_s: int = 300
+    min_off_s: int = 300
+    max_starts_per_hour: int = 6
+    protect_min_run: bool = False
+    feedback: Optional[str] = None
+
+
+@dataclass
+class EnergyConfig:
+    """The project's Energy Manager section - energy_section() turns it
+    into the dict runtime/epw_os/energy/config.py's normalize() takes.
+    `sources` {grid_power, pv_power, ess_power, soc, grid_present,
+    frequency, island, emergency_stop: tag name, voltages: [tags]};
+    `limits` {import_max_w, soc_reserve_pct, ...} - validated and
+    defaulted by the runtime, kept as its own dict here. Off by default."""
+
+    enabled: bool = False
+    resume_automatic: bool = False
+    sources: dict = field(default_factory=dict)
+    limits: dict = field(default_factory=dict)
+    loads: list[EnergyLoad] = field(default_factory=list)
 
 
 @dataclass
@@ -605,7 +793,16 @@ class Project:
     sounder: Sounder = field(default_factory=Sounder)
     electrical_protection_stages: list[ElectricalProtectionStage] = field(default_factory=list)
     process_protections: list[ProcessProtection] = field(default_factory=list)
+    # Bus A - every card with Card.bus "A" (and every card saved before
+    # the field existed). Bus B (2026-12, CORE01's second RS-485 port) -
+    # the cards with Card.bus "B". Either is written only once configured.
     modbus_bus: ModbusBusConfig = field(default_factory=ModbusBusConfig)
+    modbus_bus_b: ModbusBusConfig = field(default_factory=ModbusBusConfig)
+    # 2026-12: the CORE board, EPW Connect and the Energy Manager - each
+    # written only when it differs from its untouched default.
+    core: CoreBoardConfig = field(default_factory=CoreBoardConfig)
+    connect: ConnectConfig = field(default_factory=ConnectConfig)
+    energy: EnergyConfig = field(default_factory=EnergyConfig)
     mqtt: MqttConfig = field(default_factory=MqttConfig)
     # Service notes - the per-device maintenance logbook written on the
     # panel (runtime's ServiceNoteManager): {device tag: [{"text",
@@ -650,10 +847,86 @@ def new_project(name: str, author: str = "") -> Project:
     return project
 
 
+def _uses_bus_b(project: Project) -> bool:
+    return project.modbus_bus_b.configured or any(
+        str(getattr(c, "bus", BUS_A) or BUS_A).upper() != BUS_A for c in project.cards)
+
+
+def required_schema_version(project: Project) -> int:
+    """The LOWEST schema version a reader needs to understand this
+    project without misreading it - what save_project() writes. 2 for a
+    project that uses nothing newer; 3 as soon as it uses bus B, carries
+    a module setting different from the defaults, an RGB rule, or a
+    core/connect/energy section (a version-2 reader would drop every one
+    of those on its next save, or poll a bus-B card on bus A)."""
+    if _uses_bus_b(project):
+        return 3
+    default_card = Card(id="", model="")
+    for card in project.cards:
+        if (card.rgb or card.link_loss_ms != default_card.link_loss_ms
+                or card.di_stretch_ms != default_card.di_stretch_ms):
+            return 3
+    if any(p.on_link_loss is not None or p.filter_ms is not None for p in project.points):
+        return 3
+    if project.core != CoreBoardConfig() or project.connect != ConnectConfig() or project.energy != EnergyConfig():
+        return 3
+    return _SCHEMA_VERSION_BASE
+
+
+_SECRET_MARKERS = ("password", "token", "secret", "api_key", "apikey")
+
+
+def strip_secrets(value):
+    """A deep copy of `value` (dicts/lists/scalars) without any dict key
+    that names a secret - "password", "token", "secret", "api_key" in any
+    case, anywhere in the key. What a project file must never carry
+    (SPEC_PROJEKT_EPW.md "Co ZOSTAJE poza projektem"); the controller
+    keeps those in connect_secrets.local.json."""
+    if isinstance(value, dict):
+        return {k: strip_secrets(v) for k, v in value.items()
+                if not any(marker in str(k).lower() for marker in _SECRET_MARKERS)}
+    if isinstance(value, list):
+        return [strip_secrets(v) for v in value]
+    return value
+
+
+def connect_section(project: Project) -> dict:
+    """The `connect` section as ConnectManager.configure() takes it -
+    the file's own shape, secrets stripped."""
+    data = asdict(project.connect)
+    for device in data["devices"]:
+        device["connection"] = strip_secrets(device.get("connection") or {})
+    return data
+
+
+def energy_section(project: Project) -> dict:
+    """The `energy` section as EnergyManager.configure() / energy.config.
+    normalize() take it - the one translation the runtime's shape needs:
+    an empty `comfort` dict is its None."""
+    data = asdict(project.energy)
+    for load in data["loads"]:
+        if not load.get("comfort"):
+            load["comfort"] = None
+    return data
+
+
+def duplicate_unit_ids(project: Project) -> list:
+    """[(bus, unit id, [card ids])] for every Modbus unit id used by more
+    than one card ON THE SAME BUS. The same id on bus A and on bus B is
+    two different modules on two different wires - allowed."""
+    seen = {}
+    for card in project.cards:
+        if card.modbus_unit_id is None:
+            continue
+        bus = str(getattr(card, "bus", BUS_A) or BUS_A).upper()
+        seen.setdefault((bus, card.modbus_unit_id), []).append(card.id)
+    return [(bus, unit, ids) for (bus, unit), ids in seen.items() if len(ids) > 1]
+
+
 def _to_json_dict(project: Project) -> dict:
     data = {
         "format": FORMAT_MARKER,
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": required_schema_version(project),
         "project": asdict(project.metadata),
         "revision": project.revision,
         "modified_by": project.modified_by,
@@ -726,8 +999,18 @@ def _to_json_dict(project: Project) -> dict:
     # ever set) - same "absent = not configured" reading as everything
     # else in this function.
     bus = project.modbus_bus
-    if bus.port or bus.host:
+    if bus.configured:
         data["modbus_bus"] = asdict(bus)
+    if project.modbus_bus_b.configured:
+        data["modbus_bus_b"] = asdict(project.modbus_bus_b)
+    # The CORE board, EPW Connect and the Energy Manager (2026-12) - same
+    # "absent = untouched" reading; connect never carries a secret.
+    if project.core != CoreBoardConfig():
+        data["core"] = asdict(project.core)
+    if project.connect != ConnectConfig():
+        data["connect"] = connect_section(project)
+    if project.energy != EnergyConfig():
+        data["energy"] = asdict(project.energy)
     # MQTT and service notes (settings, 2026-09-18) - same "absent =
     # untouched / nothing written" reading.
     if project.mqtt != MqttConfig():
@@ -946,6 +1229,15 @@ def _coerce(value, annotation):
     return True, value
 
 
+def _list_element_dataclass(annotation):
+    """The dataclass X of a `list[X]` annotation, else None."""
+    if typing.get_origin(annotation) is list:
+        args = typing.get_args(annotation)
+        if args and is_dataclass(args[0]):
+            return args[0]
+    return None
+
+
 def _build(cls, raw, where: str, warnings: list, json_names=None, skippable: bool = True):
     """One dataclass instance from one JSON object, or None when the
     record had to be skipped. `json_names` maps a field name to the key
@@ -970,7 +1262,34 @@ def _build(cls, raw, where: str, warnings: list, json_names=None, skippable: boo
             if required:
                 raise ProjectFormatError("missing_field", field=name)
             continue
-        ok, value = _coerce(raw[key], hints[f.name])
+        hint = hints[f.name]
+        # A nested dataclass (Card.rgb's RgbRule, RgbRule.on_true's
+        # RgbEffect, ConnectConfig.devices' ConnectDevice ...) is built
+        # recursively with the same rules; a wrong-typed or skipped
+        # nested record leaves the field at its default.
+        if is_dataclass(hint):
+            if not isinstance(raw[key], dict):
+                warnings.append(FormatIssue("wrong_type_default", {
+                    "field": name, "expected": "object", "actual": _json_type_name(raw[key])}))
+                continue
+            nested = _build(hint, raw[key], name, warnings)
+            if nested is not None:
+                kwargs[f.name] = nested
+            continue
+        nested_cls = _list_element_dataclass(hint)
+        if nested_cls is not None:
+            if not isinstance(raw[key], list):
+                warnings.append(FormatIssue("wrong_type_default", {
+                    "field": name, "expected": "list", "actual": _json_type_name(raw[key])}))
+                continue
+            items = []
+            for index, item in enumerate(raw[key]):
+                record = _build(nested_cls, item, f"{name}[{index}]", warnings)
+                if record is not None:
+                    items.append(record)
+            kwargs[f.name] = items
+            continue
+        ok, value = _coerce(raw[key], hint)
         if not ok:
             details = {"field": name, "expected": _type_name(hints[f.name]), "actual": _json_type_name(raw[key])}
             if required and not skippable:
@@ -1021,8 +1340,8 @@ def _records(data: dict, key: str, where: str, cls, warnings: list, id_field=Non
 
 _TOP_LEVEL_KEYS = {
     "format", "schema_version", "project", "revision", "modified_by", "settings_hash", "modules", "cards",
-    "locations", "points", "devices", "intrusion", "protection", "modbus_bus", "mqtt", "service_notes",
-    "screens", "logic", "logic_runtime",
+    "locations", "points", "devices", "intrusion", "protection", "modbus_bus", "modbus_bus_b", "core", "connect",
+    "energy", "mqtt", "service_notes", "screens", "logic", "logic_runtime",
 }
 
 
@@ -1156,6 +1475,15 @@ def _parse(path) -> tuple:
         bus = _build(ModbusBusConfig, data["modbus_bus"], "modbus_bus", warnings)
         if bus is not None:
             project.modbus_bus = bus
+    if "modbus_bus_b" in data:
+        bus = _build(ModbusBusConfig, data["modbus_bus_b"], "modbus_bus_b", warnings)
+        if bus is not None:
+            project.modbus_bus_b = bus
+    for key, cls in (("core", CoreBoardConfig), ("connect", ConnectConfig), ("energy", EnergyConfig)):
+        if key in data:
+            section = _build(cls, data[key], key, warnings)
+            if section is not None:
+                setattr(project, key, section)
     if "mqtt" in data:
         mqtt = _build(MqttConfig, data["mqtt"], "mqtt", warnings)
         if mqtt is not None:

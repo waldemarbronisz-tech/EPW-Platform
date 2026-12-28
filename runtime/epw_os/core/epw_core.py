@@ -39,6 +39,10 @@ class EPWCore:
         # the simulator). Declared here so a reload can tell "no bus
         # driver yet" from "a bus driver that has to be stopped first".
         self.modbus_driver = None
+        # EPW CONNECT (third-party devices) and ENERGY MANAGER - built in
+        # startup(), see _configure_connect().
+        self.connect_manager = None
+        self.energy_manager = None
         self.logic_engine = LogicEngine(self.tag_manager)
         self.safety_kernel = SafetyKernel(self.tag_manager)
         # Always starts at User, regardless of who was logged in on a
@@ -164,8 +168,19 @@ class EPWCore:
         # controller.local.json says io_driver.driver = "MODBUS" (see
         # _configure_io_driver()); until then the simulator is the I/O
         # driver, exactly as before.
-        self.modbus_driver = None
+        self.modbus_driver = None          # bus A (projekt.epw's modbus_bus)
+        self.modbus_driver_b = None        # bus B (modbus_bus_b, CORE01 rev. D, 2026-12)
         self._modbus_card_ids = set()
+        self._modbus_card_bus = {}         # card id -> "A" | "B"
+        self._module_tag_names = set()     # the Device.<card>.* tags of the CORE01-generation modules
+        # The CORE01 board (hardware/core_board.py): built in startup() when
+        # the project names a board. A test or a bench sets
+        # `hardware_backend` (hardware/fake_backend.py) before startup();
+        # otherwise the real Raspberry Pi 5 backend is tried.
+        self.hardware_backend = None
+        self.core_board = None
+        self.shutdown_requested = None     # set by request_shutdown(); main.py exits with SHUTDOWN_EXIT_CODE
+        self.last_authenticated_api_access = 0.0
 
         # SafetyKernel was constructed above with only tag_manager (before
         # device_manager/driver_manager/alarm_manager/audit_logger
@@ -233,6 +248,7 @@ class EPWCore:
         self.event_bus.subscribe("driver_to_tag", self._bridge_driver_to_tag)
         self.event_bus.subscribe("mode_change_request", self._handle_mode_request)
         self.event_bus.subscribe("driver_comm_ok", self._on_driver_comm_ok)
+        self.event_bus.subscribe("module_state", self._on_module_state)
         self.event_bus.subscribe("device_status_changed", self._on_device_status_changed)
         # Real alarm sources for AlarmManager (see _on_device_status_changed
         # and _on_tag_changed_for_alarms below) - purely observational
@@ -255,37 +271,267 @@ class EPWCore:
         Sim.* tags are independent of the bus). Cards the Modbus driver
         polls are remembered so commands and heartbeats for them route
         there and the simulator leaves their analog tags alone."""
-        from epw_os.drivers.modbus_driver import DRIVER_ID, ModbusDriver
-        # A reload runs this a second time. The previous bus driver's
-        # polling thread has to be stopped first - two of them on one
+        from epw_os.drivers.modbus_driver import DRIVER_ID, DRIVER_ID_B, ModbusDriver
+        # A reload runs this a second time. The previous bus drivers'
+        # polling threads have to be stopped first - two of them on one
         # bus is worse than none (register_driver() replaces the
         # reference and would leave the old thread reading).
-        if self.modbus_driver is not None:
-            self.driver_manager.unregister_driver(DRIVER_ID)
+        for driver_id in (DRIVER_ID, DRIVER_ID_B):
+            if self.driver_manager.get_driver(driver_id) is not None:
+                self.driver_manager.unregister_driver(driver_id)
         self.modbus_driver = None
+        self.modbus_driver_b = None
         self._modbus_card_ids = set()
+        self._modbus_card_bus = {}
+        self._remove_module_tags()
         io = self.project_manager.get_io_driver_config()
         if io["driver"] != "MODBUS":
             return
-        driver = ModbusDriver(self.event_bus)
-        polled = driver.configure(self.project_manager.get_modbus_bus(), devices, io)
-        self.modbus_driver = driver
-        self._modbus_card_ids = set(polled)
-        self.driver_manager.register_driver(DRIVER_ID, driver)
-        if driver.unavailable_reason:
-            self._startup_issue("MODBUS_BUS_UNAVAILABLE", "startup.modbus_bus_unavailable",
-                                {"reason": driver.unavailable_reason},
-                                f"The Modbus bus cannot be opened on this controller: {driver.unavailable_reason}",
-                                priority=3)
-        for card_id in driver.skipped_card_ids():
-            self._startup_issue(f"MODBUS_NO_UNIT_ID.{card_id}", "startup.modbus_no_unit_id", {"card": card_id},
-                                f"Card {card_id} has no Modbus unit id in the project - it is not polled.",
-                                priority=2)
+        # One driver per bus (CORE01 rev. D has two RS-485 ports): its own
+        # transport, client and thread, so a dead bus B never stalls bus
+        # A. Bus A is always built (as before); bus B only when the
+        # project configures it - a card that says "B" without it is
+        # reported and left to the simulator, like a card without a unit
+        # id.
+        buses = {"A": self.project_manager.get_modbus_bus(), "B": self.project_manager.get_modbus_bus_b()}
+        modules = self.project_manager.get_module_config()
+        bus_b_configured = bool(buses["B"].get("port") or buses["B"].get("host"))
+        if not bus_b_configured:
+            orphans = sorted({d.get("id") for d in devices
+                              if d.get("id") and str(d.get("bus") or "A").upper() == "B"})
+            for card_id in orphans:
+                self._startup_issue(f"MODBUS_BUS_B_MISSING.{card_id}", "startup.modbus_bus_b_missing",
+                                    {"card": card_id},
+                                    f"Card {card_id} is on Modbus bus B, but the project does not configure bus B - "
+                                    f"it is not polled.", priority=2)
+        for bus_name, bus in buses.items():
+            if bus_name == "B" and not bus_b_configured:
+                continue
+            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.tag_manager.get_value)
+            polled = driver.configure(bus, devices, io, modules)
+            if bus_name == "A":
+                self.modbus_driver = driver
+            else:
+                self.modbus_driver_b = driver
+            self._modbus_card_ids.update(polled)
+            for card_id in polled:
+                self._modbus_card_bus[card_id] = bus_name
+            self.driver_manager.register_driver(driver.driver_id, driver)
+            if driver.unavailable_reason:
+                if bus_name == "A":
+                    self._startup_issue("MODBUS_BUS_UNAVAILABLE", "startup.modbus_bus_unavailable",
+                                        {"reason": driver.unavailable_reason},
+                                        f"The Modbus bus cannot be opened on this controller: "
+                                        f"{driver.unavailable_reason}", priority=3)
+                else:
+                    self._startup_issue("MODBUS_BUS_B_UNAVAILABLE", "startup.modbus_bus_b_unavailable",
+                                        {"reason": driver.unavailable_reason},
+                                        f"Modbus bus B cannot be opened on this controller: "
+                                        f"{driver.unavailable_reason}", priority=3)
+            for card_id in driver.skipped_card_ids():
+                self._startup_issue(f"MODBUS_NO_UNIT_ID.{card_id}", "startup.modbus_no_unit_id", {"card": card_id},
+                                    f"Card {card_id} has no Modbus unit id in the project - it is not polled.",
+                                    priority=2)
+        self._add_module_tags(devices)
+
+    @property
+    def modbus_drivers(self) -> list:
+        """The bus drivers this controller runs (bus A, bus B), in order."""
+        return [d for d in (self.modbus_driver, self.modbus_driver_b) if d is not None]
+
+    def _add_module_tags(self, devices):
+        """The tags of the CORE01-generation modules beyond their channels
+        (shared/module_catalog.py; the Modbus driver fills them): supply
+        voltages, reversed COM groups, settings state, the status of every
+        analog input. Only for cards the bus drivers actually poll."""
+        from epw_os.core.tag_manager import TagQuality, TagType
+        from epw_os.drivers.modbus_driver import ai_status_tag, module_tag
+        from shared.module_catalog import module_spec
+        seen = set()
+        for dev in devices:
+            card_id = dev.get("id")
+            spec = module_spec(dev.get("model"))
+            if not card_id or spec is None or card_id in seen or card_id not in self._modbus_card_ids:
+                continue
+            seen.add(card_id)
+
+            def add(name, value, tag_type, description):
+                self.tag_manager.add_tag(name, value, tag_type, description=description, timeout=0,
+                                         source="HARDWARE", quality=TagQuality.NOT_INITIALIZED)
+                self._module_tag_names.add(name)
+
+            for suffix, text in (("Supply24V", "24 V supply of module '{id}' as the module measures it (V)."),
+                                 ("Supply5V", "5 V rail of module '{id}' (V)."),
+                                 ("Supply3V3", "3.3 V rail of module '{id}' (V).")):
+                add(module_tag(card_id, suffix), 0.0, TagType.REAL, text.format(id=card_id))
+            for suffix, text in (("ComAReversed", "Output group A of module '{id}': COM polarity reversed."),
+                                 ("ComBReversed", "Output group B of module '{id}': COM polarity reversed."),
+                                 ("LinkLossState", "Module '{id}' is holding its link-loss output states."),
+                                 ("SettingsOk", "Module '{id}' runs exactly the settings derived from the project.")):
+                add(module_tag(card_id, suffix), False, TagType.BOOL, text.format(id=card_id))
+            for n in range(1, spec.ai_count + 1):
+                add(ai_status_tag(card_id, n), 0, TagType.INT,
+                    f"Status of analog input {n} of module '{card_id}': 0 ok, 1 open loop, 2 over range, "
+                    f"3 overload, 4 not calibrated, 5 converter fault.")
+
+    def _remove_module_tags(self):
+        for name in sorted(self._module_tag_names):
+            self.tag_manager.remove_tag(name)
+        self._module_tag_names = set()
+
+    def _on_module_state(self, card_id: str, report: dict):
+        """A bus driver's verdict on a CORE01-generation module: the module
+        under this address is of another type than the project says, or
+        its settings could not be made to match the project's - alarms,
+        cleared when the state clears. Exposing, not deciding: the module
+        itself keeps whatever it last accepted."""
+        state = report.get("settings_state")
+        if report.get("type_mismatch"):
+            ident = report.get("ident") or {}
+            found = ident.get("model") or f"type {ident.get('type')}"
+            self.alarm_manager.trigger_alarm(f"MODULE_TYPE_{card_id}",
+                                             f"Module {card_id}: the module on the bus is a {found}, the project "
+                                             f"expects another model - its settings are not sent.", priority=3)
+        else:
+            self.alarm_manager.clear_alarm(f"MODULE_TYPE_{card_id}")
+        if state == "MISMATCH":
+            self.alarm_manager.trigger_alarm(f"MODULE_SETTINGS_{card_id}",
+                                             f"Module {card_id} did not accept the settings derived from the "
+                                             f"project (checksum differs after writing) - retrying.", priority=3)
+        elif state == "UNSUPPORTED":
+            self.alarm_manager.trigger_alarm(f"MODULE_SETTINGS_{card_id}",
+                                             f"Module {card_id} does not identify itself as an EPW module of this "
+                                             f"generation - read as a first-generation card, settings not sent.",
+                                             priority=2)
+        elif state in ("OK", "NONE", "UNKNOWN"):
+            self.alarm_manager.clear_alarm(f"MODULE_SETTINGS_{card_id}")
+
+    # --- the CORE01 board (hardware/core_board.py) ----------------------------
+
+    def _configure_core_board(self):
+        """(Re)builds the CORE board service from the project's `core`
+        section. No board named (a PC, CI, a controller without the
+        board): nothing is built and nothing is reported - exactly as
+        before the board existed. A board named but not drivable here (not
+        a Raspberry Pi, libraries missing): a startup issue, and EPW OS
+        runs without it."""
+        from epw_os.hardware.backend import HardwareUnavailable
+        from epw_os.hardware.core_board import CoreBoardService
+        if self.core_board is not None:
+            self.core_board.stop()
+            self.core_board = None
+        config = self.project_manager.config.get("core")
+        config = config if isinstance(config, dict) else {}
+        board = str(config.get("board") or "").strip()
+        if not board:
+            return
+        backend = self.hardware_backend
+        if backend is None:
+            from epw_os.hardware.core01_backend import Core01Backend
+            backend = Core01Backend()
+        service = CoreBoardService(self, backend, config)
+        try:
+            service.start()
+        except HardwareUnavailable as e:
+            self._startup_issue("CORE_BOARD_UNAVAILABLE", "startup.core_board_unavailable",
+                                {"board": board, "reason": str(e)},
+                                f"The project names the {board} board, but it cannot be driven from this controller: "
+                                f"{e}. EPW OS runs without it.", priority=2)
+            return
+        except Exception as e:  # noqa: BLE001 - the board must never keep the controller down
+            log.error(f"CORE board service did not start: {e}", exc_info=True)
+            self._startup_issue("CORE_BOARD_UNAVAILABLE", "startup.core_board_unavailable",
+                                {"board": board, "reason": f"{type(e).__name__}: {e}"},
+                                f"The project names the {board} board, but it cannot be driven from this controller: "
+                                f"{e}. EPW OS runs without it.", priority=2)
+            return
+        self.core_board = service
+
+    def request_shutdown(self, reason: str, actor: str = "SYSTEM"):
+        """Asks the process to end with SHUTDOWN_EXIT_CODE - the service
+        unit powers the machine off (the CORE board: battery run out,
+        pushbutton held). The same shape as request_restart(); the core
+        itself only stops cleanly, it never calls the operating system."""
+        self.shutdown_requested = reason
+        if self.audit_logger is not None:
+            try:
+                self.audit_logger.record("SHUTDOWN_REQUESTED", actor, reason, success=True)
+            except Exception as e:  # noqa: BLE001 - the database may be unwritable on a dying supply
+                log.warning(f"Shutdown request not audited: {e}")
+        log.warning(f"Safe shutdown requested: {reason}")
+        self.event_bus.emit("shutdown_requested", reason)
+
+    def note_api_access(self, level: str):
+        """An authenticated REST request happened (backend/api.py) - the
+        CORE board's STUDIO LED shows a live engineering link."""
+        import time
+        self.last_authenticated_api_access = time.monotonic()
+
+    # --- EPW CONNECT / ENERGY MANAGER ----------------------------------------
+
+    def _configure_connect(self):
+        """(Re)builds the connected devices and the energy manager from the
+        project's `connect` / `energy` sections or this controller's own
+        files. Off, and creating nothing, when neither is configured. A
+        fault here is a startup issue, never a controller that does not
+        start."""
+        from epw_os.connect.manager import ConnectManager
+        from epw_os.energy.manager import EnergyManager
+        if self.connect_manager is None:
+            def audit(event_type, actor, detail, success=True):
+                self.audit_logger.record(event_type, actor, detail, success=success)
+
+            def has_level(level, required):
+                return self.api_auth.has_access(level, required)
+
+            def remote_allowed():
+                manager = getattr(self, "operating_mode", None)
+                return manager is None or manager.remote_allowed()
+
+            def simulated():
+                training = getattr(self, "training_mode", None)
+                return self.tag_manager.mode == "SIMULATION MODE" or (training is not None and training.active)
+
+            def busy_ports():
+                # Every serial port a card bus occupies - bus A and bus B.
+                ports = []
+                for driver in self.modbus_drivers:
+                    state = driver.bus_state()
+                    if state["transport"] == "RTU" and state["port"]:
+                        ports.append(state["port"])
+                return ports
+
+            def switch(target, on):
+                record = self.command_manager.request_command_ex(target, "CLOSE" if on else "OPEN",
+                                                                 user="ENERGY MANAGER", source="ENERGY")
+                return record.state not in ("BLOCKED", "FAILED", "TIMEOUT"), record.reason or ""
+
+            self.connect_manager = ConnectManager(self.tag_manager, audit, has_level, remote_allowed, simulated,
+                                                  busy_ports=busy_ports, on_state=self._on_connect_state)
+            self.energy_manager = EnergyManager(self.tag_manager, switch, self.connect_manager.commands.execute,
+                                                audit, has_level, remote_allowed)
+        self.energy_manager.stop()
+        for name, manager in (("connect", self.connect_manager), ("energy", self.energy_manager)):
+            try:
+                manager.configure(self.project_manager.config.get(name))
+            except Exception as e:  # noqa: BLE001 - an optional module must not keep the controller down
+                log.error(f"{name} not configured: {e}", exc_info=True)
+                manager.issues = [f"{type(e).__name__}: {e}"]
+            for i, text in enumerate(manager.issues):
+                self.alarm_manager.trigger_alarm(f"{name.upper()}_CONFIG.{i}", f"EPW {name.upper()}: {text}", priority=2)
+
+    def _on_connect_state(self, device, previous):
+        alarm_id = f"CONNECT_{device.id}"
+        if device.state in ("OFFLINE", "WRONG_DEVICE"):
+            self.alarm_manager.trigger_alarm(alarm_id, f"{device.name}: {device.state} - {device.last_error}",
+                                             source_tag=f"Ext.{device.id}.ONLINE", priority=2)
+        elif device.state == "ONLINE":
+            self.alarm_manager.clear_alarm(alarm_id)
 
     def _driver_id_for_card(self, card_id, entry=None) -> str:
         if card_id in self._modbus_card_ids:
-            from epw_os.drivers.modbus_driver import DRIVER_ID
-            return DRIVER_ID
+            from epw_os.drivers.modbus_driver import driver_id_for_bus
+            return driver_id_for_bus(self._modbus_card_bus.get(card_id, "A"))
         return (entry or {}).get("driver", "SIM_DRIVER")
 
     def _permission_bit_for(self, target: str):
@@ -527,6 +773,8 @@ class EPWCore:
         # conditional preserves EXACTLY the same behavior for both cases,
         # not a new one).
         self.tag_manager.init_simulation_and_cabinet_tags()
+        # Before the logic program is loaded: it may read Ext.* / Energy.*.
+        self._configure_connect()
         # The four legacy simulated cabinet-status devices (Device.OrangePi.
         # Status / .ELA01. / .ADA01. / .Modbus., just seeded above) still
         # expect live comm status - registered here, unconditionally, same
@@ -831,8 +1079,16 @@ class EPWCore:
         self.mqtt_manager.set_command_handler(self.remote_commands.handle)
         self.mqtt_manager.start()
 
+        # 7. EPW CONNECT and ENERGY MANAGER: their tags exist since step 1,
+        # polling and deciding begin only when everything above runs.
+        self.connect_manager.start()
+        self.energy_manager.start()
+
         self.is_running = True
         self.lifecycle = "RUNNING"
+        # The CORE board last: its watchdog only kicks while the loops
+        # above (safety kernel, logic, the bus drivers) are alive.
+        self._configure_core_board()
         self.health_manager.update_subsystem("API", SubsystemState.RUNNING)
         log.info("EPWCore Startup Sequence Complete.")
 
@@ -1182,8 +1438,9 @@ class EPWCore:
         # others are already running, so only the bus driver this call
         # may have just built needs starting. start_all() would spawn a
         # second polling thread in every driver already going.
-        if self.modbus_driver is not None and self.driver_manager.is_running:
-            self.modbus_driver.start()
+        if self.driver_manager.is_running:
+            for driver in self.modbus_drivers:
+                driver.start()
         new_ids = {dev.get("id") for dev in devices}
         for dev in old_devices:
             if dev.get("id") not in new_ids:
@@ -1263,6 +1520,12 @@ class EPWCore:
             )
             if self.mqtt_manager is not None:
                 self.mqtt_manager.set_command_handler(self.remote_commands.handle)
+
+        # The project's connect/energy sections and the tags they create.
+        self._configure_connect()
+        self.connect_manager.start()
+        self.energy_manager.start()
+        self._configure_core_board()
 
         # 9. The logic program, last - it reads everything above.
         # reload_logic() re-reads the file itself, which is harmless
@@ -1726,12 +1989,25 @@ class EPWCore:
         self.is_running = False
         self.lifecycle = "STOPPING"
 
+        # The CORE board first: its watchdog kicks stop with the loops it
+        # supervises; LEDs off, pins released.
+        if self.core_board is not None:
+            self.core_board.stop()
+            self.core_board = None
+
         # Publishes a clean, retained "offline" and joins its worker
         # thread before anything else stops - see MqttManager.stop()'s
         # own docstring. A no-op if it was never actually connected
         # (disabled/library missing/no broker configured).
         if self.mqtt_manager is not None:
             self.mqtt_manager.stop()
+
+        # Before the drivers: the energy manager stops deciding while its
+        # outputs can still be reached, then the connected devices close.
+        if self.energy_manager is not None:
+            self.energy_manager.stop()
+        if self.connect_manager is not None:
+            self.connect_manager.stop()
 
         # A running presentation leaves a threading.Timer scheduled for
         # its next step - stop() cancels it (and restores state) before

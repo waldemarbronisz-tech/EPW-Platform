@@ -220,7 +220,7 @@ def test_nav_pages_keyed_by_stable_page_id(make_window):
     expected_nav = {"main_view", "power_quality", "digital_inputs", "analog_inputs",
                      "control_outputs", "internal_bits", "protection_electrical", "protection_process", "events",
                      "alarms", "system_topology", "audit_log", "trends", "bus_diagnostics",
-                     "intrusion_overview", "intrusion_history", "intrusion_config", "engineer_mode"}
+                     "intrusion_overview", "intrusion_history", "intrusion_config", "engineer_mode", "energy"}
     assert set(window._page_index) == expected_nav, set(window._page_index)
 
 

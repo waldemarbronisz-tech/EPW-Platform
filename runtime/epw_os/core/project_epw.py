@@ -39,6 +39,7 @@ from epw_os.core import project_format as pf
 from epw_os.core.addressing import InvalidAddressError, parse_address
 from epw_os.core.analog_scaling import normalize_config
 from epw_os.core.feature_config import TOGGLABLE_FEATURES
+from epw_os.drivers.modbus_driver import MC  # shared.module_catalog, via the driver's own path shim
 
 # ProjectManager.config keys that come from projekt.epw.
 PROJECT_KEYS = (
@@ -48,6 +49,9 @@ PROJECT_KEYS = (
     "intrusion_power_supervision", "intrusion_sounder",
     "process_protections", "electrical_protection_stages", "modbus_bus", "switching_counter_settings",
     "mqtt", "service_notes",
+    # 2026-12, CORE01 rev. D: the second bus, the derived module settings
+    # and LED rules, the CORE board, EPW Connect and the Energy Manager.
+    "modbus_bus_b", "module_settings", "module_rgb", "core", "connect", "energy",
 )
 
 # --- what the panel may change (Nastawa) ----------------------------------
@@ -141,11 +145,24 @@ def build_project_view(project) -> dict:
         # (drivers/modbus_driver.py) - TagManager ignores them.
         "devices": [
             {"id": c.id, "kind": kind, "model": c.model, "channels": channels,
-             "modbus_unit_id": c.modbus_unit_id, "location": c.location}
+             "modbus_unit_id": c.modbus_unit_id, "location": c.location,
+             "bus": str(getattr(c, "bus", pf.BUS_A) or pf.BUS_A).upper()}
             for c in project.cards
             for kind, channels in (c.channel_kinds.items() if c.channel_kinds else [(None, 0)])
         ],
         "modbus_bus": asdict(project.modbus_bus),
+        "modbus_bus_b": asdict(project.modbus_bus_b) if project.modbus_bus_b.configured else {},
+        # The CORE01-generation modules' settings, DERIVED here from the
+        # apparatuses and points (shared/module_catalog.py) - the driver
+        # sends them, the module confirms them with its checksum. Register
+        # addresses as strings: this view is JSON-serialized by the
+        # controller's own project.json writer.
+        "module_settings": {c.id: {str(a): v for a, v in MC.settings_words(project, c).items()}
+                            for c in project.cards if MC.is_catalog_model(c.model)},
+        "module_rgb": {c.id: [asdict(rule) for rule in c.rgb] for c in project.cards if c.rgb},
+        "core": asdict(project.core),
+        "connect": pf.connect_section(project),
+        "energy": pf.energy_section(project),
         "point_registry": registry,
         # An analog OUTPUT is configured exactly like an input (signal
         # type, raw and engineering range, unit, decimals) - the ranges

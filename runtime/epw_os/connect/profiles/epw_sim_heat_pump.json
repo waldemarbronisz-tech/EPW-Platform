@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "id": "epw_sim_heat_pump",
+  "manufacturer": "EPW",
+  "model": "SIM-HP",
+  "category": "HEAT_PUMP",
+  "protocol": "modbus",
+  "source_document": "EPW simulator (runtime/tools/connect_sim.py) - fictitious register map, not a real product",
+  "verified": false,
+  "word_order": "big",
+  "identity": [
+    {
+      "fc": 3,
+      "address": 0,
+      "type": "u16",
+      "equals": 20484
+    }
+  ],
+  "points": [
+    {
+      "point": "HEATPUMP.COMPRESSOR_RUNNING",
+      "fc": 4,
+      "address": 0,
+      "type": "u16",
+      "scale": 1,
+      "bit": 0
+    },
+    {
+      "point": "HEATPUMP.DHW_TEMPERATURE",
+      "fc": 4,
+      "address": 1,
+      "type": "i16",
+      "scale": 0.1
+    },
+    {
+      "point": "HEATPUMP.OUTDOOR_TEMPERATURE",
+      "fc": 4,
+      "address": 2,
+      "type": "i16",
+      "scale": 0.1
+    },
+    {
+      "point": "HEATPUMP.SUPPLY_TEMPERATURE",
+      "fc": 4,
+      "address": 3,
+      "type": "i16",
+      "scale": 0.1
+    },
+    {
+      "point": "HEATPUMP.ELECTRIC_POWER",
+      "fc": 4,
+      "address": 4,
+      "type": "u16",
+      "scale": 1
+    },
+    {
+      "point": "HEATPUMP.ALARM_STATUS",
+      "fc": 4,
+      "address": 5,
+      "type": "u16",
+      "scale": 1,
+      "map": {
+        "0": "OK",
+        "1": "ALARM"
+      }
+    },
+    {
+      "point": "HEATPUMP.DHW_SETPOINT",
+      "fc": 3,
+      "address": 10,
+      "type": "u16",
+      "scale": 0.1
+    },
+    {
+      "point": "HEATPUMP.SG_READY_STATE",
+      "fc": 3,
+      "address": 11,
+      "type": "u16"
+    }
+  ],
+  "commands": [
+    {
+      "id": "dhw_setpoint",
+      "point": "HEATPUMP.DHW_SETPOINT",
+      "address": 10,
+      "type": "u16",
+      "scale": 0.1,
+      "min": 40,
+      "max": 55,
+      "min_interval_s": 60,
+      "readback": true,
+      "energy_manager": true,
+      "restore": 45
+    },
+    {
+      "id": "sg_ready",
+      "point": "HEATPUMP.SG_READY_STATE",
+      "address": 11,
+      "type": "u16",
+      "min": 1,
+      "max": 4,
+      "min_interval_s": 600,
+      "readback": true,
+      "energy_manager": true,
+      "restore": 2
+    }
+  ]
+}

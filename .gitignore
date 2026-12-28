@@ -97,3 +97,10 @@ runtime/controller.local.json
 runtime/projekt.epw.bak-*
 # protection test reports written by the controller (core/protection_test.py)
 runtime/protection_test_reports.json
+
+# ---------- EPW CONNECT / ENERGY MANAGER (stan i sekrety sterownika) ----------
+runtime/epw_os/config/connect.local.json
+runtime/epw_os/config/connect_secrets.local.json
+runtime/epw_os/config/connect_profiles/
+runtime/epw_os/config/energy.local.json
+runtime/epw_os/config/energy_state.local.json

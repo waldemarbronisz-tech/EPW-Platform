@@ -157,7 +157,7 @@ def test_always_on_pages_are_never_dropped_by_any_config():
         else:
             page_ids.update(c.page_id for c in node.children)
     assert page_ids == {"main_view", "digital_inputs", "control_outputs", "internal_bits", "events", "alarms",
-                        "audit_log"}
+                        "audit_log", "energy"}
 
 
 def test_engineer_mode_requires_protection_settings():
@@ -205,10 +205,11 @@ def test_nav_structure_matches_the_task_s_own_page_list():
     DOWOD-required confirmation that nothing else was added or removed.
     17 after the separate "synoptic" page merged into Main View, which
     renders that very screen; 18 with the logic's internal bits page
-    (internal bits IN/OUT, 2026-09-22)."""
-    assert len(all_page_ids()) == 18
+    (internal bits IN/OUT, 2026-09-22); 19 with the EPW CONNECT /
+    ENERGY MANAGER page."""
+    assert len(all_page_ids()) == 19
     assert set(all_page_ids()) == {
-        "main_view", "digital_inputs", "analog_inputs", "control_outputs", "internal_bits",
+        "main_view", "digital_inputs", "analog_inputs", "control_outputs", "internal_bits", "energy",
         "intrusion_overview", "intrusion_history", "intrusion_config",
         "power_quality", "trends", "events", "alarms", "audit_log",
         "system_topology", "bus_diagnostics", "engineer_mode",
@@ -218,6 +219,6 @@ def test_nav_structure_matches_the_task_s_own_page_list():
 
 def test_group_order_matches_task_specification():
     assert [gid for gid, _t, _e, _p in NAV_STRUCTURE] == [
-        "main_view_group", "control_group", "intrusion_group", "measurements_group",
+        "main_view_group", "control_group", "intrusion_group", "energy_group", "measurements_group",
         "events_group", "diagnostics_group", "protection_settings_group",
     ]

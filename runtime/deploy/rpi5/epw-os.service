@@ -1,0 +1,35 @@
+# EPW OS on Raspberry Pi 5 with the CORE01 board - systemd service unit.
+# NOT CHECKED ON HARDWARE (2026-12). Install:
+#   sudo cp epw-os.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now epw-os.service
+# Adjust User=, WorkingDirectory= and the paths in ExecStart= to your install.
+#
+# Exit codes EPW OS uses on purpose:
+#   3  restart me (a project installed from Studio)      -> Restart=on-failure starts it again
+#   4  power the machine off safely (the CORE board: battery run out,
+#      pushbutton held 3 s)                              -> ExecStopPost runs `systemctl poweroff`
+#   0  a normal, authorised close on the panel           -> the unit simply stops
+
+[Unit]
+Description=EPW OS - Ela Power Watch (kiosk, CORE01)
+After=graphical.target network.target
+Wants=graphical.target
+
+[Service]
+Type=simple
+User=epw
+SupplementaryGroups=gpio i2c dialout
+WorkingDirectory=/home/epw/EPW-Platform/runtime
+Environment=DISPLAY=:0
+ExecStart=/home/epw/EPW-Platform/.venv/bin/python /home/epw/EPW-Platform/runtime/main.py --kiosk
+Restart=on-failure
+RestartSec=5
+# Exit code 4 is "power off", not a failure to restart from.
+RestartPreventExitStatus=4
+# Power off when EPW OS asked for it. `systemctl poweroff` needs a polkit
+# rule (or sudoers entry) allowing user `epw` to power the machine off -
+# see RASPBERRY_PI_5_DEPLOYMENT.md, section 4.
+ExecStopPost=/bin/sh -c 'if [ "$EXIT_STATUS" = "4" ]; then systemctl poweroff; fi'
+
+[Install]
+WantedBy=graphical.target

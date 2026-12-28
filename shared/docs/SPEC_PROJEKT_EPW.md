@@ -112,6 +112,20 @@ ustawienie sterownika, nie projektu — `controller.local.json`:
               "retries": 1, "ai_signed": false, "read_back_outputs": true}
 ```
 
+Od 2026-12 (etap 2 sprzętu CORE01) sekcja zna też `rtu_timeout_ms` (50;
+limit odpowiedzi modułu na RTU, do którego sterownik dolicza czas ramki przy
+danej prędkości; TCP nadal `timeout_s`), `silent_retry_max_s` (5; milczący
+moduł pytany coraz rzadziej, najwyżej co tyle), `diag_interval_s` (5; co ile
+czytane napięcia modułu) i `settings_retry_max_s` (60; najdłuższa przerwa
+między próbami wysłania nastaw, których moduł nie przyjął). Sterownik
+buduje **osobny egzemplarz na każdą magistralę** (`modbus_bus` → `MODBUS_DRIVER`,
+`modbus_bus_b` → `MODBUS_DRIVER_B`), każdy z własnym wątkiem i klientem.
+Moduły z katalogu (`ADA-16`, `KARIS-8`) czyta jednym zapytaniem OBRAZU na
+obieg i sam wysyła im nastawy wyliczone z projektu (`module_settings` w
+widoku projektu; `MODULE_REGISTER_MAP.md`). Karta z `bus: "B"` w projekcie
+bez magistrali B dostaje problem startowy i zostaje przy symulatorze, jak
+karta bez adresu.
+
 Bez tej sekcji działa symulator, dokładnie jak dotąd. Karta bez
 `modbus_unit_id` nie jest odpytywana i dostaje problem startowy; magistrala
 RTU wymaga pakietu `pyserial` (import opcjonalny — bez niego sterownik
@@ -413,6 +427,73 @@ i nieedytowalny. Każdy wpis zapisuje się do `projekt.epw` od razu
 Studio pokazuje go tylko do odczytu i przyjmuje jak każdą nastawę.
 Wysłanie projektu z mniejszą liczbą wpisów nadpisuje dziennik na
 sterowniku — Studio pokazuje tę różnicę przed wysłaniem.
+
+### Sprzęt CORE01: dwie magistrale, moduły ADA-16 i KARIS-8 *(od 2026-12, schemat 3)*
+
+Płyta CORE01 rev. D (Raspberry Pi 5) ma **dwie magistrale RS-485**.
+
+```
+modbus_bus     magistrala A (jak dotąd; domyślnie 115200 8E1, było 9600 8N1)
+modbus_bus_b   magistrala B, ten sam kształt; zapisana tylko gdy ustawiona
+cards[].bus    "A" (domyślnie, każda karta zapisana przed tą zmianą) albo "B"
+```
+
+Ten sam `modbus_unit_id` może wystąpić raz na **każdej** magistrali, nigdy
+dwa razy na jednej (`project_format.duplicate_unit_ids()`).
+
+**Katalog modułów** `shared/module_catalog.py` (mapa rejestrów:
+`MODULE_REGISTER_MAP.md`) zna modele `ADA-16` (16 DI + 16 DO) i `KARIS-8`
+(8 AI). Wybór modelu ustawia `channel_kinds`. `ADA` bez przyrostka to stara
+karta 16 DO + 8 AO — zostaje, czym była.
+
+**Nastawy modułu wylicza się z projektu, nie wpisuje drugi raz:**
+
+```
+cards[].link_loss_ms    czas utraty łączności modułu (0 = wyłączony; domyślnie 5000)
+cards[].di_stretch_ms   wydłużanie krótkich impulsów DI (ADA-16; 0 = brak)
+cards[].rgb             do 4 reguł diod RGB modułu: {tag, on_true, on_false},
+                        efekt = {mode, red, green, blue, brightness, period_ms}
+points[].on_link_loss   DO bez aparatu: OFF | HOLD | ON po utracie łączności (brak = OFF)
+points[].filter_ms      AI: filtr wejścia w ms (brak = 0)
+```
+
+Czas impulsu wyjścia pochodzi z `pulseMs` aparatu, stan po utracie
+łączności z `safeState.onLinkLoss` aparatu (`command[0]` = ZAŁĄCZ,
+`command[1]` = WYŁĄCZ), a wyjście impulsowe po utracie jest **zawsze OFF**.
+Tryb wejścia KARIS pochodzi z `signal_type` punktu. Wszystkie te pola to
+**struktura** (tylko Studio), nie nastawa.
+
+### Płyta CORE, EPW Connect, Energia *(od 2026-12, schemat 3)*
+
+```
+core      board ("" = brak płyty, "CORE01-D"), temperature_offset_c,
+          temperature_alarm_c, condensation_margin_c, fan_on_c, fan_full_c,
+          fan_min_rpm, v24_min/max, v5_min/max, v3v3_min/max,
+          battery_shutdown_s, rgb (4 reguły jak w karcie)
+connect   enabled, devices [{id, profile, name, enabled, allow_control,
+          connection {…zależne od protokołu…}}]
+energy    enabled, resume_automatic, sources {…}, limits {…},
+          loads [{id, name, power_w, priority, surplus, output, schedule,
+          comfort, min_soc, require, …}]
+```
+
+Kształty `connect` i `energy` są dokładnie tym, co przyjmują
+`ConnectManager.configure()` i `EnergyManager.configure()`
+(`project_format.connect_section()` / `energy_section()`); dotąd działały
+tylko z plików `connect.local.json` / `energy.local.json`, które nadal mają
+pierwszeństwo jako nadpisanie na stanowisku. **Hasła i tokeny nigdy nie
+trafiają do pliku**: klucz z `password`/`token`/`secret`/`api_key` w nazwie
+jest wycinany przy zapisie (`strip_secrets()`); sekrety leżą w
+`connect_secrets.local.json` sterownika. `allow_control` domyślnie wyłączone.
+Progi płyty CORE to propozycje — po to są w pliku, żeby dało się je zmienić.
+
+**Wersja schematu 3 zapisywana jest tylko, gdy plik tego wymaga**
+(`required_schema_version()`): magistrala B, nastawa modułu inna niż
+domyślna, reguła RGB, sekcja `core`/`connect`/`energy`. Projekt, który nic z
+tego nie używa, dalej zapisuje się jako schemat 2 i otwiera w starszym
+programie bez zmian. Plik ze schematem 3 starszy program **odrzuca** —
+czytnik wersji 2 odpytałby kartę z magistrali B na magistrali A i zgubiłby
+nastawy modułów przy następnym zapisie.
 
 ### Co ZOSTAJE poza projektem — `controller.local.json`
 

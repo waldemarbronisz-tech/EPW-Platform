@@ -95,9 +95,9 @@ class CommSignals:
         stats = {}
         manager = self._get("driver_manager")
         drivers = list(getattr(manager, "drivers", {}).values()) if manager is not None else []
-        modbus = self._get("modbus_driver")
-        if modbus is not None and modbus not in drivers:
-            drivers.append(modbus)
+        for modbus in self._bus_drivers():
+            if modbus not in drivers:
+                drivers.append(modbus)
         for driver in drivers:
             getter = getattr(driver, "get_comm_stats", None)
             if callable(getter):
@@ -137,8 +137,18 @@ class CommSignals:
         now = time.time() if now is None else now
         return any(now - err.timestamp <= DEGRADED_WINDOW_S for err in stat.recent_errors)
 
-    def _bus_transport(self) -> str:
-        driver = self._get("modbus_driver")
+    def _bus_drivers(self) -> list:
+        """The controller's bus drivers - bus A (`modbus_driver`) and bus B
+        (`modbus_driver_b`, CORE01 rev. D). Either may be absent."""
+        out = []
+        for name in ("modbus_driver", "modbus_driver_b"):
+            driver = self._get(name)
+            if driver is not None and driver not in out:
+                out.append(driver)
+        return out
+
+    @staticmethod
+    def _bus_transport(driver) -> str:
         bus = getattr(driver, "_bus", None) or {}
         return str(bus.get("transport") or "RTU").upper()
 
@@ -146,10 +156,18 @@ class CommSignals:
         ids = self._get("_modbus_card_ids", None)
         return set(ids or [])
 
-    def _bus_fault(self) -> bool:
-        driver = self._get("modbus_driver")
-        if driver is None:
-            return False
+    def _cards_of(self, driver) -> set:
+        """The cards one bus driver polls; a driver that cannot say (a
+        test double) is taken to serve every card on any bus."""
+        polled = getattr(driver, "polled_card_ids", None)
+        if callable(polled):
+            try:
+                return set(polled())
+            except Exception:  # noqa: BLE001 - a driver that cannot report is read as "all"
+                pass
+        return self._modbus_device_ids()
+
+    def _bus_fault_of(self, driver, devices: dict) -> bool:
         if getattr(driver, "unavailable_reason", None):
             return True
         manager = self._get("driver_manager")
@@ -157,12 +175,23 @@ class CommSignals:
             alive = getattr(driver, "is_alive", None)
             if callable(alive) and not alive():
                 return True
-        devices = self._devices()
-        on_bus = [dev_id for dev_id in devices if dev_id in self._modbus_device_ids()]
+        on_bus = [dev_id for dev_id in devices if dev_id in self._cards_of(driver)]
         if not on_bus:
             return False
         # Every card on the bus silent at once: the bus, not the cards.
         return all(devices[dev_id].get("status") != DeviceStatus.ONLINE for dev_id in on_bus)
+
+    def _faulted_buses(self) -> list:
+        """The transports ("RTU"/"TCP") of every bus in fault - one bus in
+        fault is a fault, whatever the other one does."""
+        drivers = self._bus_drivers()
+        if not drivers:
+            return []
+        devices = self._devices()
+        return [self._bus_transport(d) for d in drivers if self._bus_fault_of(d, devices)]
+
+    def _bus_fault(self) -> bool:
+        return bool(self._faulted_buses())
 
     # --- the interface --------------------------------------------------------------------
 
@@ -196,10 +225,10 @@ class CommSignals:
                 return any(info.get("status") == DeviceStatus.COMM_FAILURE for info in devices.values())
             if signal_id == "COMM.LINK_DEGRADED":
                 return degraded
-            bus_fault = self._bus_fault()
+            faulted = self._faulted_buses()
             if signal_id == "COMM.BUS_FAULT":
-                return bus_fault
+                return bool(faulted)
             if signal_id == "COMM.RS485_FAULT":
-                return bus_fault and self._bus_transport() != "TCP"
-            return bus_fault and self._bus_transport() == "TCP"
+                return any(transport != "TCP" for transport in faulted)
+            return any(transport == "TCP" for transport in faulted)
         return None

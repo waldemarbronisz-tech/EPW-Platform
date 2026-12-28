@@ -1,0 +1,11 @@
+// polkit rule: let the EPW OS service user power the machine off (the
+// service unit's ExecStopPost runs `systemctl poweroff` on exit code 4).
+// NOT CHECKED ON HARDWARE (2026-12). Install:
+//   sudo cp 50-epw-poweroff.rules /etc/polkit-1/rules.d/
+polkit.addRule(function(action, subject) {
+    if ((action.id == "org.freedesktop.login1.power-off" ||
+         action.id == "org.freedesktop.login1.power-off-multiple-sessions") &&
+        subject.user == "epw") {
+        return polkit.Result.YES;
+    }
+});

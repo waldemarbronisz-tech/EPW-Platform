@@ -162,6 +162,9 @@ def _resolve_or_reject(core, authorization, required_level, what: str, changes_s
             status_code=401,
             detail=f"Valid {required_level} (or higher) API token required (Authorization: Bearer <token>)",
         )
+    note = getattr(core, "note_api_access", None)
+    if callable(note):
+        note(level)        # the CORE board's STUDIO LED: an authenticated engineering link is live
     return level
 
 
@@ -725,3 +728,11 @@ async def install_project(request: Request, expected_revision: Optional[int] = N
     return {"installed": True, "path": pm.project_file, "revision": revision, "settings_hash": settings_hash,
             "previous_revision": current, "restart_scheduled": restart_scheduled,
             "reloaded": reloaded, "actor": actor}
+
+
+# --- EPW CONNECT and ENERGY MANAGER (own module; it uses the guards above) ---------
+from epw_os.backend.connect_api import router as _connect_router  # noqa: E402
+from epw_os.backend.modules_api import router as _modules_router  # noqa: E402
+
+app.include_router(_connect_router)
+app.include_router(_modules_router)

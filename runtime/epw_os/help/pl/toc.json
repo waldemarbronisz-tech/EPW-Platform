@@ -283,6 +283,10 @@
       "title": "Diagnostyka",
       "topics": [
         {
+          "id": "energy_what",
+          "title": "Energia i urządzenia: EPW Connect i Energy Manager"
+        },
+        {
           "id": "pq_what",
           "title": "Jakość energii: narzędzie symulacyjne"
         },
@@ -697,6 +701,10 @@
     {
       "term": "Interlock",
       "topic": "mv_control"
+    },
+    {
+      "term": "Energia (strona)",
+      "topic": "energy_what"
     },
     {
       "term": "Jakość energii (strona)",

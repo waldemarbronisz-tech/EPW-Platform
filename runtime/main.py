@@ -10,6 +10,10 @@ from epw_os.core.tag_manager import TagQuality
 # (see ORANGE_PI_DEPLOYMENT.md) restarts the service on it; a plain shell
 # start simply ends and the operator starts EPW OS again.
 RESTART_EXIT_CODE = 3
+# The exit code that means "power me off safely" - the CORE board asked
+# (battery run out, pushbutton held). The Raspberry Pi 5 service unit
+# (deploy/rpi5/epw-os.service) runs `systemctl poweroff` on it.
+SHUTDOWN_EXIT_CODE = 4
 
 
 def run_backend(core: EPWCore, fastapi_app=None):
@@ -167,6 +171,9 @@ def main():
                 # boundary" treatment as time_sync_status_changed above.
                 mqtt_status_changed = Signal(str)
                 restart_requested = Signal(str)
+                # The CORE board asks for a safe shutdown (battery run out,
+                # pushbutton held): same path as a restart, another exit code.
+                shutdown_requested = Signal(str)
                 forces_changed = Signal(int)
                 # A project reinstalled while the controller runs
                 # (EPWCore.reload_project). Emitted from whichever
@@ -393,7 +400,8 @@ def main():
                                    logic_engine=core.logic_engine,
                                    logic_reload_callback=core.reload_logic,
                                    project_reload_callback=core.reload_project,
-                                   controller_backup_core=core)
+                                   controller_backup_core=core,
+                                   connect_manager=core.connect_manager, energy_manager=core.energy_manager)
 
             def rebuild_window():
                 """Tears down and reconstructs the GUI window in place,
@@ -503,6 +511,11 @@ def main():
             core.event_bus.subscribe("restart_requested", on_restart_requested)
             bridge.restart_requested.connect(lambda _reason: app.quit())
 
+            def on_shutdown_requested(reason):
+                bridge.shutdown_requested.emit(str(reason))
+            core.event_bus.subscribe("shutdown_requested", on_shutdown_requested)
+            bridge.shutdown_requested.connect(lambda _reason: app.quit())
+
             # A project installed while the controller runs no longer
             # needs a restart at all (EPWCore.reload_project). The core
             # has already rebuilt itself by the time this arrives; what
@@ -532,17 +545,22 @@ def main():
         except Exception as e:
             log.warning(f"Could not start GUI: {e}. Running Headless.")
             exit_code = 0
-            while core.is_running and not core.restart_requested:
+            while core.is_running and not core.restart_requested and not core.shutdown_requested:
                 time.sleep(1.0)
     else:
-        while core.is_running and not core.restart_requested:
+        while core.is_running and not core.restart_requested and not core.shutdown_requested:
             time.sleep(1.0)
         exit_code = 0
-        
+
     core.shutdown()
     if core.restart_requested:
         log.warning(f"Exiting with code {RESTART_EXIT_CODE} for a restart: {core.restart_requested}")
         exit_code = RESTART_EXIT_CODE
+    elif core.shutdown_requested:
+        # The service unit turns this code into a power-off
+        # (RASPBERRY_PI_5_DEPLOYMENT.md); from a console it simply ends.
+        log.warning(f"Exiting with code {SHUTDOWN_EXIT_CODE} for a power-off: {core.shutdown_requested}")
+        exit_code = SHUTDOWN_EXIT_CODE
     sys.exit(exit_code)
 
 if __name__ == "__main__":

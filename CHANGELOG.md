@@ -6,6 +6,58 @@ zostawić.
 
 ---
 
+## Niewydane
+
+- **EPW Connect** — obce urządzenia (falownik, licznik, magazyn, pompa
+  ciepła) przez Modbus RTU/TCP, SunSpec, MQTT i REST jako tagi `Ext.*`.
+- **Energy Manager** — bilans, nadwyżka z PV, rezerwa magazynu, limit mocy,
+  harmonogramy; strona **Energia** w panelu.
+- Oba wyłączone, dopóki nie ma konfiguracji. Sprawdzone na symulatorach,
+  nie na urządzeniach. Opis: `shared/docs/EPW_CONNECT_I_ENERGY.md`.
+- **Format projektu, schemat 3** (sprzęt CORE01 rev. D, etap 1) — druga
+  magistrala Modbus (`modbus_bus_b`, `cards[].bus`), katalog modułów
+  `ADA-16` i `KARIS-8` z mapą rejestrów (`shared/module_catalog.py`,
+  `shared/docs/MODULE_REGISTER_MAP.md`), nastawy modułów wyliczane z
+  projektu (czas impulsu, stan po utracie łączności, tryb i filtr AI),
+  reguły 4 diod RGB, sekcje `core`, `connect`, `energy` bez haseł.
+  Schemat 3 tylko w plikach, które tego wymagają; stare projekty otwierają
+  się i zapisują bez zmian. Nowy projekt dostaje magistralę 115200 8E1.
+  Mapa rejestrów to propozycja — firmware i płytek jeszcze nie ma.
+- **EPW OS: dwie magistrale i moduły ADA-16 / KARIS-8** (etap 2) — osobny
+  sterownik, klient i wątek na magistralę (`MODBUS_DRIVER`,
+  `MODBUS_DRIVER_B`); awaria jednej nie zatrzymuje drugiej, `COMM.BUS_FAULT`
+  liczy obie. Moduł katalogowy: jeden odczyt OBRAZU na obieg, IDENT przy
+  połączeniu, napięcia co kilka sekund; nastawy wyliczone z projektu
+  wysyłane, zatwierdzane i porównywane przy każdej różnicy CRC (alarm
+  `MODULE_SETTINGS_<karta>`, zły typ modułu `MODULE_TYPE_<karta>`); moduł
+  bez bloku czytany po staremu. Limit odpowiedzi RTU 50 ms + czas ramki
+  (`io_driver.rtu_timeout_ms`), milczący moduł pytany coraz rzadziej
+  (`silent_retry_max_s`). KARIS: wartości w mA i V, przerwa pętli = zła
+  jakość tagu, nigdy zero. Tagi modułu `Device.<karta>.Supply24V/5V/3V3`,
+  `ComAReversed/ComBReversed`, `SettingsOk`, `LinkLossState`,
+  `Device.<karta>.AI<n>.Status`. Diody RGB tylko przy zmianie. Wykrywanie
+  modułów: `POST/GET /api/v1/modules/discover`, przegląd `GET /api/v1/modules`.
+  Symulator: `tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8`
+  (utrata łączności, impuls, zgubione nastawy, przerwa pętli 4–20 mA).
+  Sprawdzone wyłącznie na symulatorze.
+- **EPW OS: płyta CORE01 rev. D** (etap 3) — warstwa sprzętowa
+  `runtime/epw_os/hardware/` z wymiennym zapleczem (prawdziwa płyta na
+  Raspberry Pi 5, atrapa do testów); bez płyty w projekcie nic nie
+  powstaje. Czujniki do tagów `Cabinet.Core.*` z alarmami (temperatura,
+  skraplanie, 24 V / 5 V / 3,3 V, brak obrotów, akumulator); wentylator od
+  temperatury, przy błędzie czujnika pełne obroty; diody NET, STUDIO,
+  TEMP, ALARM, BUS A, BUS B i 4 RGB według reguł projektu; przycisk
+  (test diod / 3 s = bezpieczne wyłączenie); WD_KICK tylko gdy żyją pętla
+  SafetyKernel, skan logiki i wątki wszystkich magistral; PWR_OK_N
+  wstrzymuje nowe zapisy (`core/write_gate.py`), zanik trafia do dziennika
+  po powrocie; akumulator dłużej niż ustawiono = bezpieczne wyłączenie,
+  a powrót 24 V w trakcie = restart. Kod wyjścia 4 = wyłączenie. Pliki
+  wdrożeniowe `runtime/deploy/rpi5/` (nakładka RS-485, usługa systemd,
+  reguła polkit) i `runtime/RASPBERRY_PI_5_DEPLOYMENT.md` — **niesprawdzone
+  na sprzęcie**; biblioteki `gpiod` i `smbus2` opcjonalne, do zatwierdzenia.
+
+---
+
 ## 1.0.0 — 2026-09-20
 
 EPW OS 1.0.0 · EPW Studio 1.0.0 · EPW Logic Studio 1.0.0

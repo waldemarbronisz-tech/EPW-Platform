@@ -283,6 +283,10 @@
       "title": "Diagnostics",
       "topics": [
         {
+          "id": "energy_what",
+          "title": "Energy and devices: EPW Connect and Energy Manager"
+        },
+        {
           "id": "pq_what",
           "title": "Power Quality: a Simulation Sandbox"
         },
@@ -949,6 +953,10 @@
     {
       "term": "PIN — forgotten",
       "topic": "ts_forgot_pin"
+    },
+    {
+      "term": "Energy (page)",
+      "topic": "energy_what"
     },
     {
       "term": "Power Quality (page)",

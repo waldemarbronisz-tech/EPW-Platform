@@ -24,8 +24,11 @@ from pathlib import Path
 def atomic_write_json(path, data) -> None:
     """Raises OSError when the file cannot be written - the caller logs
     it; losing a write silently is exactly what this module exists to
-    prevent."""
+    prevent. Also refuses to START (WritesSuspended, an OSError) while
+    the CORE board reports the 24 V supply going (core/write_gate.py)."""
+    from epw_os.core.write_gate import check_writes_allowed
     path = Path(path)
+    check_writes_allowed(f"write of {path.name}")
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True).encode("utf-8")
     fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))

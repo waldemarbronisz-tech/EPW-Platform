@@ -90,6 +90,11 @@ NAV_STRUCTURE = [
         ("intrusion_history", "nav.intrusion_history", "intrusion_history"),
         ("intrusion_config", "nav.intrusion_config", "intrusion_config"),
     ]),
+    # EPW CONNECT devices and the ENERGY MANAGER; the page itself says
+    # when neither is configured.
+    ("energy_group", "nav.energy", False, [
+        ("energy", "nav.energy_devices", None),
+    ]),
     ("measurements_group", "nav.group_measurements", False, [
         ("power_quality", "nav.power_quality", "power_quality"),
         ("trends", "nav.trends", "trends"),

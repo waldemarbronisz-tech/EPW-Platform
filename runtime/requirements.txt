@@ -14,3 +14,7 @@ alembic>=1.13,<2
 # Imported defensively in mqtt_manager.py - its absence does not prevent
 # EPW OS from starting (see that module's own docstring).
 paho-mqtt==2.1.0
+
+# Modbus RTU na porcie szeregowym (karty EPW i EPW CONNECT) - BSD-3,
+# czysty Python. Bez niej sterownik startuje, a magistrala RTU zglasza brak.
+pyserial>=3.5,<4
