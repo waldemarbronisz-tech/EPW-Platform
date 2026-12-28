@@ -177,11 +177,20 @@ CATALOG = {
     MODEL_KARIS8: ModuleSpec(
         model=MODEL_KARIS8, type_code=TYPE_KARIS8, channel_kinds={"AI": 8},
         image_block=IMAGE_BLOCK_KARIS8, settings_blocks=SETTINGS_BLOCKS_KARIS8,
-        board_revision=None, ai_count=8, has_sensor_supply=True,
+        board_revision=1, ai_count=8, has_sensor_supply=True,          # rev. A (owner, 2026-12)
     ),
 }
 MODELS = tuple(CATALOG)
 SPEC_BY_TYPE = {spec.type_code: spec for spec in CATALOG.values()}
+
+# The modules of this generation answer unit ids 1..127 only (owner,
+# 2026-12) - also the range a discovery sweeps. First-generation cards
+# keep the full Modbus range.
+MIN_UNIT_ID, MAX_UNIT_ID = 1, 127
+
+
+def valid_unit_id(unit) -> bool:
+    return isinstance(unit, int) and not isinstance(unit, bool) and MIN_UNIT_ID <= unit <= MAX_UNIT_ID
 
 
 def normalize_model(model) -> str:
@@ -341,9 +350,13 @@ def ai_filter_ms(point) -> int:
 
 
 def link_loss_register(card) -> int:
-    """Card.link_loss_ms -> register 301 (x 100 ms, rounded, 0 = off)."""
+    """Card.link_loss_ms -> register 301 (x 100 ms, 0 = off). A time above
+    0 is never rounded down to 0 - that would switch the protection off
+    (review 912dcba, point 11): anything up to 100 ms is one step."""
     ms = getattr(card, "link_loss_ms", 0) or 0
-    return min(0xFFFF, max(0, int(round(ms / 100.0))))
+    if ms <= 0:
+        return 0
+    return min(0xFFFF, max(1, int(round(ms / 100.0))))
 
 
 def _points_by_channel(project, card, kind) -> dict:
@@ -429,14 +442,24 @@ def rgb_words(effect) -> list:
     return [mode, (red << 8) | green, (blue << 8) | brightness, period]
 
 
+# What a tag-driven LED shows while the tag's value is NOT known (no such
+# tag, never read, bad quality): nothing. "No alarm = green" must not show
+# green when nobody knows whether there is an alarm (review 912dcba, p. 10).
+RGB_EFFECT_OFF = {"mode": "OFF", "red": 0, "green": 0, "blue": 0, "brightness": 0, "period_ms": 0}
+
+
 def rgb_effect_for(rule, tag_value) -> object:
-    """Which of a rule's two effects applies: with no tag, always
-    `on_true` (a constant effect); with a tag, `on_true` while the tag
-    is TRUE, `on_false` otherwise (an unknown/None value counts as
-    FALSE - a LED must never show "healthy" for a tag nobody read)."""
+    """Which effect applies: with no tag, always `on_true` (a constant
+    effect); with a tag, `on_true` while the tag is TRUE, `on_false`
+    while it is FALSE, and RGB_EFFECT_OFF for anything else - the caller
+    passes None for a tag that is unknown or of bad quality."""
     if not _attr(rule, "tag", ""):
         return _attr(rule, "on_true")
-    return _attr(rule, "on_true") if tag_value is True else _attr(rule, "on_false")
+    if tag_value is True:
+        return _attr(rule, "on_true")
+    if tag_value is False:
+        return _attr(rule, "on_false")
+    return RGB_EFFECT_OFF
 
 
 # --- units -----------------------------------------------------------------------------------

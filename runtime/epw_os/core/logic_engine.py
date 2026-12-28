@@ -61,6 +61,10 @@ class LogicEngine:
     def __init__(self, tag_manager):
         self.tag_manager = tag_manager
         self.is_running = False
+        # The end of the last scan (monotonic): what the CORE board's
+        # watchdog judges - a scan thread that is blocked is still "alive",
+        # a stale stamp is not (review 912dcba, point 1).
+        self.last_scan_at = None
         self._project = None
         # Bug 2 fix: set to True only when load_program() is actually
         # called - i.e. project.json's "logic_project" pointed at a file
@@ -325,6 +329,7 @@ class LogicEngine:
 
         self._first_scan = True
         self._stop_event.clear()
+        self.last_scan_at = time.monotonic()
         self.is_running = True
         self._set_signal("ready", True)
         self._scan_thread = threading.Thread(target=self._scan_loop, daemon=True, name="EPW-LogicScan")
@@ -407,6 +412,7 @@ class LogicEngine:
             self._set_signal("first_scan", self._first_scan)
             self._engine.step()
             self._first_scan = False
+            self.last_scan_at = time.monotonic()
             scan_ms = self._engine.last_scan_duration_ms
             self._set_signal("scan_overrun", scan_ms > self._program.cycle_time_ms)
         except Exception as e:  # noqa: BLE001 - see the docstring above

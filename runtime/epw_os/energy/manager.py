@@ -79,10 +79,17 @@ class EnergyManager:
         with self.lock:
             self.issues, self.loads, self.engine = [], {}, None
             local, why = read_json_object(self.dir / "energy.local.json")
+            project = project_section if isinstance(project_section, dict) else {}
+            if local is not None and (project.get("enabled") or project.get("loads")):
+                # Review 912dcba, point 16: a local file hiding the project's
+                # section is reported, not silently honoured.
+                self.issues.append("energy.local.json on this controller overrides the project's energy section "
+                                   f"({len(project.get('loads') or [])} load(s) in the project are ignored)")
+                log.warning(f"ENERGY MANAGER: {self.issues[-1]}")
             try:
                 if why == "corrupt":
                     raise ValueError("energy.local.json is damaged")
-                self.cfg = normalize(local if local is not None else (project_section or {}))
+                self.cfg = normalize(local if local is not None else project)
             except ValueError as e:
                 self.issues.append(f"{e} - ENERGY MANAGER stays off")
                 self.cfg = normalize({})

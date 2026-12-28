@@ -93,7 +93,16 @@ class ConnectManager:
         if why == "corrupt":
             self.issues.append("connect.local.json is damaged - EPW CONNECT stays off")
             return {"enabled": False}
-        return local if local is not None else (project_section if isinstance(project_section, dict) else {})
+        project = project_section if isinstance(project_section, dict) else {}
+        if local is not None:
+            if project.get("enabled") or project.get("devices"):
+                # A bench override hiding the project's own section is worth
+                # saying out loud (review 912dcba, point 16): the project in
+                # Studio says one thing, the controller does another.
+                self.issues.append("connect.local.json on this controller overrides the project's connect section "
+                                   f"({len(project.get('devices') or [])} device(s) in the project are ignored)")
+            return local
+        return project
 
     def save_config(self, config: dict, actor=""):
         self.check_config(config)

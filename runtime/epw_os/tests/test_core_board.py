@@ -93,10 +93,15 @@ def _service(core=None, config=None, liveness=None, clock=None):
 
 
 def _ticks(service, clock, seconds, step=cb.TICK_S):
+    """Drives both loops of the service: the fast one (pins, watchdog,
+    power, shutdown) and the slow one (sensors, fan, LEDs, RGB) - split
+    after the review of 912dcba (point 4) so that I2C can never stall
+    the watchdog; a test still sees the service as one thing."""
     n = int(round(seconds / step))
     for _ in range(n):
         clock.advance(step)
         service.tick(clock())
+        service.slow_tick(clock())
 
 
 # --- watchdog -------------------------------------------------------------------------------------
@@ -293,11 +298,15 @@ def test_status_leds_follow_the_controller_and_rgb_follows_the_rules_written_onl
     core.tag_manager.update_tag("COMM.X", True)
     _ticks(service, clock, 0.05)
     assert backend.rgb[2] == (0, 255, 0, 255)
-    # The LED driver was reset by the board's watchdog: everything is written again.
+    # The LED driver was reset by the board's watchdog: noticed by the
+    # once-a-second probe (review 912dcba, point 4), then everything is
+    # written again.
     writes = len(backend.rgb_writes)
     backend.rgb_lost = True
-    _ticks(service, clock, 0.05)
-    assert backend.rgb_inits == 1 and len(backend.rgb_writes) - writes >= 4
+    _ticks(service, clock, 1.1)
+    # Two initialisations: the first when the service brought the chip up
+    # (it is no longer done in open() - review point 2), the second now.
+    assert backend.rgb_inits == 2 and len(backend.rgb_writes) - writes >= 4
     assert backend.rgb[1] == (0, 255, 0, 200)
     # STUDIO: an authenticated API request lights it for a while; ALARM: any active alarm.
     core.last_authenticated_api_access = clock()

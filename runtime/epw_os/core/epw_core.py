@@ -181,6 +181,12 @@ class EPWCore:
         self.core_board = None
         self.shutdown_requested = None     # set by request_shutdown(); main.py exits with SHUTDOWN_EXIT_CODE
         self.last_authenticated_api_access = 0.0
+        # The process loop (Qt or headless, main.py) beats here; the CORE
+        # board's watchdog judges the beat's age once main.py registers it
+        # (supervise_process_loop). None = no process loop registered (a
+        # test, an embedding): not supervised.
+        self.process_heartbeat_at = None
+        self.process_heartbeat_max_age_s = None
 
         # SafetyKernel was constructed above with only tag_manager (before
         # device_manager/driver_manager/alarm_manager/audit_logger
@@ -307,7 +313,7 @@ class EPWCore:
         for bus_name, bus in buses.items():
             if bus_name == "B" and not bus_b_configured:
                 continue
-            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.tag_manager.get_value)
+            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.rgb_tag_reader(self.tag_manager))
             polled = driver.configure(bus, devices, io, modules)
             if bus_name == "A":
                 self.modbus_driver = driver
@@ -466,6 +472,35 @@ class EPWCore:
         CORE board's STUDIO LED shows a live engineering link."""
         import time
         self.last_authenticated_api_access = time.monotonic()
+
+    def supervise_process_loop(self, max_age_s: float = 5.0):
+        """main.py: from now on the process loop (Qt / headless) must call
+        heartbeat() at least every `max_age_s`, or the CORE board stops
+        kicking the watchdog (review 912dcba, point 1)."""
+        import time
+        self.process_heartbeat_max_age_s = float(max_age_s)
+        self.process_heartbeat_at = time.monotonic()
+
+    def heartbeat(self):
+        import time
+        self.process_heartbeat_at = time.monotonic()
+
+    @staticmethod
+    def rgb_tag_reader(tag_manager):
+        """What a tag-driven LED rule reads: the tag's value when the tag
+        exists and its quality is GOOD, otherwise None - and None lights
+        nothing (shared/module_catalog.rgb_effect_for; review 912dcba,
+        point 10). "No alarm = green" must not be green for a tag nobody
+        has read."""
+        from epw_os.core.tag_manager import TagQuality
+
+        def read(tag_name):
+            tag = tag_manager.get_tag(tag_name)
+            if tag is None or tag.quality != TagQuality.GOOD:
+                return None
+            return tag.value
+
+        return read
 
     # --- EPW CONNECT / ENERGY MANAGER ----------------------------------------
 

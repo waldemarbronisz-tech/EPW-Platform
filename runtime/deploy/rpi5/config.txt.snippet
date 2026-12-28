@@ -11,8 +11,16 @@ dtparam=i2c_arm=on
 # I2C3 on GPIO14/15: LP5012 RGB driver 0x14
 dtoverlay=i2c3-pi5,pins_14_15
 
-# Fan PWM on GPIO12 (hardware PWM channel 0; EPW OS drives it through sysfs)
+# Fan PWM on GPIO12 (RP1 PWM0, channel 0; EPW OS drives it through sysfs and
+# picks the chip by its device name 1f00098000.pwm, not by order - the Pi 5
+# has a second PWM block for its own cooling fan)
 dtoverlay=pwm,pin=12,func=4
 
-# The board's own watchdog needs WD_KICK (GPIO17) toggled by EPW OS; the
-# Pi's internal watchdog is NOT used for that. Leave dtparam=watchdog alone.
+# Two watchdogs, two jobs:
+#  - the CORE01 board's own watchdog is fed by EPW OS on WD_KICK (GPIO17);
+#    when EPW OS stops kicking (a hung loop, a stopped program) the board
+#    drops its "STAN CORE" relay and lights ALARM - it does NOT reset the Pi;
+#  - a HUNG LINUX is restarted by the Raspberry Pi's built-in watchdog,
+#    which systemd feeds: enable it here and set RuntimeWatchdogSec in
+#    /etc/systemd/system.conf (see the deployment document, section 4).
+dtparam=watchdog=on

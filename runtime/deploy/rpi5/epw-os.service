@@ -9,6 +9,10 @@
 #   4  power the machine off safely (the CORE board: battery run out,
 #      pushbutton held 3 s)                              -> ExecStopPost runs `systemctl poweroff`
 #   0  a normal, authorised close on the panel           -> the unit simply stops
+#
+# Whatever the exit (a crash included), ExecStopPost first puts the cabinet
+# fan to FULL speed: the RP1 PWM behind GPIO12 is inverted (duty 0 = full),
+# and a stopped program must never leave the cabinet without cooling.
 
 [Unit]
 Description=EPW OS - Ela Power Watch (kiosk, CORE01)
@@ -26,9 +30,10 @@ Restart=on-failure
 RestartSec=5
 # Exit code 4 is "power off", not a failure to restart from.
 RestartPreventExitStatus=4
-# Power off when EPW OS asked for it. `systemctl poweroff` needs a polkit
-# rule (or sudoers entry) allowing user `epw` to power the machine off -
-# see RASPBERRY_PI_5_DEPLOYMENT.md, section 4.
+# 1. Fan to full speed - the chip chosen by its device (1f00098000.pwm), never by order.
+ExecStopPost=/bin/sh -c 'for c in /sys/class/pwm/pwmchip*; do case "$(readlink -f "$c/device")" in *1f00098000.pwm*) [ -e "$c/pwm0/duty_cycle" ] && echo 0 > "$c/pwm0/duty_cycle";; esac; done; exit 0'
+# 2. Power off when EPW OS asked for it. `systemctl poweroff` needs the polkit
+#    rule 50-epw-poweroff.rules (RASPBERRY_PI_5_DEPLOYMENT.md, section 4).
 ExecStopPost=/bin/sh -c 'if [ "$EXIT_STATUS" = "4" ]; then systemctl poweroff; fi'
 
 [Install]
