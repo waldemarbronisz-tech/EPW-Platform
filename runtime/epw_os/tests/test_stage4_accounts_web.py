@@ -42,6 +42,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from epw_os.backend import api  # noqa: E402
 from epw_os.backend import deps  # noqa: E402
+from epw_os.tests._route_table import api_routes  # noqa: E402
 from epw_os.backend.api import app  # noqa: E402
 from epw_os.core import project_format as pf  # noqa: E402
 from epw_os.core import web_accounts as wa  # noqa: E402
@@ -160,7 +161,11 @@ def test_every_router_is_actually_mounted_on_the_app():
     router is there to be asked about. An absent router is not an open
     route - it is a route nothing tested, which is worse, because the
     guard below reports success either way."""
-    mounted = {route.path for route in app.routes if isinstance(route, APIRoute)}
+    # api_routes(), not a filter over app.routes: which of those entries
+    # is an APIRoute is a FastAPI implementation detail that has already
+    # changed once (0.111 flattens, 0.169 nests), and reading it directly
+    # makes this test quietly check less on the newer shape.
+    mounted = {route.path for route in api_routes(app)}
     missing = {module: [p for p in paths if p not in mounted]
                for module, paths in _ROUTERS_THAT_MUST_BE_MOUNTED.items()}
     missing = {module: paths for module, paths in missing.items() if paths}
@@ -177,14 +182,14 @@ def test_every_api_route_refuses_an_anonymous_caller_except_health(controller):
     installation data); POST /api/v1/session is the login itself."""
     client = controller.client
     seen = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/"):
+    for route in api_routes(app):
+        if not route.path.startswith("/api/"):
             continue
         for method in route.methods:
             if method in ("HEAD", "OPTIONS"):
                 continue
             path = route.path
-            for name in route.param_convertors:
+            for name in route.param_names:
                 path = path.replace("{" + name + "}", "x")
             if path == "/api/v1/session" and method == "POST":
                 continue

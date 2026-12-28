@@ -49,9 +49,9 @@ sys.path.insert(0, {runtime!r})
 import {first}
 
 from epw_os.backend.api import app
-from fastapi.routing import APIRoute
+from epw_os.tests._route_table import api_routes
 
-paths = sorted({{route.path for route in app.routes if isinstance(route, APIRoute)}})
+paths = sorted({{route.path for route in api_routes(app)}})
 missing = [p for p in {required!r} if p not in paths]
 print("MISSING=" + ",".join(missing))
 print("COUNT=%d" % len(paths))
