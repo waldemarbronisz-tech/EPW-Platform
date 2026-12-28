@@ -14,6 +14,15 @@ zostawić.
   harmonogramy; strona **Energia** w panelu.
 - Oba wyłączone, dopóki nie ma konfiguracji. Sprawdzone na symulatorach,
   nie na urządzeniach. Opis: `shared/docs/EPW_CONNECT_I_ENERGY.md`.
+- **Format projektu, schemat 3** (sprzęt CORE01 rev. D, etap 1) — druga
+  magistrala Modbus (`modbus_bus_b`, `cards[].bus`), katalog modułów
+  `ADA-16` i `KARIS-8` z mapą rejestrów (`shared/module_catalog.py`,
+  `shared/docs/MODULE_REGISTER_MAP.md`), nastawy modułów wyliczane z
+  projektu (czas impulsu, stan po utracie łączności, tryb i filtr AI),
+  reguły 4 diod RGB, sekcje `core`, `connect`, `energy` bez haseł.
+  Schemat 3 tylko w plikach, które tego wymagają; stare projekty otwierają
+  się i zapisują bez zmian. Nowy projekt dostaje magistralę 115200 8E1.
+  Mapa rejestrów to propozycja — firmware i płytek jeszcze nie ma.
 
 ---
 

@@ -1,0 +1,204 @@
+# ADA-16 i KARIS-8 — mapa rejestrów modułów (kontrakt, PROPOZYCJA)
+
+**Kontrakt dla firmware, którego jeszcze nie ma.** Płytek ADA01 rev. G
+(ADA-16) i KARIS-8 też jeszcze nie ma. Wszystko poniżej jest sprawdzone
+wyłącznie na symulatorze (`runtime/tools/modbus_sim.py`), niczego nie
+sprawdzono na sprzęcie. Wersja wykonywalna mapy: `shared/module_catalog.py`
+— jedno źródło prawdy dla Studia, EPW OS i symulatora. Ten dokument i tamten
+plik muszą się zgadzać; przy rozjeździe decyduje kod, a dokument trzeba
+poprawić.
+
+Adresy są adresami rejestrów Modbus (od 0, jak w ramce PDU). Istniejące mapy
+kart ELA01/ADA01/EPM (**0–131, 200–202, 500–504, 600**:
+`ADA01_REGISTER_MAP.md`, `CARD_DIAGNOSTIC_REGISTER_MAP.md`,
+`EPM_REGISTER_MAP.md`) pozostają bez zmian; nowe bloki leżą od 300 wzwyż.
+Moduł, który nie zna bloku, odpowiada wyjątkiem Modbus 2 (illegal address) —
+sterownik oznacza blok jako nieobsługiwany na 30 s i wraca do obecnego
+sposobu odczytu (osobne zapytania DI/DO/AI).
+
+## Nazwy modeli
+
+| model w projekcie | moduł | kanały | typ (rej. 902) |
+|---|---|---:|---:|
+| `ADA-16` | ADA01 rev. G, 16 DI + 16 DO | `{"DI": 16, "DO": 16}` | 1 |
+| `KARIS-8` | KARIS-8, 8 wejść analogowych | `{"AI": 8}` | 2 |
+
+`ADA` (bez przyrostka) to **stara karta 16 DO + 8 AO** z istniejących
+projektów — to inny moduł i nie jest w katalogu. ADA Secure i EPM nie mają
+jeszcze schematów, więc też ich tu nie ma.
+
+## IDENT, FC4, 900–911
+
+| adres | zawartość |
+|---:|---|
+| 900 | znacznik `0x4550` („EP") |
+| 901 | wersja mapy = 1 |
+| 902 | typ modułu: 1 = ADA-16, 2 = KARIS-8 |
+| 903 | rewizja płytki: 1 = A … 7 = G (KARIS: do potwierdzenia) |
+| 904 | firmware `główna << 8 \| poboczna` |
+| 905–908 | liczba DI, DO, AI, AO |
+| 909–911 | numer seryjny, 48 bitów, starsze słowo pierwsze |
+
+Sterownik czyta IDENT przy połączeniu i przy wykrywaniu modułów. Typ inny niż
+w projekcie = alarm (zły moduł pod tym adresem), moduł nie jest konfigurowany.
+
+## OBRAZ, FC4, 1000–1007 (ADA-16) / 1000–1023 (KARIS-8)
+
+Jeden odczyt na obieg. Wszystko, czego sterownik potrzebuje co cykl.
+
+| adres | zawartość |
+|---:|---|
+| 1000 | słowo stanu (bity niżej) |
+| 1001 | CRC-16 przyjętych nastaw (algorytm niżej) |
+| 1002 | czas pracy w sekundach od włączenia (przewija się przy 65535) |
+| 1003 | DI 1–16, bit 0 = DI 1 |
+| 1004 | DO zmierzone (stan stopni wyjściowych) |
+| 1005 | DO zadane |
+| 1006 | usterki DO, bit n = wyjście n+1 (zwarcie, przerwa, przegrzanie) |
+| 1007 | rezerwa |
+| 1008–1015 | AI1–AI8: **mV** w trybie 0–10 V, **µA** w trybie 4–20 mA (KARIS) |
+| 1016–1023 | stan AI1–AI8 (tabela niżej) |
+
+### Bity słowa stanu (1000)
+
+| bit | znaczenie |
+|---:|---|
+| 0 | gotowy |
+| 1 | nastawy przyjęte (po ZATWIERDZENIU i poprawnym sprawdzeniu) |
+| 2 | watchdog w porządku |
+| 3 | moduł jest w stanie po utracie łączności (trzyma stany z 320–335) |
+| 4 | odwrócony COM grupy wyjść A |
+| 5 | odwrócony COM grupy wyjść B |
+| 6 | zasilanie poza normą |
+| 7 | usterka we/wy |
+
+### Stan wejścia analogowego (1016–1023, 810–817)
+
+| wartość | znaczenie | wartość w tagu |
+|---:|---|---|
+| 0 | w porządku | dobra |
+| 1 | przerwa pętli (poniżej 3,6 mA; tylko tryb 4–20 mA) | **zła jakość, nigdy zero** |
+| 2 | powyżej zakresu | zła jakość |
+| 3 | przeciążenie | zła jakość |
+| 4 | brak kalibracji | wartość z ostrzeżeniem |
+| 5 | błąd przetwornika | zła jakość |
+
+W trybie 0–10 V przerwanego przewodu nie da się odróżnić od 0 V — moduł nie
+zgłasza stanu 1 w tym trybie.
+
+## NAPIĘCIA, FC4, 700–704
+
+| adres | zawartość |
+|---:|---|
+| 700 | 24 V w mV |
+| 701 | 5 V w mV |
+| 702 | 3,3 V w mV |
+| 703 | bity usterek: 0 = 24 V, 1 = 5 V, 2 = 3,3 V, 3 = COM A, 4 = COM B |
+| 704 | 24 V czujników w mV (KARIS-8) |
+
+Czytane rzadziej niż OBRAZ (co kilka sekund). Tagi modułu: 24 V, 5 V, 3,3 V,
+odwrócony COM A i B, stan nastaw, stan każdego AI (etap 2).
+
+## RGB 1–4, FC3/FC16, 710 + 5·(n−1)
+
+| przesunięcie | zawartość |
+|---:|---|
+| +0 | tryb: 0 zgaszona, 1 ciągle, 2 miganie, 3 puls, 4 wzór, 5 heartbeat |
+| +1 | `R << 8 \| G` |
+| +2 | `B << 8 \| jasność` |
+| +3 | okres w ms |
+| +4 | stan (tylko odczyt, FC4) |
+
+W projekcie: `Card.rgb[n-1]` to reguła diody — efekt stały (`tag` pusty,
+obowiązuje `on_true`) albo zależny od tagu BOOL (`on_true` gdy TRUE,
+`on_false` w przeciwnym razie; nieodczytany tag liczy się jako FALSE).
+Sterownik wysyła rejestry diody tylko przy zmianie efektu.
+
+## NASTAWY ADA-16, FC3/FC16, 300–335
+
+| adres | zawartość | skąd w projekcie |
+|---:|---|---|
+| 300 | wersja układu nastaw = 1 | stała |
+| 301 | czas utraty łączności × 100 ms, 0 = wyłączony | `Card.link_loss_ms` (zaokrąglone do 100 ms) |
+| 302 | wydłużanie krótkich impulsów DI w ms, 0 = wyłączone | `Card.di_stretch_ms` |
+| 303 | rezerwa = 0 | — |
+| 304–319 | czas impulsu DO1–DO16 w ms, 0 = stan trwały | `pulse_ms` aparatu, którego `command` zawiera to wyjście; 0 dla MAINTAINED i wyjść bez aparatu |
+| 320–335 | stan DO1–DO16 po utracie łączności: 0 OFF, 1 HOLD, 2 ON | tabela niżej |
+
+### Stan wyjścia po utracie łączności — wyliczenie
+
+| wyjście | reguła |
+|---|---|
+| pod aparatem PULSE / PULSE_TOGGLE | **zawsze 0 OFF** — impuls nie ma stanu, który można by trzymać |
+| pod aparatem MAINTAINED, `onLinkLoss = NO_CHANGE` (lub brak) | 1 HOLD dla każdego wyjścia aparatu |
+| pod aparatem MAINTAINED, `onLinkLoss = CLOSE` | `command[0]` (ZAŁĄCZ) → 2 ON, `command[1]` (WYŁĄCZ) → 0 OFF |
+| pod aparatem MAINTAINED, `onLinkLoss = OPEN` | `command[0]` → 0 OFF, `command[1]` → 2 ON |
+| bez aparatu | `Point.on_link_loss`: `OFF` / `HOLD` / `ON`, brak = OFF |
+| kanał bez punktu w projekcie | 0 OFF |
+
+Funkcja: `shared.module_catalog.do_output_settings()`.
+
+## NASTAWY KARIS-8, FC3/FC16, 300–303, 820–827, 830–837
+
+| adres | zawartość | skąd w projekcie |
+|---:|---|---|
+| 300 | wersja układu nastaw = 1 | stała |
+| 301 | czas utraty łączności × 100 ms | `Card.link_loss_ms` |
+| 302–303 | rezerwa = 0 | — |
+| 820–827 | tryb AI1–AI8: 0 wyłączone, 1 = 0–10 V, 2 = 4–20 mA | `Point.signal_type`: `0-10V` → 1, `4-20mA` → 2, inny lub brak → 0 |
+| 830–837 | filtr AI1–AI8 w ms, 0 = brak | `Point.filter_ms` |
+
+Wejście KARIS bez typu sygnału to błąd sprawdzania projektu w Studiu
+(etap 5); moduł dostaje wtedy tryb 0.
+
+## ZATWIERDZENIE, FC6, 399
+
+Zapis `0xA55A` do rejestru 399: moduł sprawdza nastawy, zapisuje je w pamięci
+nieulotnej, ustawia bit 1 słowa stanu i podaje ich CRC w rejestrze 1001.
+Nastawy niesprawdzone (bez zatwierdzenia) nie obowiązują.
+
+### CRC-16 nastaw
+
+CRC-16 Modbus (wielomian odbity `0xA001`, start `0xFFFF`, bez końcowego XOR)
+z **wszystkich rejestrów nastaw w kolejności rosnących adresów** (ADA-16:
+300–335; KARIS-8: 300–303, 820–827, 830–837), każdy rejestr jako dwa bajty,
+**starszy bajt pierwszy**. Rejestry zarezerwowane liczą się jako 0.
+Implementacja: `shared.module_catalog.settings_crc(settings_words(project, card))`.
+Wektor kontrolny algorytmu: CRC(`"123456789"`) = `0x4B37`.
+
+Cykl nastaw w sterowniku (etap 2): przy połączeniu i przy każdej różnicy
+między 1001 a CRC z projektu — wyślij (FC16), zatwierdź (FC6 399), odczytaj
+(FC3) i porównaj. Niezgodność = alarm i ponowienie z rosnącym odstępem, nie w
+kółko.
+
+## Odczyt pojedynczy KARIS-8, FC4, 800–807 i 810–817
+
+To samo co 1008–1015 i 1016–1023 w OBRAZIE — dla narzędzi (sonda) i dla
+sterownika, gdy moduł nie zna bloku OBRAZ.
+
+## Wyjścia
+
+Jak dotąd: cewki FC5, tylko przy zmianie. Obrazu wyjść nie wysyła się
+cyklicznie — restart sterownika nie może niczego przełączyć. O stanie po
+utracie łączności decyduje moduł według 320–335, nie sterownik.
+
+## Ustawienia fabryczne firmware (propozycja)
+
+Zanim sterownik prześle nastawy — także pod starszym EPW OS, który tej mapy
+nie zna — moduł ma działać bezpiecznie: czas utraty łączności 5 s, każde
+wyjście stan trwały z 0 OFF po utracie, DI bez wydłużania, AI wyłączone,
+diody zgaszone.
+
+## Jednostki w tagach (etap 2)
+
+KARIS podaje mV i µA; sterownik dzieli przez 1000 i wystawia do tagu **V**
+albo **mA**, żeby obecne skalowanie (`analog_scaling`, zakresy surowe
+4,0–20,0 mA i 0,0–10,0 V) działało bez zmian.
+`shared.module_catalog.ai_engineering_raw()`.
+
+## Do potwierdzenia
+
+- rewizja płytki KARIS-8 (rejestr 903);
+- domyślny czas utraty łączności 5 s i zasada „impuls zawsze OFF";
+- czy nastawy modułu (czas utraty łączności, wydłużanie DI, filtr AI) mają
+  być nastawami zmienialnymi z panelu (dziś: struktura, tylko Studio).
