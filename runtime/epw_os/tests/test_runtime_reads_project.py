@@ -481,7 +481,9 @@ def test_rest_reports_which_project_and_revision_the_controller_runs(tmp_path, s
     path = _studio_project(tmp_path)
     core = start_core(path)
     app.state.core = core
-    client = TestClient(app)
+    # Etap 4: reads need a login - a machine token planted the way the auth module stores them.
+    core.api_auth._token_hashes["Operator"] = core.api_auth._hash_token("project-reader")
+    client = TestClient(app, headers={"Authorization": "Bearer project-reader"})
 
     body = client.get("/api/v1/project").json()
     assert (body["source"], body["loaded"], body["name"], body["revision"], body["modified_by"]) == (

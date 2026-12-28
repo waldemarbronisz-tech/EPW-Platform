@@ -11,7 +11,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from epw_os.backend.api import _require_engineer, _require_engineer_readonly, _require_operator, get_core
+from epw_os.backend.api import (Identity, _require_engineer, _require_engineer_readonly, _require_operator,
+                                _require_reader, get_core)
 from epw_os.connect.profile import ProfileError
 
 router = APIRouter(prefix="/api/v1")
@@ -44,12 +45,12 @@ def _refused(reason):
 
 
 @router.get("/connect")
-def connect_status(core=Depends(get_core)):
+def connect_status(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     return _manager(core, "connect_manager").status()
 
 
 @router.get("/connect/devices/{device_id}/values")
-def connect_values(device_id: str, core=Depends(get_core)):
+def connect_values(device_id: str, core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     manager = _manager(core, "connect_manager")
     if device_id not in manager.devices:
         raise HTTPException(status_code=404, detail="unknown device")
@@ -64,7 +65,7 @@ def connect_test(device_id: str, core=Depends(get_core), level: str = Depends(_r
 
 @router.post("/connect/devices/{device_id}/command")
 def connect_command(device_id: str, body: DeviceCommand, core=Depends(get_core), level: str = Depends(_require_operator)):
-    result = _manager(core, "connect_manager").commands.execute(device_id, body.command, body.value, actor=f"API:{level}", level=level, remote=True, hold_s=body.hold_s)
+    result = _manager(core, "connect_manager").commands.execute(device_id, body.command, body.value, actor=level.actor, level=level, remote=True, hold_s=body.hold_s)
     if result["result"] == "REFUSED":
         raise _refused(result["reason"])
     return result
@@ -80,33 +81,33 @@ def connect_set_config(body: dict, core=Depends(get_core), level: str = Depends(
     """Stored on the controller; takes effect with the next project
     reload or restart, so that a half-edited list never starts polling."""
     try:
-        _manager(core, "connect_manager").save_config(body, actor=f"API:{level}")
+        _manager(core, "connect_manager").save_config(body, actor=level.actor)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return {"saved": True, "active_after": "project reload or restart"}
 
 
 @router.get("/connect/profiles")
-def connect_profiles(core=Depends(get_core)):
+def connect_profiles(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     return list(_manager(core, "connect_manager").profiles().values())
 
 
 @router.post("/connect/profiles")
 def connect_import_profile(body: dict, core=Depends(get_core), level: str = Depends(_require_engineer)):
     try:
-        return {"id": _manager(core, "connect_manager").import_profile(body, actor=f"API:{level}"), "verified": False}
+        return {"id": _manager(core, "connect_manager").import_profile(body, actor=level.actor), "verified": False}
     except ProfileError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.get("/energy")
-def energy_status(core=Depends(get_core)):
+def energy_status(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     return _manager(core, "energy_manager").status()
 
 
 @router.post("/energy/mode")
 def energy_mode(body: EnergyMode, core=Depends(get_core), level: str = Depends(_require_operator)):
-    ok, reason = _manager(core, "energy_manager").set_mode(body.mode, actor=f"API:{level}", level=level, remote=True)
+    ok, reason = _manager(core, "energy_manager").set_mode(body.mode, actor=level.actor, level=level, remote=True)
     if not ok:
         raise _refused(reason)
     return {"mode": body.mode}
@@ -114,7 +115,7 @@ def energy_mode(body: EnergyMode, core=Depends(get_core), level: str = Depends(_
 
 @router.post("/energy/loads/{load_id}")
 def energy_load(load_id: str, body: LoadRequest, core=Depends(get_core), level: str = Depends(_require_operator)):
-    ok, reason = _manager(core, "energy_manager").set_load(load_id, body.value, actor=f"API:{level}", level=level, remote=True, duration_s=body.duration_s)
+    ok, reason = _manager(core, "energy_manager").set_load(load_id, body.value, actor=level.actor, level=level, remote=True, duration_s=body.duration_s)
     if not ok:
         raise _refused(reason)
     return {"load": load_id, "value": body.value}
@@ -128,7 +129,7 @@ def energy_config(core=Depends(get_core), level: str = Depends(_require_engineer
 @router.put("/energy/config")
 def energy_set_config(body: dict, core=Depends(get_core), level: str = Depends(_require_engineer)):
     try:
-        _manager(core, "energy_manager").save_config(body, actor=f"API:{level}")
+        _manager(core, "energy_manager").save_config(body, actor=level.actor)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return {"saved": True, "active_after": "project reload or restart"}

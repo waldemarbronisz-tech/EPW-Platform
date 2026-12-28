@@ -846,6 +846,34 @@ class ProjectManager:
         bus = self.config.get("modbus_bus")
         return dict(bus) if isinstance(bus, dict) else {}
 
+    def get_api_settings(self) -> dict:
+        """controller.local.json's "api" section (etap 4, remote access):
+            {"open_local_reads": false,   reads from the controller ITSELF
+                                           (loopback, no proxy headers) need
+                                           no login; default: they do
+             "session_idle_minutes": 30,  a browser session ends after this
+                                           long without a request
+             "session_max_hours": 12,     ...and after this long whatever
+             "cookie_secure": false}      mark the session cookie Secure
+                                           (only when the panel is reached
+                                           over HTTPS, e.g. tailscale serve)
+        An absent section is every default above."""
+        api = self.config.get("api")
+        api = api if isinstance(api, dict) else {}
+
+        def _num(key, default, cast):
+            try:
+                return cast(api.get(key, default))
+            except (TypeError, ValueError):
+                return default
+
+        return {
+            "open_local_reads": bool(api.get("open_local_reads", False)),
+            "session_idle_minutes": _num("session_idle_minutes", 30, float),
+            "session_max_hours": _num("session_max_hours", 12, float),
+            "cookie_secure": bool(api.get("cookie_secure", False)),
+        }
+
     def get_modbus_bus_b(self) -> dict:
         """projekt.epw's `modbus_bus_b` section - CORE01's second RS-485
         bus (2026-12). {} when the project does not use it."""

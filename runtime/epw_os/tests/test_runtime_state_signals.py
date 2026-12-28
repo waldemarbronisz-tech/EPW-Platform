@@ -285,8 +285,9 @@ def test_rest_changes_the_mode_at_the_level_the_mode_demands(tmp_path):
                            api_auth=ApiAuth(config_path=str(config)))
     app.state.core = core
     http = TestClient(app)
+    operator = {"Authorization": f"Bearer {tokens['Operator']}"}
 
-    listing = http.get("/api/v1/mode").json()
+    listing = http.get("/api/v1/mode", headers=operator).json()
     assert listing["mode"] == "NORMAL" and listing["required_level"]["SERVICE"] == "Engineer" and "MANUAL" in listing["modes"]
     assert http.post("/api/v1/mode", json={"mode": "MANUAL"}).status_code == 401           # no token
     operator = {"Authorization": f"Bearer {tokens['Operator']}"}

@@ -19,7 +19,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from epw_os.backend.api import _require_engineer_readonly, get_core
+from epw_os.backend.api import Identity, _require_engineer_readonly, _require_reader, get_core
 
 router = APIRouter(prefix="/api/v1")
 
@@ -40,7 +40,7 @@ def _drivers(core) -> dict:
 
 
 @router.get("/modules")
-def modules(core=Depends(get_core)):
+def modules(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     drivers = _drivers(core)
     return {
         "buses": [d.bus_state() for d in drivers.values()],
@@ -63,13 +63,13 @@ def start_discovery(body: DiscoverRequest, core=Depends(get_core), level: str = 
         raise HTTPException(status_code=409, detail={"error": "discovery_refused", "reason": str(e)}) from e
     audit = getattr(core, "audit_logger", None)
     if audit is not None:
-        audit.record("MODULE_DISCOVERY", f"API:{level}", f"bus {driver.bus_name}: units {body.first}-{body.last}",
+        audit.record("MODULE_DISCOVERY", level.actor, f"bus {driver.bus_name}: units {body.first}-{body.last}",
                      success=True)
     return status
 
 
 @router.get("/modules/discover")
-def discovery_status(core=Depends(get_core), bus: Optional[str] = None):
+def discovery_status(core=Depends(get_core), reader: Identity = Depends(_require_reader), bus: Optional[str] = None):
     drivers = _drivers(core)
     if bus is not None:
         driver = drivers.get(str(bus).upper())

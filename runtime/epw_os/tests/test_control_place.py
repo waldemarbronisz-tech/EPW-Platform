@@ -95,10 +95,10 @@ def test_in_local_control_the_engineering_link_may_read_but_not_change(tmp_path)
     http = TestClient(app)
     engineer = {"Authorization": f"Bearer {tokens['Engineer']}"}
     operator = {"Authorization": f"Bearer {tokens['Operator']}"}
-    assert http.get("/api/v1/control-place").json() == {"control_place": "REMOTE", "remote_allowed": True}
+    assert http.get("/api/v1/control-place", headers=operator).json() == {"control_place": "REMOTE", "remote_allowed": True}
     assert http.post("/api/v1/commands", json={"device_tag": "KOT_KM1", "command": "CLOSE"}, headers=operator).status_code == 200
     manager.set_control_place("LOCAL", actor="Operator (panel)", level=AccessLevel.OPERATOR)
-    assert http.get("/api/v1/control-place").json()["remote_allowed"] is False
+    assert http.get("/api/v1/control-place", headers=operator).json()["remote_allowed"] is False
     assert http.get("/api/v1/health").status_code == 200, "reads keep working"
     for path, body, headers in (("/api/v1/commands", {"device_tag": "KOT_KM1", "command": "OPEN"}, operator),
                                 ("/api/v1/forces", {"tag": "ELA1.DI.1", "value": True}, engineer),

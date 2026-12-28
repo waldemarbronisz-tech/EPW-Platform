@@ -210,6 +210,7 @@ class CoreBoardService:
         self._led_sent = {}
         self._active_alarms = set()
         self._tags_added = False
+        self._inputs_published = False
         self._error_logged_at = {}
 
     # -- lifecycle ------------------------------------------------------------------------------
@@ -283,6 +284,13 @@ class CoreBoardService:
         with self._lock:
             inputs = self._guard("inputs", self.backend.read_inputs)
             self._guard("watchdog", self._watchdog)
+            if inputs is not None and not self._inputs_published:
+                # The first reading goes to the tags as it is - a change-only
+                # publish would leave an input that never changes "not read".
+                self._inputs_published = True
+                self._publish("PowerOk", bool(inputs.get("power_ok", True)))
+                self._publish("OnBattery", bool(inputs.get("on_battery", False)))
+                self._publish("Button", bool(inputs.get("button", False)))
             if inputs is not None:
                 self._guard("power", self._apply_power, bool(inputs.get("power_ok", True)), now)
                 self._guard("battery", self._battery, bool(inputs.get("on_battery", False)), now)

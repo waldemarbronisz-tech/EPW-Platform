@@ -56,6 +56,13 @@ class EPWCore:
         # token hashes themselves" stance as access_manager - constructed
         # unconditionally here, no project data needed.
         self.api_auth = ApiAuth()
+        # Passwords and browser sessions of the named accounts (etap 4,
+        # core/web_accounts.py): the same people AccessManager knows, one
+        # more credential each, kept in web_accounts.local.json. Session
+        # timings come from controller.local.json once the project is
+        # loaded (_configure_web_accounts()).
+        from epw_os.core.web_accounts import WebAccounts
+        self.web_accounts = WebAccounts(self.access_manager, event_bus=self.event_bus)
 
         # Time sync indicator (Windows Time service, not a direct NTP
         # query - see time_sync_monitor.py's module docstring) and the
@@ -467,6 +474,14 @@ class EPWCore:
         log.warning(f"Safe shutdown requested: {reason}")
         self.event_bus.emit("shutdown_requested", reason)
 
+    def _configure_web_accounts(self):
+        """Session timings from controller.local.json (api.session_idle_
+        minutes / session_max_hours) - a controller-local choice, like
+        the REST port."""
+        settings = self.project_manager.get_api_settings()
+        self.web_accounts.idle_seconds = max(60.0, float(settings["session_idle_minutes"]) * 60.0)
+        self.web_accounts.max_seconds = max(self.web_accounts.idle_seconds, float(settings["session_max_hours"]) * 3600.0)
+
     def note_api_access(self, level: str):
         """An authenticated REST request happened (backend/api.py) - the
         CORE board's STUDIO LED shows a live engineering link."""
@@ -739,6 +754,7 @@ class EPWCore:
             log.info(f"Alarm system users from the project: {count}.")
         else:
             self.access_manager.set_users([])
+        self._configure_web_accounts()
         bind_roles_from_screens(self.apparatus_registry, self.project_manager.get_embedded_screens(),
                                 MAIN_VIEW_ROLE_DESIGNATIONS)
         self._refresh_synoptic_status()

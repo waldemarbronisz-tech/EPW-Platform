@@ -181,11 +181,11 @@ def test_studio_reads_the_controller_local_settings_and_the_project_settings_car
         "format": "EPW_CONTROLLER_SETTINGS", "schema_version": 1, "language": "pl", "api_port": 8010,
         "historian_retention": {"max_days": 30}}), encoding="utf-8")
     core.project_manager.load_project()
-    body = http.get("/api/v1/controller/settings").json()
+    body = http.get("/api/v1/controller/settings", headers=_engineer(core)).json()
     assert body["source"] == "controller.local.json" and body["language"] == "pl"
     assert body["settings"]["api_port"] == 8010 and body["settings"]["historian_retention"] == {"max_days": 30}
     assert "mqtt" not in body["settings"]
-    settings = http.get("/api/v1/project/settings").json()["settings"]
+    settings = http.get("/api/v1/project/settings", headers=_engineer(core)).json()["settings"]
     assert settings["mqtt/broker/host"] == "haos.local"
     assert settings["service_notes/ELA1.DI.1/notes"][0]["text"] == "contact set replaced"
 
@@ -196,7 +196,7 @@ def test_counters_are_listed_and_reset_from_studio_with_an_engineer_token(client
     core.event_bus.emit("tag_changed", "ELA1.DI.1", 0, "GOOD")
     core.event_bus.emit("tag_changed", "ELA1.DI.1", 1, "GOOD")
     core.event_bus.emit("tag_changed", "ELA1.DI.1", 0, "GOOD")
-    listed = http.get("/api/v1/counters").json()
+    listed = http.get("/api/v1/counters", headers=_engineer(core)).json()
     assert listed["available"] is True
     assert listed["counters"]["ELA1.DI.1"]["closes"] == 1 and listed["counters"]["ELA1.DI.1"]["opens"] == 1
 
@@ -213,5 +213,5 @@ def test_counters_are_listed_and_reset_from_studio_with_an_engineer_token(client
     assert state["switching_counters"]["ELA1.DI.1"]["closes"] == 0
 
     core.switching_counters = None
-    assert http.get("/api/v1/counters").json() == {"available": False, "counters": {}}
+    assert http.get("/api/v1/counters", headers=_engineer(core)).json() == {"available": False, "counters": {}}
     assert http.post("/api/v1/counters/ELA1.DI.1/reset", headers=_engineer(core)).status_code == 404

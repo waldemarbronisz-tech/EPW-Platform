@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EPW OS</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div id="login-screen" class="raised">
+    <div class="page-header" data-i18n="login.title">Logowanie</div>
+    <form id="login-form" autocomplete="on">
+      <label><span data-i18n="login.user">Login</span><input type="text" id="login-user" autocomplete="username" required></label>
+      <label><span data-i18n="login.password">Hasło</span><input type="password" id="login-password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary" data-i18n="login.button">Zaloguj</button>
+      <div id="login-message" class="alarm"></div>
+      <div class="muted" data-i18n="login.hint"></div>
+      <button type="button" id="login-lang" data-i18n="nav.language">EN</button>
+    </form>
+  </div>
+
+  <div id="app" class="hidden">
+    <nav id="nav" class="raised">
+      <button data-page="overview" data-i18n="nav.overview"></button>
+      <button data-page="inputs" data-i18n="nav.inputs"></button>
+      <button data-page="outputs" data-i18n="nav.outputs"></button>
+      <button data-page="analog" data-i18n="nav.analog"></button>
+      <button data-page="alarms" data-i18n="nav.alarms"></button>
+      <button data-page="modules" data-i18n="nav.modules"></button>
+      <button data-page="energy" data-i18n="nav.energy"></button>
+      <button data-page="accounts" data-i18n="nav.accounts" id="nav-accounts" class="hidden"></button>
+      <div class="spacer"></div>
+      <button id="lang" data-i18n="nav.language"></button>
+      <button id="logout" data-i18n="nav.logout"></button>
+    </nav>
+    <main id="main">
+      <div id="page-header" class="page-header"></div>
+      <div id="message"></div>
+      <div id="content"></div>
+      <div id="status" class="sunken">
+        <span><span data-i18n="status.user"></span>: <b id="status-user"></b> (<span id="status-level"></span>)</span>
+        <span id="status-local" class="warn hidden" data-i18n="status.local"></span>
+        <span id="status-offline" class="warn hidden" data-i18n="status.offline"></span>
+        <span class="muted"><span data-i18n="updated"></span> <span id="status-time"></span></span>
+      </div>
+    </main>
+  </div>
+  <script src="panel.js"></script>
+</body>
+</html>

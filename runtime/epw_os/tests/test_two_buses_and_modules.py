@@ -193,7 +193,8 @@ def test_inputs_outputs_and_analog_values_flow_through_the_image_block(two_buses
     driver_a.start()
     driver_b.start()
     try:
-        assert _wait(lambda: events.updates.get("ADA1.DI.3") == (True, "GOOD") and "K1.AI.2" in events.updates)
+        assert _wait(lambda: events.updates.get("ADA1.DI.3") == (True, "GOOD")
+                     and events.updates.get("K1.AI.2", (None, None))[1] == "GOOD")
         # Before the module ran the project's modes, no analog VALUE was published (a 0 is not a reading).
         assert karis.accepted is True
         assert events.updates["ADA1.DI.1"] == (False, "GOOD")
@@ -201,7 +202,9 @@ def test_inputs_outputs_and_analog_values_flow_through_the_image_block(two_buses
         assert events.updates["K1.AI.1"] == (pytest.approx(12.0), "GOOD")
         assert events.updates["K1.AI.2"] == (pytest.approx(7.5), "GOOD")
         assert events.updates[mb.ai_status_tag("K1", 1)] == (0, "GOOD")
-        assert "K1.AI.3" not in events.updates                          # no signal type: the input is off
+        # No signal type: the input is off - refreshed as "not read", never left to go STALE
+        # (a stale tag makes the SafetyKernel call the module unhealthy and block every command).
+        assert events.updates["K1.AI.3"] == (0.0, "NOT_INITIALIZED")
         assert _wait(lambda: karis.accepted and karis.mode(1) == MC.AI_MODE_4_20MA and karis.mode(2) == MC.AI_MODE_0_10V)
         assert karis.applied[MC.SETTINGS_AI_FILTER_BASE] == 100
 
@@ -435,6 +438,10 @@ def test_the_controller_runs_both_buses_and_a_restart_switches_no_output(tmp_pat
         assert _wait(lambda: core.tag_manager.get_value("Device.ADA1.SettingsOk") is True)
         assert _wait(lambda: core.tag_manager.get_value("Device.K1.Supply24V") == pytest.approx(24.0))
         assert core.tag_manager.get_value("Device.K1.AI1.Status") == 0
+        # The unused KARIS inputs must not make the SafetyKernel call K1 unhealthy (and block commands).
+        assert _wait(lambda: core.tag_manager.get_value("Safety.K1.Healthy") is True, timeout=8.0)
+        time.sleep(6.5)      # longer than the 5 s tag watchdog
+        assert core.tag_manager.get_value("Safety.K1.Healthy") is True and core.tag_manager.get_value("Safety.System.Healthy") is True
         assert core.tag_manager.get_tag("Device.ADA1.ComAReversed").value is False
 
         # The apparatus command goes to bus A the usual way (CommandManager -> driver).
@@ -511,26 +518,26 @@ def test_the_api_exposes_the_modules_and_runs_a_discovery_for_an_engineer(tmp_pa
     core.startup()
     app.state.core = core
     client = TestClient(app)
+    # The real tokens live hashed in a gitignored file; plant a known
+    # Engineer token for this test the way the auth module stores them.
+    core.api_auth._token_hashes["Engineer"] = core.api_auth._hash_token("etap-2-engineer")
+    headers = {"Authorization": "Bearer etap-2-engineer"}
     try:
         assert _wait(lambda: all(m["settings_state"] == "OK"
                                  for d in core.modbus_drivers for m in d.module_status()))
-        body = client.get("/api/v1/modules").json()
+        body = client.get("/api/v1/modules", headers=headers).json()
         assert [b["bus"] for b in body["buses"]] == ["A", "B"]
         modules = {m["id"]: m for m in body["modules"]}
         assert modules["ADA1"]["bus"] == "A" and modules["K1"]["bus"] == "B"
         assert modules["ADA1"]["ident"]["model"] == "ADA-16" and modules["K1"]["settings_state"] == "OK"
 
         assert client.post("/api/v1/modules/discover", json={"bus": "A", "first": 1, "last": 2}).status_code == 401
-        # The real tokens live hashed in a gitignored file; plant a known
-        # Engineer token for this test the way the auth module stores them.
-        core.api_auth._token_hashes["Engineer"] = core.api_auth._hash_token("etap-2-engineer")
-        headers = {"Authorization": "Bearer etap-2-engineer"}
         assert client.post("/api/v1/modules/discover", json={"bus": "C"}, headers=headers).status_code == 404
         started = client.post("/api/v1/modules/discover", json={"bus": "A", "first": 1, "last": 2}, headers=headers)
         assert started.status_code == 200 and started.json()["running"] is True
-        assert _wait(lambda: client.get("/api/v1/modules/discover", params={"bus": "A"}).json()["running"] is False,
+        assert _wait(lambda: client.get("/api/v1/modules/discover", params={"bus": "A"}, headers=headers).json()["running"] is False,
                      timeout=8.0)
-        result = client.get("/api/v1/modules/discover").json()
+        result = client.get("/api/v1/modules/discover", headers=headers).json()
         assert [f["model"] for f in result["A"]["found"]] == ["ADA-16"]
         assert result["B"]["running"] is False and result["B"]["found"] == []
     finally:
