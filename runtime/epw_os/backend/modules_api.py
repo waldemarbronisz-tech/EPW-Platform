@@ -1,0 +1,79 @@
+"""REST endpoints of the I/O modules on the controller's Modbus buses.
+
+  GET  /api/v1/modules            every bus and every card as the drivers
+                                  see them: identity, settings state,
+                                  voltages, analog input status
+  POST /api/v1/modules/discover   {bus, first, last}: sweep the unit ids of
+                                  one bus for modules (Engineer). Runs in
+                                  that bus's own polling thread between
+                                  the normal polls; reads IDENT only and
+                                  writes nothing to any module.
+  GET  /api/v1/modules/discover   progress and result of the sweep(s)
+
+Same rules as backend/api.py: reading needs no token today, the sweep
+needs an Engineer token - a read-only one, since nothing on the
+controller changes, so it is allowed in LOCAL control too.
+"""
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from epw_os.backend.api import _require_engineer_readonly, get_core
+
+router = APIRouter(prefix="/api/v1")
+
+
+class DiscoverRequest(BaseModel):
+    bus: str = "A"
+    first: int = 1
+    last: int = 247
+
+
+def _drivers(core) -> dict:
+    """{bus name: ModbusDriver} of the buses this controller runs."""
+    drivers = getattr(core, "modbus_drivers", None)
+    if drivers is None:
+        drivers = [d for d in (getattr(core, "modbus_driver", None), getattr(core, "modbus_driver_b", None))
+                   if d is not None]
+    return {d.bus_name: d for d in drivers}
+
+
+@router.get("/modules")
+def modules(core=Depends(get_core)):
+    drivers = _drivers(core)
+    return {
+        "buses": [d.bus_state() for d in drivers.values()],
+        "modules": [m for d in drivers.values() for m in d.module_status()],
+    }
+
+
+@router.post("/modules/discover")
+def start_discovery(body: DiscoverRequest, core=Depends(get_core), level: str = Depends(_require_engineer_readonly)):
+    drivers = _drivers(core)
+    driver = drivers.get(str(body.bus or "A").upper())
+    if driver is None:
+        raise HTTPException(status_code=404, detail={"error": "no_such_bus", "bus": body.bus,
+                                                     "available": sorted(drivers)})
+    try:
+        status = driver.start_discovery(body.first, body.last)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail={"error": "bad_range", "reason": str(e)}) from e
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail={"error": "discovery_refused", "reason": str(e)}) from e
+    audit = getattr(core, "audit_logger", None)
+    if audit is not None:
+        audit.record("MODULE_DISCOVERY", f"API:{level}", f"bus {driver.bus_name}: units {body.first}-{body.last}",
+                     success=True)
+    return status
+
+
+@router.get("/modules/discover")
+def discovery_status(core=Depends(get_core), bus: Optional[str] = None):
+    drivers = _drivers(core)
+    if bus is not None:
+        driver = drivers.get(str(bus).upper())
+        if driver is None:
+            raise HTTPException(status_code=404, detail={"error": "no_such_bus", "bus": bus})
+        return driver.discovery_status()
+    return {name: d.discovery_status() for name, d in drivers.items()}

@@ -1,15 +1,19 @@
 """Modbus I/O driver (punkt 2 / luka 6: "Modbus driver in runtime").
 
-The controller (Orange Pi) reaches every ELA/ADA/EPM module over ONE bus
-(projekt.epw's `modbus_bus`: RTU on a serial port or TCP to a gateway),
-each card answering under its own `modbus_unit_id`. This driver polls
-those cards and turns what they answer into the same "driver_update"
-events SimulatorDriver emits, so nothing above the driver layer
-(TagManager, CommandManager, the pages) knows which of the two is
-running - BaseDriver's neutral interface is the whole contract.
+The controller reaches every ELA/ADA/EPM/ADA-16/KARIS-8 module over its
+RS-485 buses (projekt.epw's `modbus_bus` = bus A and, since CORE01 rev.
+D, `modbus_bus_b` = bus B; or TCP to a gateway), each card answering
+under its own `modbus_unit_id` on its own bus. ONE ModbusDriver instance
+serves ONE bus: its own transport, its own client, its own polling
+thread, so a fault on one bus (unplugged, all cards silent, a port that
+cannot be opened) never slows or stops the other. EPWCore builds one
+instance per configured bus and registers them under DRIVER_ID (bus A)
+and DRIVER_ID_B (bus B); everything above the driver layer (TagManager,
+CommandManager, the pages) only sees BaseDriver's neutral interface.
 
-Address mapping (the standard one for discrete I/O modules; channel n
-of a card is address n-1 on the unit):
+Address mapping of the cards of the first generation (the standard one
+for discrete I/O modules; channel n of a card is address n-1 on the
+unit):
 
     DI  <card>.DI.n   read  FC2 (discrete inputs)
     DO  <card>.DO.n   write FC5 (single coil), read back FC1 (coils)
@@ -18,6 +22,29 @@ of a card is address n-1 on the unit):
                       units exactly as it does for the simulator's raw
                       values
     AO  <card>.AO.n   write FC6 (single holding register)
+
+The modules of the CORE01 generation (shared/module_catalog.py: ADA-16,
+KARIS-8 - models known by name, never guessed from a prefix) are read
+with ONE FC4 request per cycle, their IMAGE block: inputs, measured
+outputs, analog values with their status, the status word and the
+checksum of the settings the module runs with. Their supply voltages are
+read every few seconds, their identity (IDENT) when they (re)appear on
+the bus. Their settings are DERIVED from the project (module_catalog.
+settings_words()), sent, committed, read back and compared whenever the
+module's checksum differs from the project's - a module that lost them
+(a replaced board, a factory reset) gets them again by itself. A module
+that answers a block with a Modbus exception does not have it: the
+driver falls back to the first-generation reads for that card. Outputs
+are written as before: FC5, only on a change - a controller restart
+writes no output image and so switches nothing.
+
+A card that stays silent is asked less and less often (the interval
+doubles up to `silent_retry_max_s`, a few seconds), so a dead module
+costs one short timeout every few seconds instead of a full timeout
+every cycle; its return is noticed on the next attempt by itself.
+Response timeouts: TCP as before (`timeout_s`); RTU `rtu_timeout_ms`
+(50 ms) plus the time the frame itself takes on the wire at the bus's
+baud rate.
 
 A card with no `modbus_unit_id` is not polled at all (logged once at
 configure time) - "not configured" is reported, never guessed.
@@ -28,20 +55,33 @@ the serial port, which Python cannot open without pyserial: that import
 is optional, and a controller without it gets a clear startup issue
 ("install pyserial") instead of a crash. Errors on the bus are counted
 per card in CommDiagnostics (the Bus Diagnostics page) and never stop
-the poll loop - a cable unplugged at boot is retried every cycle, the
-same as one unplugged later.
+the poll loop - a cable unplugged at boot is retried, the same as one
+unplugged later.
 """
 import socket
 import struct
+import sys
 import threading
 import time
+from pathlib import Path
 
 from epw_os.core.comm_diagnostics import (CommDiagnostics, ERROR_CRC, ERROR_INVALID_RESPONSE,
                                           ERROR_TIMEOUT)
 from epw_os.core.logging import log
 from epw_os.drivers.base_driver import BaseDriver
 
-DRIVER_ID = "MODBUS_DRIVER"
+# shared/module_catalog.py lives in the repository root, next to shared/
+# project_format.py - appended, never inserted first, the way core/
+# logic_runtime.py reaches shared.logic (see its own comment).
+_REPO_ROOT = str(Path(__file__).resolve().parents[3])
+if _REPO_ROOT not in sys.path:
+    sys.path.append(_REPO_ROOT)
+
+from shared import module_catalog as MC  # noqa: E402
+
+DRIVER_ID = "MODBUS_DRIVER"          # bus A
+DRIVER_ID_B = "MODBUS_DRIVER_B"      # bus B
+DRIVER_IDS = {"A": DRIVER_ID, "B": DRIVER_ID_B}
 
 FC_READ_COILS = 1
 FC_READ_DISCRETE_INPUTS = 2
@@ -49,6 +89,7 @@ FC_READ_HOLDING_REGISTERS = 3
 FC_READ_INPUT_REGISTERS = 4
 FC_WRITE_SINGLE_COIL = 5
 FC_WRITE_SINGLE_REGISTER = 6
+FC_WRITE_MULTIPLE_REGISTERS = 16
 
 MODBUS_EXCEPTIONS = {
     1: "ILLEGAL_FUNCTION", 2: "ILLEGAL_DATA_ADDRESS", 3: "ILLEGAL_DATA_VALUE", 4: "SLAVE_DEVICE_FAILURE",
@@ -57,14 +98,25 @@ MODBUS_EXCEPTIONS = {
 }
 
 
+def driver_id_for_bus(bus_name: str) -> str:
+    return DRIVER_IDS.get(str(bus_name or "A").upper(), DRIVER_ID)
+
+
 class ModbusError(Exception):
     """One failed exchange. `kind` is a comm_diagnostics error type
     (TIMEOUT / CRC / INVALID_RESPONSE) so the Bus Diagnostics page can
-    count it without knowing anything Modbus-specific."""
+    count it without knowing anything Modbus-specific. `exception_code`
+    is set when the DEVICE answered with a Modbus exception - it is on
+    the bus and said no, which is not a communication failure."""
 
-    def __init__(self, kind: str, message: str):
+    def __init__(self, kind: str, message: str, exception_code: int = None):
         super().__init__(message)
         self.kind = kind
+        self.exception_code = exception_code
+
+    @property
+    def is_exception(self) -> bool:
+        return self.exception_code is not None
 
 
 class TransportUnavailable(Exception):
@@ -116,7 +168,7 @@ def rtu_response_length(head: bytes) -> int:
         return 5
     if function in (FC_READ_COILS, FC_READ_DISCRETE_INPUTS, FC_READ_HOLDING_REGISTERS, FC_READ_INPUT_REGISTERS):
         return 3 + third + 2
-    if function in (FC_WRITE_SINGLE_COIL, FC_WRITE_SINGLE_REGISTER, 15, 16):
+    if function in (FC_WRITE_SINGLE_COIL, FC_WRITE_SINGLE_REGISTER, 15, FC_WRITE_MULTIPLE_REGISTERS):
         return 8
     raise ModbusError(ERROR_INVALID_RESPONSE, f"Unexpected function code {function} in response")
 
@@ -133,6 +185,12 @@ def pdu_write_register(address: int, value: int) -> bytes:
     return struct.pack(">BHH", FC_WRITE_SINGLE_REGISTER, address, value & 0xFFFF)
 
 
+def pdu_write_registers(start: int, values) -> bytes:
+    values = [int(v) & 0xFFFF for v in values]
+    return struct.pack(">BHHB", FC_WRITE_MULTIPLE_REGISTERS, start, len(values), 2 * len(values)) + struct.pack(
+        ">" + "H" * len(values), *values)
+
+
 def check_response(request_pdu: bytes, response_pdu: bytes) -> bytes:
     """The response PDU for `request_pdu`, or ModbusError for an
     exception reply / a reply to a different function."""
@@ -142,7 +200,8 @@ def check_response(request_pdu: bytes, response_pdu: bytes) -> bytes:
     if response_pdu[0] == (function | 0x80):
         code = response_pdu[1] if len(response_pdu) > 1 else 0
         raise ModbusError(ERROR_INVALID_RESPONSE,
-                          f"Modbus exception {code} ({MODBUS_EXCEPTIONS.get(code, 'UNKNOWN')}) to function {function}")
+                          f"Modbus exception {code} ({MODBUS_EXCEPTIONS.get(code, 'UNKNOWN')}) to function {function}",
+                          exception_code=code)
     if response_pdu[0] != function:
         raise ModbusError(ERROR_INVALID_RESPONSE, f"Response function {response_pdu[0]} does not match request {function}")
     return response_pdu
@@ -168,6 +227,11 @@ def unpack_registers(response_pdu: bytes, count: int, signed: bool = False) -> l
         raise ModbusError(ERROR_INVALID_RESPONSE, f"Register response carries {byte_count} bytes, {count} registers needed")
     fmt = ">" + ("h" if signed else "H") * count
     return list(struct.unpack(fmt, response_pdu[2:2 + 2 * count]))
+
+
+def word_bits(word: int, count: int) -> list:
+    """A 16-bit register -> [bool] * count, bit 0 first (DI 1 = bit 0)."""
+    return [bool((int(word) >> i) & 1) for i in range(count)]
 
 
 # --- transports ------------------------------------------------------------------------
@@ -236,10 +300,17 @@ class TcpTransport:
 class SerialTransport:
     """Modbus RTU on a serial port through pyserial - imported only here,
     only when an RTU bus is configured, so a controller without it still
-    starts (TransportUnavailable says what to install)."""
+    starts (TransportUnavailable says what to install).
+
+    `response_timeout`: how long the module may take to START answering
+    (the CORE01 modules: ~50 ms); on top of it comes the time the request
+    and the reply themselves occupy the wire at this baud rate, computed
+    per exchange - a 36-register block at 9600 baud is not the same wait
+    as a coil echo at 115200. `timeout` is only the upper bound used
+    while opening the port."""
 
     def __init__(self, port: str, baud_rate: int = 9600, parity: str = "N", data_bits: int = 8, stop_bits: int = 1,
-                 timeout: float = 1.0):
+                 timeout: float = 1.0, response_timeout: float = None):
         try:
             import serial  # noqa: F401 - optional dependency, checked here on purpose
         except ImportError as e:
@@ -247,11 +318,19 @@ class SerialTransport:
         self._serial_module = serial
         self.port, self.baud_rate, self.parity = port, int(baud_rate), (parity or "N")[0].upper()
         self.data_bits, self.stop_bits, self.timeout = int(data_bits), int(stop_bits), float(timeout)
+        self.response_timeout = float(timeout if response_timeout is None else response_timeout)
         self._port = None
 
     @property
     def is_open(self) -> bool:
         return self._port is not None
+
+    @property
+    def char_time_s(self) -> float:
+        """One character on the wire: start bit, data bits, a parity bit
+        when used, stop bit(s)."""
+        bits = 1 + self.data_bits + (1 if self.parity != "N" else 0) + self.stop_bits
+        return bits / float(self.baud_rate or 9600)
 
     def open(self):
         if self._port is None:
@@ -268,7 +347,8 @@ class SerialTransport:
             finally:
                 self._port = None
 
-    def _read_exact(self, n: int) -> bytes:
+    def _read_exact(self, n: int, wait_s: float) -> bytes:
+        self._port.timeout = max(0.005, wait_s)
         data = self._port.read(n)
         if len(data) < n:
             raise ModbusError(ERROR_TIMEOUT, f"Timeout: {len(data)} of {n} bytes received")
@@ -278,9 +358,14 @@ class SerialTransport:
         try:
             self.open()
             self._port.reset_input_buffer()
-            self._port.write(build_rtu_frame(unit, pdu))
-            head = self._read_exact(3)
-            frame = head + self._read_exact(rtu_response_length(head) - 3)
+            frame = build_rtu_frame(unit, pdu)
+            self._port.write(frame)
+            char = self.char_time_s
+            # The request has to leave, the module may think for
+            # response_timeout, then the first three reply bytes arrive.
+            head = self._read_exact(3, self.response_timeout + (len(frame) + 3) * char + 0.005)
+            remaining = rtu_response_length(head) - 3
+            frame = head + self._read_exact(remaining, (remaining + 2) * char + 0.02)
             reply_unit, reply_pdu = parse_rtu_frame(frame)
             if reply_unit != unit:
                 raise ModbusError(ERROR_INVALID_RESPONSE, f"Reply from unit {reply_unit}, expected {unit}")
@@ -292,9 +377,11 @@ class SerialTransport:
             raise ModbusError(ERROR_TIMEOUT, f"Serial port {self.port}: {e}") from e
 
 
-def make_transport(bus: dict, timeout: float = 1.0):
-    """projekt.epw's `modbus_bus` section -> a transport, or
-    TransportUnavailable when this controller cannot open that kind of bus."""
+def make_transport(bus: dict, timeout: float = 1.0, rtu_timeout: float = None):
+    """projekt.epw's `modbus_bus` / `modbus_bus_b` section -> a transport,
+    or TransportUnavailable when this controller cannot open that kind
+    of bus. `rtu_timeout`: the module's response time on a serial bus
+    (SerialTransport.response_timeout); None = the same as `timeout`."""
     transport = str(bus.get("transport") or "RTU").upper()
     if transport == "TCP":
         if not bus.get("host"):
@@ -304,7 +391,8 @@ def make_transport(bus: dict, timeout: float = 1.0):
         if not bus.get("port"):
             raise TransportUnavailable("Modbus RTU bus has no serial port configured.")
         return SerialTransport(bus["port"], bus.get("baud_rate") or 9600, bus.get("parity") or "N",
-                               bus.get("data_bits") or 8, bus.get("stop_bits") or 1, timeout=timeout)
+                               bus.get("data_bits") or 8, bus.get("stop_bits") or 1, timeout=timeout,
+                               response_timeout=rtu_timeout)
     raise TransportUnavailable(f"Unknown Modbus transport {transport!r} (RTU or TCP).")
 
 
@@ -327,7 +415,7 @@ class ModbusClient:
                     return check_response(pdu, self.transport.exchange(unit, pdu))
                 except ModbusError as e:
                     last = e
-                    if e.kind == ERROR_INVALID_RESPONSE and "exception" in str(e):
+                    if e.is_exception:
                         raise  # the device answered; asking again changes nothing
             raise last
 
@@ -343,6 +431,9 @@ class ModbusClient:
     def write_register(self, unit: int, address: int, value: int):
         self._request(unit, pdu_write_register(address, value))
 
+    def write_registers(self, unit: int, start: int, values):
+        self._request(unit, pdu_write_registers(start, values))
+
     def close(self):
         with self._lock:
             self.transport.close()
@@ -351,53 +442,101 @@ class ModbusClient:
 # --- the driver ---------------------------------------------------------------------------
 
 UNSUPPORTED_BLOCK_RETRY_S = 30.0
+DISCOVERY_PROBES_PER_CYCLE = 2
+# A TCP gateway answers for a unit id nobody holds with one of these
+# (GATEWAY_PATH_UNAVAILABLE / GATEWAY_TARGET_FAILED_TO_RESPOND): for a
+# discovery that is silence, not a device.
+GATEWAY_NO_DEVICE = (10, 11)
+
+SETTINGS_UNKNOWN, SETTINGS_OK, SETTINGS_MISMATCH = "UNKNOWN", "OK", "MISMATCH"
+SETTINGS_UNSUPPORTED, SETTINGS_TYPE_MISMATCH, SETTINGS_NONE = "UNSUPPORTED", "TYPE_MISMATCH", "NONE"
+
+# The tags a CORE01-generation module publishes besides its channels
+# (EPWCore creates them from module_tag()/ai_status_tag(); the driver
+# fills them).
+MODULE_TAG_SUFFIXES = ("Supply24V", "Supply5V", "Supply3V3", "ComAReversed", "ComBReversed", "SettingsOk",
+                       "LinkLossState")
+
+
+def module_tag(card_id: str, suffix: str) -> str:
+    return f"Device.{card_id}.{suffix}"
+
+
+def ai_status_tag(card_id: str, channel: int) -> str:
+    return f"Device.{card_id}.AI{channel}.Status"
 
 
 class ModbusDriver(BaseDriver):
-    """Polls the project's cards over the project's bus - see the module
-    docstring for the mapping. `configure()` takes projekt.epw's own
-    data (ProjectManager.get_modbus_bus() / the flat `devices` view) and
-    the controller-local polling settings; `start()` never fails on an
+    """Polls the project's cards of ONE bus - see the module docstring
+    for the mapping. `configure()` takes projekt.epw's own data
+    (ProjectManager.get_modbus_bus()/get_modbus_bus_b(), the flat
+    `devices` view, the derived module settings and RGB rules) and the
+    controller-local polling settings; `start()` never fails on an
     unplugged bus, only on a bus this controller cannot open at all."""
 
-    def __init__(self, event_bus):
-        super().__init__("ModbusDriver", event_bus)
+    def __init__(self, event_bus, bus_name: str = "A", tag_reader=None):
+        self.bus_name = str(bus_name or "A").upper()
+        self.driver_id = driver_id_for_bus(self.bus_name)
+        super().__init__("ModbusDriver" if self.bus_name == "A" else f"ModbusDriver{self.bus_name}", event_bus)
+        self._tag_reader = tag_reader      # callable(tag name) -> value, for tag-driven RGB rules
         self._thread = None
         self._lock = threading.RLock()
         self._client = None
         self._bus = {}
-        self._cards = []       # [{"id", "unit", "kinds": {"DI": n, ...}}]
+        self._cards = []       # [{"id", "unit", "kinds": {"DI": n, ...}, "model", "spec"}]
         self._skipped = []     # card ids without a unit id
         self._poll_interval = 0.25
         self._timeout = 1.0
+        self._rtu_timeout = 0.05
         self._retries = 1
         self._ai_signed = False
         self._read_back_outputs = True
+        self._silent_retry_max = 5.0
+        self._diag_interval = 5.0
+        self._settings_retry_max = 60.0
+        self._modules = {"settings": {}, "rgb": {}}
+        self._state = {}       # card_id -> the polling thread's own per-card state
         self._comm_diagnostics = CommDiagnostics()
         self.unavailable_reason = None
         # (card_id, block) -> monotonic time until which the block is not
         # asked for again: a firmware without it answers "illegal address",
         # which is not a communication error.
         self._unsupported_blocks = {}
+        self._discovery = None
 
     # -- configuration -----------------------------------------------------------------
 
-    def configure(self, bus: dict, cards: list, settings: dict = None):
+    def configure(self, bus: dict, cards: list, settings: dict = None, modules: dict = None):
         """`cards`: the flat project view entries ({id, kind, channels,
-        modbus_unit_id}) - one physical card may appear once per kind.
+        modbus_unit_id, model, bus}) - one physical card may appear once
+        per kind; only the entries of THIS driver's bus (an absent "bus"
+        is bus A) are taken. `modules`: {"settings": {card_id: {address:
+        value}}, "rgb": {card_id: [rule, ...]}} from the project view.
         Returns the ids of cards that will be polled."""
         settings = settings or {}
+        modules = modules or {}
         with self._lock:
             self._bus = dict(bus or {})
             self._poll_interval = max(0.02, float(settings.get("poll_interval_ms", 250)) / 1000.0)
             self._timeout = max(0.05, float(settings.get("timeout_s", 1.0)))
+            self._rtu_timeout = max(0.005, float(settings.get("rtu_timeout_ms", 50)) / 1000.0)
             self._retries = int(settings.get("retries", 1))
             self._ai_signed = bool(settings.get("ai_signed", False))
             self._read_back_outputs = bool(settings.get("read_back_outputs", True))
+            self._silent_retry_max = max(self._poll_interval, float(settings.get("silent_retry_max_s", 5.0)))
+            self._diag_interval = max(0.5, float(settings.get("diag_interval_s", 5.0)))
+            self._settings_retry_max = max(1.0, float(settings.get("settings_retry_max_s", 60.0)))
+            self._modules = {
+                "settings": {str(k): {int(a): int(v) for a, v in (words or {}).items()}
+                             for k, words in (modules.get("settings") or {}).items()},
+                "rgb": {str(k): list(rules or []) for k, rules in (modules.get("rgb") or {}).items()},
+            }
             by_id, order, skipped = {}, [], []
             for entry in cards:
                 card_id = entry.get("id")
                 kind = entry.get("kind")
+                if str(entry.get("bus") or "A").upper() != self.bus_name:
+                    continue
                 # A card with no channel kind (an EPM meter) is still on
                 # the bus for its register blocks (device_blocks.py).
                 if not card_id or (kind is not None and kind not in ("DI", "DO", "AI", "AO")):
@@ -408,22 +547,36 @@ class ModbusDriver(BaseDriver):
                         skipped.append(card_id)
                     continue
                 if card_id not in by_id:
-                    by_id[card_id] = {"id": card_id, "unit": int(unit), "kinds": {}, "model": entry.get("model") or ""}
+                    model = entry.get("model") or ""
+                    by_id[card_id] = {"id": card_id, "unit": int(unit), "kinds": {}, "model": model,
+                                      "spec": MC.module_spec(model)}
                     order.append(card_id)
                 if kind is not None:
                     by_id[card_id]["kinds"][kind] = int(entry.get("channels") or 0)
             self._cards = [by_id[i] for i in order]
             self._skipped = skipped
+            self._state = {c["id"]: self._fresh_state() for c in self._cards}
             self._client = None
             self.unavailable_reason = None
             try:
-                self._client = ModbusClient(make_transport(self._bus, timeout=self._timeout), retries=self._retries)
+                self._client = ModbusClient(make_transport(self._bus, timeout=self._timeout,
+                                                           rtu_timeout=self._rtu_timeout), retries=self._retries)
             except TransportUnavailable as e:
                 self.unavailable_reason = str(e)
-                log.error(f"ModbusDriver: bus cannot be opened on this controller - {e}")
+                log.error(f"{self.name}: bus {self.bus_name} cannot be opened on this controller - {e}")
         for card_id in skipped:
-            log.warning(f"ModbusDriver: card {card_id} has no Modbus unit id - not polled.")
+            log.warning(f"{self.name}: card {card_id} has no Modbus unit id - not polled.")
         return [c["id"] for c in self._cards]
+
+    @staticmethod
+    def _fresh_state() -> dict:
+        return {
+            "online": False, "backoff": 0.0, "next_poll": 0.0, "failures": 0,
+            "legacy": False, "ident": None, "ident_checked": False, "type_mismatch": False,
+            "settings_state": SETTINGS_UNKNOWN, "settings_retry_at": 0.0, "settings_retry_s": 2.0,
+            "module_crc": None, "status_word": None, "diag_at": 0.0, "voltages": None,
+            "rgb_sent": {}, "last_ai": {}, "ai_status": {},
+        }
 
     def polled_card_ids(self) -> list:
         with self._lock:
@@ -433,13 +586,23 @@ class ModbusDriver(BaseDriver):
         with self._lock:
             return list(self._skipped)
 
+    def bus_state(self) -> dict:
+        """What the COMM signals and the watchdog need to know about this
+        bus as a whole."""
+        with self._lock:
+            return {"bus": self.bus_name, "driver_id": self.driver_id,
+                    "transport": str(self._bus.get("transport") or "RTU").upper(),
+                    "port": self._bus.get("port") or "", "host": self._bus.get("host") or "",
+                    "unavailable_reason": self.unavailable_reason, "alive": self.is_alive(),
+                    "cards": [c["id"] for c in self._cards]}
+
     # -- lifecycle --------------------------------------------------------------------
 
     def start(self):
         super().start()
-        self._thread = threading.Thread(target=self._run_loop, daemon=True, name="ModbusDriver")
+        self._thread = threading.Thread(target=self._run_loop, daemon=True, name=self.name)
         self._thread.start()
-        log.info(f"ModbusDriver started ({self._bus.get('transport', 'RTU')} bus, "
+        log.info(f"{self.name} started (bus {self.bus_name}, {self._bus.get('transport', 'RTU')}, "
                  f"{len(self._cards)} card(s) polled).")
 
     def stop(self):
@@ -449,7 +612,7 @@ class ModbusDriver(BaseDriver):
         with self._lock:
             if self._client is not None:
                 self._client.close()
-        log.info("ModbusDriver stopped.")
+        log.info(f"{self.name} stopped.")
 
     def is_alive(self) -> bool:
         return self.is_running and self._thread is not None and self._thread.is_alive()
@@ -466,12 +629,34 @@ class ModbusDriver(BaseDriver):
                 for card in cards:
                     if not self.is_running:
                         break
-                    self.poll_card(card, client)
+                    state = self._state.get(card["id"])
+                    if state is None:
+                        continue
+                    if state["next_poll"] > time.monotonic():
+                        continue
+                    self._after_poll(card, state, self.poll_card(card, client))
+                self._discovery_step(client)
             elapsed_ms = (time.time() - cycle_start) * 1000.0
             self.event_bus.emit("driver_scan_cycle", self.name, elapsed_ms)
             remaining = self._poll_interval - (time.time() - cycle_start)
             if remaining > 0:
                 time.sleep(remaining)
+
+    def _after_poll(self, card: dict, state: dict, ok: bool):
+        """The silent-card schedule: a card that answered is asked every
+        cycle; one that did not is asked after a pause that doubles up to
+        silent_retry_max_s. Its return resets the pause at once."""
+        if ok:
+            state["online"], state["failures"], state["backoff"], state["next_poll"] = True, 0, 0.0, 0.0
+            return
+        state["failures"] += 1
+        if state["online"] or state["failures"] == 1:
+            # Whatever we knew about the module may be stale after a
+            # power cycle: identity, settings, LEDs are checked again
+            # when it answers next.
+            state.update(online=False, ident_checked=False, rgb_sent={}, settings_retry_at=0.0)
+        state["backoff"] = min(self._silent_retry_max, max(self._poll_interval, state["backoff"] * 2))
+        state["next_poll"] = time.monotonic() + state["backoff"]
 
     def poll_card(self, card: dict, client=None) -> bool:
         """One poll of one card - every kind it has, in one go. Emits
@@ -479,36 +664,45 @@ class ModbusDriver(BaseDriver):
         error and withholds the heartbeat. Returns success."""
         client = client or self._client
         card_id, unit = card["id"], card["unit"]
+        state = self._state.setdefault(card_id, self._fresh_state())
         from epw_os.core.addressing import format_address
-        updates = []
+        updates, blocks = [], []
         self._comm_diagnostics.record_frame_sent(card_id)
         t0 = time.perf_counter()
         try:
-            for kind, count in card["kinds"].items():
-                if count <= 0:
-                    continue
-                if kind == "DI":
-                    values = client.read_bits(unit, FC_READ_DISCRETE_INPUTS, 0, count)
-                elif kind == "DO":
-                    if not self._read_back_outputs:
+            handled = False
+            if card.get("spec") is not None and not state["legacy"]:
+                result = self._poll_module(card, state, client)
+                if result is not None:
+                    updates, blocks = result, []
+                    handled = True
+            if not handled:
+                for kind, count in card["kinds"].items():
+                    if count <= 0:
                         continue
-                    values = client.read_bits(unit, FC_READ_COILS, 0, count)
-                elif kind == "AI":
-                    values = client.read_registers(unit, FC_READ_INPUT_REGISTERS, 0, count, self._ai_signed)
-                else:
-                    continue  # AO: write-only
-                updates.extend((format_address(card_id, kind, n + 1), value) for n, value in enumerate(values))
-            blocks = self._read_blocks(card, client)
+                    if kind == "DI":
+                        values = client.read_bits(unit, FC_READ_DISCRETE_INPUTS, 0, count)
+                    elif kind == "DO":
+                        if not self._read_back_outputs:
+                            continue
+                        values = client.read_bits(unit, FC_READ_COILS, 0, count)
+                    elif kind == "AI":
+                        values = client.read_registers(unit, FC_READ_INPUT_REGISTERS, 0, count, self._ai_signed)
+                    else:
+                        continue  # AO: write-only
+                    updates.extend((format_address(card_id, kind, n + 1), value, "GOOD")
+                                   for n, value in enumerate(values))
+                blocks = self._read_blocks(card, client)
         except ModbusError as e:
             # No heartbeat this cycle: DeviceManager's watchdog flips the
             # card to COMM_FAILURE by itself (the same path a stalled
             # simulator takes); the tags keep their last value.
             self._comm_diagnostics.record_error(card_id, e.kind, str(e))
-            log.debug(f"ModbusDriver: card {card_id} (unit {unit}) - {e}")
+            log.debug(f"{self.name}: card {card_id} (unit {unit}) - {e}")
             return False
         self._comm_diagnostics.record_success(card_id, (time.perf_counter() - t0) * 1000.0)
-        for tag_name, value in updates:
-            self.event_bus.emit("driver_update", tag_name, value, "GOOD")
+        for tag_name, value, quality in updates:
+            self.event_bus.emit("driver_update", tag_name, value, quality)
         for block, values in blocks:
             self.event_bus.emit("device_block_read", card_id, block, values)
         self.event_bus.emit("driver_comm_ok", card_id)
@@ -516,10 +710,11 @@ class ModbusDriver(BaseDriver):
 
     def _read_blocks(self, card: dict, client) -> list:
         """The register blocks the card's model carries (device_blocks.py):
-        PROT on an ADA, POWER on an EPM, DIAG on every card. A Modbus
-        exception (illegal address - a firmware without the block) marks
-        the block unsupported for a while and is not a comm error; a
-        timeout or CRC error is, and propagates like a channel read's."""
+        PROT on an ADA, POWER on an EPM, DIAG on every first-generation
+        card. A Modbus exception (illegal address - a firmware without
+        the block) marks the block unsupported for a while and is not a
+        comm error; a timeout or CRC error is, and propagates like a
+        channel read's."""
         from epw_os.drivers import device_blocks as B
         out = []
         now = time.monotonic()
@@ -531,14 +726,306 @@ class ModbusDriver(BaseDriver):
             try:
                 values = client.read_registers(card["unit"], B.FC_READ_INPUT_REGISTERS, start, count)
             except ModbusError as e:
-                if e.kind == ERROR_INVALID_RESPONSE and "exception" in str(e):
+                if e.is_exception:
                     self._unsupported_blocks[(card["id"], block)] = now + UNSUPPORTED_BLOCK_RETRY_S
-                    log.info(f"ModbusDriver: card {card['id']} has no {block} block ({e}) - not asked again for "
+                    log.info(f"{self.name}: card {card['id']} has no {block} block ({e}) - not asked again for "
                              f"{UNSUPPORTED_BLOCK_RETRY_S:.0f} s.")
                     continue
                 raise
             out.append((block, values))
         return out
+
+    # -- the CORE01-generation modules (shared/module_catalog.py) -----------------------------
+
+    def _poll_module(self, card: dict, state: dict, client):
+        """One cycle of an ADA-16 / KARIS-8: IDENT when the module (re)
+        appears, the IMAGE block every cycle, voltages every few seconds,
+        settings whenever the module's checksum differs from the
+        project's, LEDs on a change. Returns the tag updates, or None
+        when the module turned out not to know the IMAGE block (the
+        caller then reads it the first-generation way). A ModbusError
+        that is not an exception reply propagates - a comm error."""
+        spec, card_id, unit = card["spec"], card["id"], card["unit"]
+        from epw_os.core.addressing import format_address
+        if not state["ident_checked"]:
+            try:
+                words = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *MC.IDENT_BLOCK)
+            except ModbusError as e:
+                if not e.is_exception:
+                    raise
+                words = None
+            state["ident_checked"] = True
+            ident = MC.decode_ident(words) if words else None
+            if ident is None:
+                # Something answers at this address, but it is not a module
+                # of this generation (an older card, a wrong unit id):
+                # read it the old way and say so.
+                state["legacy"] = True
+                state["ident"] = None
+                self._set_settings_state(card_id, state, SETTINGS_UNSUPPORTED)
+                log.warning(f"{self.name}: card {card_id} (unit {unit}) does not identify itself as an EPW module - "
+                            f"read as a first-generation card.")
+                return None
+            state["ident"] = ident
+            mismatch = ident["type"] != spec.type_code
+            if mismatch and not state["type_mismatch"]:
+                log.error(f"{self.name}: card {card_id} (unit {unit}) is a {ident['model'] or 'type ' + str(ident['type'])}, "
+                          f"the project says {spec.model} - settings are NOT sent.")
+            state["type_mismatch"] = mismatch
+            if mismatch:
+                self._set_settings_state(card_id, state, SETTINGS_TYPE_MISMATCH)
+        try:
+            image = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *spec.image_block)
+        except ModbusError as e:
+            if not e.is_exception:
+                raise
+            state["legacy"] = True
+            self._unsupported_blocks[(card_id, "IMAGE")] = time.monotonic() + UNSUPPORTED_BLOCK_RETRY_S
+            log.info(f"{self.name}: card {card_id} has no IMAGE block ({e}) - read as a first-generation card.")
+            return None
+
+        updates = []
+        status = image[MC.IMAGE_STATUS - MC.IMAGE_BASE]
+        state["status_word"] = status
+        state["module_crc"] = image[MC.IMAGE_SETTINGS_CRC - MC.IMAGE_BASE]
+        kinds = card["kinds"]
+        if kinds.get("DI"):
+            bits = word_bits(image[MC.IMAGE_DI - MC.IMAGE_BASE], min(16, kinds["DI"]))
+            updates.extend((format_address(card_id, "DI", n + 1), value, "GOOD") for n, value in enumerate(bits))
+        if kinds.get("DO") and self._read_back_outputs:
+            bits = word_bits(image[MC.IMAGE_DO_MEASURED - MC.IMAGE_BASE], min(16, kinds["DO"]))
+            updates.extend((format_address(card_id, "DO", n + 1), value, "GOOD") for n, value in enumerate(bits))
+        settings_ok = bool(status & MC.STATUS_SETTINGS_ACCEPTED)
+        if kinds.get("AI") and len(image) >= MC.IMAGE_AI_STATUS_BASE - MC.IMAGE_BASE + spec.ai_count:
+            settings = self._modules["settings"].get(card_id, {})
+            for n in range(1, min(spec.ai_count, kinds["AI"]) + 1):
+                raw = image[MC.IMAGE_AI_BASE - MC.IMAGE_BASE + n - 1]
+                ai_status = image[MC.IMAGE_AI_STATUS_BASE - MC.IMAGE_BASE + n - 1]
+                mode = settings.get(MC.SETTINGS_AI_MODE_BASE + n - 1, MC.AI_MODE_OFF)
+                state["ai_status"][n] = ai_status
+                updates.append((ai_status_tag(card_id, n), int(ai_status), "GOOD"))
+                value = MC.ai_engineering_raw(raw, mode)
+                if value is None or not settings_ok:
+                    # An input the project does not use - or a module not yet
+                    # running the project's modes: whatever it measures now is
+                    # not this point's signal, and 0 mA is not a reading.
+                    continue
+                tag = format_address(card_id, "AI", n)
+                if ai_status in MC.AI_STATUS_VALUE_USABLE:
+                    state["last_ai"][n] = value
+                    updates.append((tag, value, "GOOD" if ai_status == MC.AI_STATUS_OK else "UNCERTAIN"))
+                elif n in state["last_ai"]:
+                    # Open loop, over range, overload, converter fault: the
+                    # value is NOT trustworthy and is never replaced by 0 -
+                    # the last good reading stays, marked BAD.
+                    updates.append((tag, state["last_ai"][n], "BAD"))
+        updates.append((module_tag(card_id, "ComAReversed"), bool(status & MC.STATUS_COM_A_REVERSED), "GOOD"))
+        updates.append((module_tag(card_id, "ComBReversed"), bool(status & MC.STATUS_COM_B_REVERSED), "GOOD"))
+        updates.append((module_tag(card_id, "LinkLossState"), bool(status & MC.STATUS_LINK_LOSS_STATE), "GOOD"))
+
+        self._reconcile_settings(card, state, client, settings_ok)
+        updates.append((module_tag(card_id, "SettingsOk"), state["settings_state"] == SETTINGS_OK, "GOOD"))
+        updates.extend(self._read_voltages(card, state, client))
+        self._update_rgb(card, state, client)
+        return updates
+
+    def _reconcile_settings(self, card: dict, state: dict, client, accepted: bool):
+        """The settings cycle: the module's checksum (and its ACCEPTED bit)
+        against the project's. Equal: nothing to do. Different: send,
+        commit, read back, compare - with a growing pause between
+        attempts, never in a tight loop."""
+        card_id, spec, unit = card["id"], card["spec"], card["unit"]
+        words = self._modules["settings"].get(card_id)
+        if not words:
+            self._set_settings_state(card_id, state, SETTINGS_NONE)
+            return
+        if state["type_mismatch"] or state["settings_state"] == SETTINGS_UNSUPPORTED:
+            return
+        expected = MC.settings_crc(words)
+        if accepted and state["module_crc"] == expected:
+            state["settings_retry_s"] = 2.0
+            self._set_settings_state(card_id, state, SETTINGS_OK)
+            return
+        now = time.monotonic()
+        if now < state["settings_retry_at"]:
+            return
+        try:
+            ok = self._send_settings(unit, spec, words, client)
+        except ModbusError as e:
+            if e.is_exception:
+                self._set_settings_state(card_id, state, SETTINGS_UNSUPPORTED)
+                log.warning(f"{self.name}: card {card_id} refuses its settings registers ({e}) - not sent again.")
+                return
+            raise
+        if ok:
+            log.info(f"{self.name}: card {card_id} settings sent and confirmed (CRC 0x{expected:04X}).")
+            state["settings_retry_s"] = 2.0
+            # The module reports the new checksum in its next image; until
+            # then the state stays as it was, flipping to OK on that read.
+            state["settings_retry_at"] = now + self._poll_interval
+            return
+        state["settings_retry_at"] = now + state["settings_retry_s"]
+        state["settings_retry_s"] = min(self._settings_retry_max, state["settings_retry_s"] * 2)
+        self._set_settings_state(card_id, state, SETTINGS_MISMATCH)
+        log.error(f"{self.name}: card {card_id} settings differ after writing (project CRC 0x{expected:04X}, "
+                  f"module 0x{(state['module_crc'] or 0):04X}) - next attempt in {state['settings_retry_s']:.0f} s.")
+
+    def _send_settings(self, unit: int, spec, words: dict, client) -> bool:
+        """Write every settings block (FC16), commit (FC6 399 = 0xA55A),
+        read every block back (FC3) and compare word for word."""
+        blocks = MC.settings_blocks_to_write(words, spec)
+        for start, values in blocks:
+            client.write_registers(unit, start, values)
+        client.write_register(unit, MC.COMMIT_REGISTER, MC.COMMIT_MAGIC)
+        for start, values in blocks:
+            if client.read_registers(unit, FC_READ_HOLDING_REGISTERS, start, len(values)) != list(values):
+                return False
+        return True
+
+    def _set_settings_state(self, card_id: str, state: dict, new_state: str):
+        if state["settings_state"] == new_state:
+            return
+        state["settings_state"] = new_state
+        self.event_bus.emit("module_state", card_id, self._module_report(card_id, state))
+
+    def _read_voltages(self, card: dict, state: dict, client) -> list:
+        card_id, unit = card["id"], card["unit"]
+        now = time.monotonic()
+        if now - state["diag_at"] < self._diag_interval or self._unsupported_blocks.get((card_id, "VOLTAGES"), 0.0) > now:
+            return []
+        state["diag_at"] = now
+        try:
+            words = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *MC.VOLTAGES_BLOCK)
+        except ModbusError as e:
+            if not e.is_exception:
+                raise
+            self._unsupported_blocks[(card_id, "VOLTAGES")] = now + UNSUPPORTED_BLOCK_RETRY_S
+            return []
+        state["voltages"] = {"v24": words[0] / 1000.0, "v5": words[1] / 1000.0, "v3v3": words[2] / 1000.0,
+                             "faults": words[3], "v24_sensors": words[4] / 1000.0}
+        return [(module_tag(card_id, "Supply24V"), words[0] / 1000.0, "GOOD"),
+                (module_tag(card_id, "Supply5V"), words[1] / 1000.0, "GOOD"),
+                (module_tag(card_id, "Supply3V3"), words[2] / 1000.0, "GOOD")]
+
+    def _update_rgb(self, card: dict, state: dict, client):
+        """The module's LEDs follow the project's rules; registers are
+        written only when the effect that applies changes (or after the
+        module reappeared, when its registers may have been reset)."""
+        card_id, unit = card["id"], card["unit"]
+        rules = self._modules["rgb"].get(card_id) or []
+        if not rules or self._unsupported_blocks.get((card_id, "RGB"), 0.0) > time.monotonic():
+            return
+        for n, rule in enumerate(rules[:MC.RGB_COUNT], 1):
+            tag = MC._attr(rule, "tag", "")
+            value = self._tag_reader(tag) if (tag and self._tag_reader is not None) else None
+            words = MC.rgb_words(MC.rgb_effect_for(rule, value))
+            if state["rgb_sent"].get(n) == words:
+                continue
+            try:
+                client.write_registers(unit, MC.rgb_registers(n), words)
+            except ModbusError as e:
+                if not e.is_exception:
+                    raise
+                self._unsupported_blocks[(card_id, "RGB")] = time.monotonic() + UNSUPPORTED_BLOCK_RETRY_S
+                return
+            state["rgb_sent"][n] = words
+
+    def _module_report(self, card_id: str, state: dict) -> dict:
+        words = self._modules["settings"].get(card_id)
+        return {
+            "id": card_id, "bus": self.bus_name, "online": state["online"], "legacy": state["legacy"],
+            "ident": state["ident"], "type_mismatch": state["type_mismatch"],
+            "settings_state": state["settings_state"],
+            "settings_crc_project": MC.settings_crc(words) if words else None,
+            "settings_crc_module": state["module_crc"], "status_word": state["status_word"],
+            "voltages": state["voltages"], "ai_status": dict(state["ai_status"]),
+        }
+
+    def module_status(self) -> list:
+        """Every card of this bus as the API shows it (GET /api/v1/modules)."""
+        with self._lock:
+            cards = list(self._cards)
+        out = []
+        for card in cards:
+            state = self._state.get(card["id"]) or self._fresh_state()
+            report = self._module_report(card["id"], state)
+            report.update(unit=card["unit"], model=card["model"], catalog=card.get("spec") is not None)
+            out.append(report)
+        return out
+
+    # -- discovery -----------------------------------------------------------------------------
+
+    def start_discovery(self, first: int = 1, last: int = 247) -> dict:
+        """Starts a sweep of unit ids on this bus (Engineer). Runs inside
+        the polling thread, a couple of probes per cycle, so normal
+        polling goes on; reads IDENT only - writes nothing to anything.
+        Refused while a sweep is already running."""
+        first, last = max(1, int(first)), min(247, int(last))
+        if last < first:
+            raise ValueError("the last unit id is below the first")
+        with self._lock:
+            if self._discovery is not None and self._discovery["running"]:
+                raise RuntimeError("a discovery is already running on this bus")
+            if self._client is None:
+                raise RuntimeError(self.unavailable_reason or "the bus is not open")
+            self._discovery = {"running": True, "bus": self.bus_name, "first": first, "last": last, "next": first,
+                               "found": [], "started_at": time.time(), "finished_at": None}
+            return self.discovery_status()
+
+    def discovery_status(self) -> dict:
+        with self._lock:
+            if self._discovery is None:
+                return {"running": False, "bus": self.bus_name, "found": [], "progress": 0, "total": 0}
+            d = self._discovery
+            return {"running": d["running"], "bus": d["bus"], "first": d["first"], "last": d["last"],
+                    "progress": d["next"] - d["first"], "total": d["last"] - d["first"] + 1,
+                    "found": [dict(f) for f in d["found"]], "started_at": d["started_at"],
+                    "finished_at": d["finished_at"]}
+
+    def _discovery_step(self, client):
+        with self._lock:
+            d = self._discovery
+            if d is None or not d["running"]:
+                return
+            known = {c["unit"]: c["id"] for c in self._cards}
+        for _ in range(DISCOVERY_PROBES_PER_CYCLE):
+            if not self.is_running:
+                return
+            with self._lock:
+                if d["next"] > d["last"]:
+                    d["running"], d["finished_at"] = False, time.time()
+                    return
+                unit = d["next"]
+                d["next"] += 1
+            found = self._probe(unit, client)
+            if found is not None:
+                found["in_project"] = known.get(unit)
+                with self._lock:
+                    d["found"].append(found)
+
+    def _probe(self, unit: int, client):
+        """IDENT of one unit id. A module of this generation describes
+        itself; something else that answers (an older card) is reported
+        as such; silence is nothing."""
+        try:
+            words = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *MC.IDENT_BLOCK)
+        except ModbusError as e:
+            if not e.is_exception or e.exception_code in GATEWAY_NO_DEVICE:
+                return None                 # silence, or a gateway saying "nobody there"
+            # It answered, with an exception: a device without IDENT. Is it
+            # an I/O card at all? One discrete input tells.
+            try:
+                client.read_bits(unit, FC_READ_DISCRETE_INPUTS, 0, 1)
+                responds = True
+            except ModbusError as e2:
+                responds = e2.is_exception and e2.exception_code not in GATEWAY_NO_DEVICE
+            return {"unit": unit, "ident": None, "model": None, "responds": responds} if responds else None
+        ident = MC.decode_ident(words)
+        if ident is None:
+            return {"unit": unit, "ident": None, "model": None, "responds": True}
+        return {"unit": unit, "ident": ident, "model": ident["model"], "responds": True}
+
+    # -- registers and commands ----------------------------------------------------------------
 
     def write_device_register(self, card_id: str, address: int, value: int) -> bool:
         """One holding register of a card - the command registers of the
@@ -548,13 +1035,13 @@ class ModbusDriver(BaseDriver):
         with self._lock:
             client = self._client
         if card is None or client is None:
-            log.error(f"ModbusDriver: {card_id} is not on the bus - register {address} not written.")
+            log.error(f"{self.name}: {card_id} is not on bus {self.bus_name} - register {address} not written.")
             return False
         try:
             client.write_register(card["unit"], int(address), int(value) & 0xFFFF)
         except (ModbusError, TypeError, ValueError) as e:
             self._comm_diagnostics.record_error(card_id, getattr(e, "kind", ERROR_INVALID_RESPONSE), str(e))
-            log.error(f"ModbusDriver: write {card_id} register {address} = {value} failed - {e}")
+            log.error(f"{self.name}: write {card_id} register {address} = {value} failed - {e}")
             return False
         return True
 
@@ -567,16 +1054,15 @@ class ModbusDriver(BaseDriver):
                 except Exception:  # noqa: BLE001 - a transport that will not close is replaced anyway
                     pass
             try:
-                self._client = ModbusClient(make_transport(self._bus, timeout=self._timeout), retries=self._retries)
+                self._client = ModbusClient(make_transport(self._bus, timeout=self._timeout,
+                                                           rtu_timeout=self._rtu_timeout), retries=self._retries)
                 self.unavailable_reason = None
             except TransportUnavailable as e:
                 self._client = None
                 self.unavailable_reason = str(e)
-                log.error(f"ModbusDriver: reconnect failed - {e}")
+                log.error(f"{self.name}: reconnect failed - {e}")
                 return False
         return True
-
-    # -- commands ------------------------------------------------------------------------
 
     def _card_for(self, card_id: str):
         with self._lock:
@@ -585,18 +1071,21 @@ class ModbusDriver(BaseDriver):
                     return card
         return None
 
+    def has_card(self, card_id: str) -> bool:
+        return self._card_for(card_id) is not None
+
     def write_tag(self, tag_name: str, value) -> bool:
         from epw_os.core.addressing import try_parse_address
         parsed = try_parse_address(tag_name)
         if parsed is None:
-            log.error(f"ModbusDriver: {tag_name!r} is not a channel address - nothing written.")
+            log.error(f"{self.name}: {tag_name!r} is not a channel address - nothing written.")
             return False
         card_id, kind, channel = parsed
         card = self._card_for(card_id)
         with self._lock:
             client = self._client
         if card is None or client is None:
-            log.error(f"ModbusDriver: {tag_name} - card {card_id} is not on the bus - nothing written.")
+            log.error(f"{self.name}: {tag_name} - card {card_id} is not on bus {self.bus_name} - nothing written.")
             return False
         try:
             if kind == "DO":
@@ -606,15 +1095,15 @@ class ModbusDriver(BaseDriver):
                 written = int(round(float(value)))
                 client.write_register(card["unit"], channel - 1, written)
             else:
-                log.error(f"ModbusDriver: {tag_name} is an input - it cannot be written.")
+                log.error(f"{self.name}: {tag_name} is an input - it cannot be written.")
                 return False
         except (ModbusError, TypeError, ValueError) as e:
             kind_name = getattr(e, "kind", ERROR_INVALID_RESPONSE)
             self._comm_diagnostics.record_error(card_id, kind_name, str(e))
-            log.error(f"ModbusDriver: write {tag_name} = {value!r} failed - {e}")
+            log.error(f"{self.name}: write {tag_name} = {value!r} failed - {e}")
             return False
         # The output tag reflects the command at once (SimulatorDriver
-        # does the same); the next poll's FC1 read-back confirms it.
+        # does the same); the next poll's read-back confirms it.
         self.event_bus.emit("driver_update", tag_name, written, "GOOD")
         return True
 

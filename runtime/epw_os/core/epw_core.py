@@ -168,8 +168,11 @@ class EPWCore:
         # controller.local.json says io_driver.driver = "MODBUS" (see
         # _configure_io_driver()); until then the simulator is the I/O
         # driver, exactly as before.
-        self.modbus_driver = None
+        self.modbus_driver = None          # bus A (projekt.epw's modbus_bus)
+        self.modbus_driver_b = None        # bus B (modbus_bus_b, CORE01 rev. D, 2026-12)
         self._modbus_card_ids = set()
+        self._modbus_card_bus = {}         # card id -> "A" | "B"
+        self._module_tag_names = set()     # the Device.<card>.* tags of the CORE01-generation modules
 
         # SafetyKernel was constructed above with only tag_manager (before
         # device_manager/driver_manager/alarm_manager/audit_logger
@@ -237,6 +240,7 @@ class EPWCore:
         self.event_bus.subscribe("driver_to_tag", self._bridge_driver_to_tag)
         self.event_bus.subscribe("mode_change_request", self._handle_mode_request)
         self.event_bus.subscribe("driver_comm_ok", self._on_driver_comm_ok)
+        self.event_bus.subscribe("module_state", self._on_module_state)
         self.event_bus.subscribe("device_status_changed", self._on_device_status_changed)
         # Real alarm sources for AlarmManager (see _on_device_status_changed
         # and _on_tag_changed_for_alarms below) - purely observational
@@ -259,32 +263,140 @@ class EPWCore:
         Sim.* tags are independent of the bus). Cards the Modbus driver
         polls are remembered so commands and heartbeats for them route
         there and the simulator leaves their analog tags alone."""
-        from epw_os.drivers.modbus_driver import DRIVER_ID, ModbusDriver
-        # A reload runs this a second time. The previous bus driver's
-        # polling thread has to be stopped first - two of them on one
+        from epw_os.drivers.modbus_driver import DRIVER_ID, DRIVER_ID_B, ModbusDriver
+        # A reload runs this a second time. The previous bus drivers'
+        # polling threads have to be stopped first - two of them on one
         # bus is worse than none (register_driver() replaces the
         # reference and would leave the old thread reading).
-        if self.modbus_driver is not None:
-            self.driver_manager.unregister_driver(DRIVER_ID)
+        for driver_id in (DRIVER_ID, DRIVER_ID_B):
+            if self.driver_manager.get_driver(driver_id) is not None:
+                self.driver_manager.unregister_driver(driver_id)
         self.modbus_driver = None
+        self.modbus_driver_b = None
         self._modbus_card_ids = set()
+        self._modbus_card_bus = {}
+        self._remove_module_tags()
         io = self.project_manager.get_io_driver_config()
         if io["driver"] != "MODBUS":
             return
-        driver = ModbusDriver(self.event_bus)
-        polled = driver.configure(self.project_manager.get_modbus_bus(), devices, io)
-        self.modbus_driver = driver
-        self._modbus_card_ids = set(polled)
-        self.driver_manager.register_driver(DRIVER_ID, driver)
-        if driver.unavailable_reason:
-            self._startup_issue("MODBUS_BUS_UNAVAILABLE", "startup.modbus_bus_unavailable",
-                                {"reason": driver.unavailable_reason},
-                                f"The Modbus bus cannot be opened on this controller: {driver.unavailable_reason}",
-                                priority=3)
-        for card_id in driver.skipped_card_ids():
-            self._startup_issue(f"MODBUS_NO_UNIT_ID.{card_id}", "startup.modbus_no_unit_id", {"card": card_id},
-                                f"Card {card_id} has no Modbus unit id in the project - it is not polled.",
-                                priority=2)
+        # One driver per bus (CORE01 rev. D has two RS-485 ports): its own
+        # transport, client and thread, so a dead bus B never stalls bus
+        # A. Bus A is always built (as before); bus B only when the
+        # project configures it - a card that says "B" without it is
+        # reported and left to the simulator, like a card without a unit
+        # id.
+        buses = {"A": self.project_manager.get_modbus_bus(), "B": self.project_manager.get_modbus_bus_b()}
+        modules = self.project_manager.get_module_config()
+        bus_b_configured = bool(buses["B"].get("port") or buses["B"].get("host"))
+        if not bus_b_configured:
+            orphans = sorted({d.get("id") for d in devices
+                              if d.get("id") and str(d.get("bus") or "A").upper() == "B"})
+            for card_id in orphans:
+                self._startup_issue(f"MODBUS_BUS_B_MISSING.{card_id}", "startup.modbus_bus_b_missing",
+                                    {"card": card_id},
+                                    f"Card {card_id} is on Modbus bus B, but the project does not configure bus B - "
+                                    f"it is not polled.", priority=2)
+        for bus_name, bus in buses.items():
+            if bus_name == "B" and not bus_b_configured:
+                continue
+            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.tag_manager.get_value)
+            polled = driver.configure(bus, devices, io, modules)
+            if bus_name == "A":
+                self.modbus_driver = driver
+            else:
+                self.modbus_driver_b = driver
+            self._modbus_card_ids.update(polled)
+            for card_id in polled:
+                self._modbus_card_bus[card_id] = bus_name
+            self.driver_manager.register_driver(driver.driver_id, driver)
+            if driver.unavailable_reason:
+                if bus_name == "A":
+                    self._startup_issue("MODBUS_BUS_UNAVAILABLE", "startup.modbus_bus_unavailable",
+                                        {"reason": driver.unavailable_reason},
+                                        f"The Modbus bus cannot be opened on this controller: "
+                                        f"{driver.unavailable_reason}", priority=3)
+                else:
+                    self._startup_issue("MODBUS_BUS_B_UNAVAILABLE", "startup.modbus_bus_b_unavailable",
+                                        {"reason": driver.unavailable_reason},
+                                        f"Modbus bus B cannot be opened on this controller: "
+                                        f"{driver.unavailable_reason}", priority=3)
+            for card_id in driver.skipped_card_ids():
+                self._startup_issue(f"MODBUS_NO_UNIT_ID.{card_id}", "startup.modbus_no_unit_id", {"card": card_id},
+                                    f"Card {card_id} has no Modbus unit id in the project - it is not polled.",
+                                    priority=2)
+        self._add_module_tags(devices)
+
+    @property
+    def modbus_drivers(self) -> list:
+        """The bus drivers this controller runs (bus A, bus B), in order."""
+        return [d for d in (self.modbus_driver, self.modbus_driver_b) if d is not None]
+
+    def _add_module_tags(self, devices):
+        """The tags of the CORE01-generation modules beyond their channels
+        (shared/module_catalog.py; the Modbus driver fills them): supply
+        voltages, reversed COM groups, settings state, the status of every
+        analog input. Only for cards the bus drivers actually poll."""
+        from epw_os.core.tag_manager import TagQuality, TagType
+        from epw_os.drivers.modbus_driver import ai_status_tag, module_tag
+        from shared.module_catalog import module_spec
+        seen = set()
+        for dev in devices:
+            card_id = dev.get("id")
+            spec = module_spec(dev.get("model"))
+            if not card_id or spec is None or card_id in seen or card_id not in self._modbus_card_ids:
+                continue
+            seen.add(card_id)
+
+            def add(name, value, tag_type, description):
+                self.tag_manager.add_tag(name, value, tag_type, description=description, timeout=0,
+                                         source="HARDWARE", quality=TagQuality.NOT_INITIALIZED)
+                self._module_tag_names.add(name)
+
+            for suffix, text in (("Supply24V", "24 V supply of module '{id}' as the module measures it (V)."),
+                                 ("Supply5V", "5 V rail of module '{id}' (V)."),
+                                 ("Supply3V3", "3.3 V rail of module '{id}' (V).")):
+                add(module_tag(card_id, suffix), 0.0, TagType.REAL, text.format(id=card_id))
+            for suffix, text in (("ComAReversed", "Output group A of module '{id}': COM polarity reversed."),
+                                 ("ComBReversed", "Output group B of module '{id}': COM polarity reversed."),
+                                 ("LinkLossState", "Module '{id}' is holding its link-loss output states."),
+                                 ("SettingsOk", "Module '{id}' runs exactly the settings derived from the project.")):
+                add(module_tag(card_id, suffix), False, TagType.BOOL, text.format(id=card_id))
+            for n in range(1, spec.ai_count + 1):
+                add(ai_status_tag(card_id, n), 0, TagType.INT,
+                    f"Status of analog input {n} of module '{card_id}': 0 ok, 1 open loop, 2 over range, "
+                    f"3 overload, 4 not calibrated, 5 converter fault.")
+
+    def _remove_module_tags(self):
+        for name in sorted(self._module_tag_names):
+            self.tag_manager.remove_tag(name)
+        self._module_tag_names = set()
+
+    def _on_module_state(self, card_id: str, report: dict):
+        """A bus driver's verdict on a CORE01-generation module: the module
+        under this address is of another type than the project says, or
+        its settings could not be made to match the project's - alarms,
+        cleared when the state clears. Exposing, not deciding: the module
+        itself keeps whatever it last accepted."""
+        state = report.get("settings_state")
+        if report.get("type_mismatch"):
+            ident = report.get("ident") or {}
+            found = ident.get("model") or f"type {ident.get('type')}"
+            self.alarm_manager.trigger_alarm(f"MODULE_TYPE_{card_id}",
+                                             f"Module {card_id}: the module on the bus is a {found}, the project "
+                                             f"expects another model - its settings are not sent.", priority=3)
+        else:
+            self.alarm_manager.clear_alarm(f"MODULE_TYPE_{card_id}")
+        if state == "MISMATCH":
+            self.alarm_manager.trigger_alarm(f"MODULE_SETTINGS_{card_id}",
+                                             f"Module {card_id} did not accept the settings derived from the "
+                                             f"project (checksum differs after writing) - retrying.", priority=3)
+        elif state == "UNSUPPORTED":
+            self.alarm_manager.trigger_alarm(f"MODULE_SETTINGS_{card_id}",
+                                             f"Module {card_id} does not identify itself as an EPW module of this "
+                                             f"generation - read as a first-generation card, settings not sent.",
+                                             priority=2)
+        elif state in ("OK", "NONE", "UNKNOWN"):
+            self.alarm_manager.clear_alarm(f"MODULE_SETTINGS_{card_id}")
 
     # --- EPW CONNECT / ENERGY MANAGER ----------------------------------------
 
@@ -312,9 +424,13 @@ class EPWCore:
                 return self.tag_manager.mode == "SIMULATION MODE" or (training is not None and training.active)
 
             def busy_ports():
-                bus = self.project_manager.get_modbus_bus()
-                rtu = str(bus.get("transport") or "RTU").upper() == "RTU"
-                return [bus["port"]] if self.modbus_driver is not None and rtu and bus.get("port") else []
+                # Every serial port a card bus occupies - bus A and bus B.
+                ports = []
+                for driver in self.modbus_drivers:
+                    state = driver.bus_state()
+                    if state["transport"] == "RTU" and state["port"]:
+                        ports.append(state["port"])
+                return ports
 
             def switch(target, on):
                 record = self.command_manager.request_command_ex(target, "CLOSE" if on else "OPEN",
@@ -345,8 +461,8 @@ class EPWCore:
 
     def _driver_id_for_card(self, card_id, entry=None) -> str:
         if card_id in self._modbus_card_ids:
-            from epw_os.drivers.modbus_driver import DRIVER_ID
-            return DRIVER_ID
+            from epw_os.drivers.modbus_driver import driver_id_for_bus
+            return driver_id_for_bus(self._modbus_card_bus.get(card_id, "A"))
         return (entry or {}).get("driver", "SIM_DRIVER")
 
     def _permission_bit_for(self, target: str):
@@ -1250,8 +1366,9 @@ class EPWCore:
         # others are already running, so only the bus driver this call
         # may have just built needs starting. start_all() would spawn a
         # second polling thread in every driver already going.
-        if self.modbus_driver is not None and self.driver_manager.is_running:
-            self.modbus_driver.start()
+        if self.driver_manager.is_running:
+            for driver in self.modbus_drivers:
+                driver.start()
         new_ids = {dev.get("id") for dev in devices}
         for dev in old_devices:
             if dev.get("id") not in new_ids:

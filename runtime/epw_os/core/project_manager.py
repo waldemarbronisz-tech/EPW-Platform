@@ -839,6 +839,22 @@ class ProjectManager:
         bus = self.config.get("modbus_bus")
         return dict(bus) if isinstance(bus, dict) else {}
 
+    def get_modbus_bus_b(self) -> dict:
+        """projekt.epw's `modbus_bus_b` section - CORE01's second RS-485
+        bus (2026-12). {} when the project does not use it."""
+        bus = self.config.get("modbus_bus_b")
+        return dict(bus) if isinstance(bus, dict) else {}
+
+    def get_module_config(self) -> dict:
+        """What the Modbus drivers need for the CORE01-generation modules
+        (shared/module_catalog.py), derived from the project by
+        project_epw.build_project_view(): {"settings": {card_id: {register
+        address: value}}, "rgb": {card_id: [LED rules]}}."""
+        settings = self.config.get("module_settings")
+        rgb = self.config.get("module_rgb")
+        return {"settings": dict(settings) if isinstance(settings, dict) else {},
+                "rgb": dict(rgb) if isinstance(rgb, dict) else {}}
+
     def get_io_driver_config(self) -> dict:
         """controller.local.json's "io_driver" section - WHICH I/O driver
         this controller runs (a controller-local choice, like the REST
@@ -846,9 +862,16 @@ class ProjectManager:
         simulator and on site against the real bus):
             {"driver": "SIM" | "MODBUS", "poll_interval_ms": 250,
              "timeout_s": 1.0, "retries": 1, "ai_signed": false,
-             "read_back_outputs": true}
+             "read_back_outputs": true,
+             "rtu_timeout_ms": 50, "silent_retry_max_s": 5.0,
+             "diag_interval_s": 5.0, "settings_retry_max_s": 60.0}
         An absent section is the simulator, exactly as before this
-        setting existed."""
+        setting existed. The four timings added in 2026-12 (modbus_driver.
+        py's own docstring): the response time allowed to a module on an
+        RTU bus (TCP keeps timeout_s), the longest pause between attempts
+        to reach a silent card, how often a module's voltages are read,
+        and the longest pause between attempts to send settings a module
+        did not accept."""
         io = self.config.get("io_driver")
         io = io if isinstance(io, dict) else {}
         driver = str(io.get("driver", "SIM") or "SIM").upper()
@@ -866,6 +889,10 @@ class ProjectManager:
             "retries": _num("retries", 1, int),
             "ai_signed": bool(io.get("ai_signed", False)),
             "read_back_outputs": bool(io.get("read_back_outputs", True)),
+            "rtu_timeout_ms": _num("rtu_timeout_ms", 50, int),
+            "silent_retry_max_s": _num("silent_retry_max_s", 5.0, float),
+            "diag_interval_s": _num("diag_interval_s", 5.0, float),
+            "settings_retry_max_s": _num("settings_retry_max_s", 60.0, float),
         }
 
     def get_apparatuses(self) -> list:

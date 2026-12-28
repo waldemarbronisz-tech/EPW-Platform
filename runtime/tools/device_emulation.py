@@ -17,18 +17,25 @@ controller restart exactly like a card's own memory would.
 Everything here is a test/bench tool, never imported by the controller.
 """
 import threading
+import time
 
 from epw_os.drivers import device_blocks as B
 from shared.logic.protection_stages import STAGE_IDS, STAGE_INDEX, settings_checksum
 
 
 class EmulationDispatcher:
-    """Routes the bus's on_write to the emulator owning the unit."""
+    """Routes the bus's on_write (and on_request, for the module
+    emulators that refresh their image per request) to the emulator
+    owning the unit; close() stops every emulator's own ticker."""
 
     def __init__(self, bus):
         self.bus = bus
         self.emulators = {}
         bus.on_write = self._on_write
+        if hasattr(bus, "on_request"):
+            bus.on_request = self._on_request
+        if hasattr(bus, "on_close"):
+            bus.on_close = self.close
 
     def attach(self, emulator):
         self.emulators.setdefault(emulator.unit, []).append(emulator)
@@ -36,6 +43,19 @@ class EmulationDispatcher:
     def _on_write(self, unit, kind, address_1based, value):
         for emulator in self.emulators.get(int(unit), []):
             emulator.on_write(kind, address_1based - 1, value)
+
+    def _on_request(self, unit, pdu):
+        for emulator in self.emulators.get(int(unit), []):
+            on_request = getattr(emulator, "on_request", None)
+            if on_request is not None:
+                on_request(pdu)
+
+    def close(self):
+        for emulators in self.emulators.values():
+            for emulator in emulators:
+                close = getattr(emulator, "close", None)
+                if close is not None:
+                    close()
 
 
 class _UnitEmulator:
@@ -292,3 +312,395 @@ class EpmEmulator(_UnitEmulator):
             for name, value in flags.items():
                 setattr(self, name, bool(value))
             self._publish()
+
+
+# --- the CORE01-generation modules: ADA-16 and KARIS-8 ------------------------------------------
+#
+# shared/module_catalog.py, in software: IDENT, the IMAGE block refreshed
+# on every request, voltages, four RGB LEDs, the settings blocks with the
+# COMMIT register and the checksum, link-loss handling of the outputs,
+# output pulses, a broken 4-20 mA loop. State the module itself would keep
+# (committed settings, link-loss state) lives here, not in the controller.
+
+from epw_os.drivers.modbus_driver import MC  # noqa: E402 - shared.module_catalog via the driver's path shim
+
+_MODULE_INPUT_REGISTERS = MC.IMAGE_BASE + 24
+_MODULE_HOLDING_REGISTERS = MC.SETTINGS_AI_FILTER_BASE + 8
+_TICK_S = 0.02
+
+
+class _ModuleEmulator(_UnitEmulator):
+    """Common part of Ada16Emulator / Karis8Emulator."""
+
+    MODEL = None
+
+    def __init__(self, bus, unit: int, firmware=(1, 0), serial: int = 1001, board_revision=None):
+        super().__init__(bus, unit)
+        # One lock, the bus's own: the ticker thread, the bus handler and a
+        # test all touch the unit's tables, and two locks taken in two
+        # orders would be a deadlock waiting for a slow test machine.
+        self._lock = bus._lock
+        self.spec = MC.module_spec(self.MODEL)
+        registers = bus.units[self.unit].input_registers
+        if len(registers) < _MODULE_INPUT_REGISTERS:
+            registers.extend([0] * (_MODULE_INPUT_REGISTERS - len(registers)))
+        holding = bus.units[self.unit].holding
+        if len(holding) < _MODULE_HOLDING_REGISTERS:
+            holding.extend([0] * (_MODULE_HOLDING_REGISTERS - len(holding)))
+        self.started = time.monotonic()
+        self.last_frame = time.monotonic()
+        self.frames = 0
+        self.commits = 0
+        self.applied = self.factory_settings()     # what the module RUNS (committed, non-volatile)
+        self.accepted = False                      # bit 1 of the status word: a commit was checked and stored
+        self.link_lost = False
+        self.watchdog_ok = True
+        self.io_fault = False
+        self.com_reversed = {"A": False, "B": False}
+        self.supply_mv = {"v24": 24000, "v5": 5000, "v3v3": 3300, "v24_sensors": 24000}
+        self.supply_faults = 0
+        self.rgb = {n: [0, 0, 0, 0] for n in range(1, MC.RGB_COUNT + 1)}
+        self._running = True
+        for address, value in zip(range(MC.IDENT_BASE, MC.IDENT_BASE + MC.IDENT_BLOCK[1]),
+                                  MC.encode_ident(self.spec, firmware, serial, board_revision)):
+            self._set(address, value)
+        self._load_holding_from(self.applied)
+        self._publish()
+        self._ticker = threading.Thread(target=self._tick_loop, daemon=True, name=f"{self.MODEL}-{self.unit}")
+        self._ticker.start()
+
+    # -- settings ---------------------------------------------------------------------------
+
+    def settings_addresses(self) -> list:
+        return [a for start, count in self.spec.settings_blocks for a in range(start, start + count)]
+
+    def factory_settings(self) -> dict:
+        """What the firmware runs before any controller sent settings (the
+        register map's "Ustawienia fabryczne"): link loss 5 s, every
+        output a level that drops, DI not stretched, AI off."""
+        words = {a: 0 for a in self.settings_addresses()}
+        words[MC.SETTINGS_VERSION] = MC.SETTINGS_LAYOUT_VERSION
+        words[MC.SETTINGS_LINK_LOSS] = MC.FACTORY_LINK_LOSS_MS // 100
+        return words
+
+    def _load_holding_from(self, words: dict):
+        holding = self.bus.units[self.unit].holding
+        with self.bus._lock:
+            for address, value in words.items():
+                holding[address] = int(value) & 0xFFFF
+
+    def _pending_settings(self) -> dict:
+        holding = self.bus.units[self.unit].holding
+        return {a: holding[a] for a in self.settings_addresses()}
+
+    def commit(self) -> bool:
+        """The COMMIT register: validate the pending words, store them,
+        report their checksum. A layout version the firmware does not
+        know is refused (ACCEPTED stays clear, the old settings run on)."""
+        with self._lock:
+            pending = self._pending_settings()
+            self.commits += 1
+            if pending.get(MC.SETTINGS_VERSION) != MC.SETTINGS_LAYOUT_VERSION:
+                self.accepted = False
+                self._publish()
+                return False
+            self.applied = dict(pending)
+            self.accepted = True
+            self._on_settings_applied()
+            self._publish()
+            return True
+
+    def _on_settings_applied(self):
+        pass
+
+    def forget_settings(self):
+        """A module that lost its settings (replaced board, factory reset):
+        back to the factory words, ACCEPTED clear, another checksum - the
+        controller notices on the next image and sends them again."""
+        with self._lock:
+            self.applied = self.factory_settings()
+            self.accepted = False
+            self._load_holding_from(self.applied)
+            self._on_settings_applied()
+            self._publish()
+
+    @property
+    def crc(self) -> int:
+        return MC.settings_crc(self.applied)
+
+    @property
+    def link_loss_s(self) -> float:
+        return self.applied.get(MC.SETTINGS_LINK_LOSS, 0) * 0.1
+
+    # -- the bus talking to us ------------------------------------------------------------------
+
+    def on_request(self, pdu):
+        with self._lock:
+            self.frames += 1
+            self.last_frame = time.monotonic()
+            if self.link_lost:
+                self.link_lost = False
+            self._publish()
+
+    def on_write(self, kind, address, value):
+        if kind != "register":
+            return
+        if address == MC.COMMIT_REGISTER and value == MC.COMMIT_MAGIC:
+            self.commit()
+        elif MC.RGB_BASE <= address < MC.RGB_BASE + MC.RGB_STRIDE * MC.RGB_COUNT:
+            n, offset = divmod(address - MC.RGB_BASE, MC.RGB_STRIDE)
+            if offset < 4:
+                with self._lock:
+                    self.rgb[n + 1][offset] = int(value) & 0xFFFF
+                    self._publish()
+
+    # -- behaviour --------------------------------------------------------------------------------
+
+    def _tick_loop(self):
+        while self._running:
+            time.sleep(_TICK_S)
+            try:
+                self._tick()
+            except Exception:  # noqa: BLE001 - a bench tool must not die silently mid-test
+                pass
+
+    def _tick(self):
+        with self._lock:
+            lost = self.link_loss_s > 0 and (time.monotonic() - self.last_frame) > self.link_loss_s
+            if lost and not self.link_lost:
+                self.link_lost = True
+                self._on_link_lost()
+                self._publish()
+
+    def _on_link_lost(self):
+        pass
+
+    def close(self):
+        self._running = False
+
+    def set_supply(self, **millivolts):
+        with self._lock:
+            self.supply_mv.update({k: int(v) for k, v in millivolts.items()})
+            faults = 0
+            if not 20400 <= self.supply_mv["v24"] <= 28000:
+                faults |= MC.VOLTAGE_FAULT_24V
+            if not 4500 <= self.supply_mv["v5"] <= 5500:
+                faults |= MC.VOLTAGE_FAULT_5V
+            if not 3000 <= self.supply_mv["v3v3"] <= 3600:
+                faults |= MC.VOLTAGE_FAULT_3V3
+            self.supply_faults = faults
+            self._publish()
+
+    def set_com_reversed(self, group: str, reversed_: bool = True):
+        with self._lock:
+            self.com_reversed[group.upper()] = bool(reversed_)
+            self._publish()
+
+    def status_word(self) -> int:
+        status = MC.STATUS_READY
+        status |= MC.STATUS_SETTINGS_ACCEPTED if self.accepted else 0
+        status |= MC.STATUS_WATCHDOG_OK if self.watchdog_ok else 0
+        status |= MC.STATUS_LINK_LOSS_STATE if self.link_lost else 0
+        status |= MC.STATUS_COM_A_REVERSED if self.com_reversed["A"] else 0
+        status |= MC.STATUS_COM_B_REVERSED if self.com_reversed["B"] else 0
+        status |= MC.STATUS_SUPPLY_OUT_OF_RANGE if self.supply_faults else 0
+        status |= MC.STATUS_IO_FAULT if self.io_fault else 0
+        return status
+
+    def _publish(self):
+        self._set(MC.IMAGE_STATUS, self.status_word())
+        self._set(MC.IMAGE_SETTINGS_CRC, self.crc)
+        self._set(MC.IMAGE_UPTIME, int(time.monotonic() - self.started) & 0xFFFF)
+        self._set(MC.VOLTAGE_24V, self.supply_mv["v24"])
+        self._set(MC.VOLTAGE_5V, self.supply_mv["v5"])
+        self._set(MC.VOLTAGE_3V3, self.supply_mv["v3v3"])
+        faults = self.supply_faults
+        faults |= MC.VOLTAGE_FAULT_COM_A if self.com_reversed["A"] else 0
+        faults |= MC.VOLTAGE_FAULT_COM_B if self.com_reversed["B"] else 0
+        self._set(MC.VOLTAGE_FAULTS, faults)
+        self._set(MC.VOLTAGE_24V_SENSORS, self.supply_mv["v24_sensors"] if self.spec.has_sensor_supply else 0)
+        for n, words in self.rgb.items():
+            self._set(MC.rgb_registers(n) + MC.RGB_STATE_OFFSET, words[0])
+        self._publish_image()
+
+    def _publish_image(self):
+        pass
+
+    def describe(self) -> dict:
+        return {"model": self.MODEL, "unit": self.unit, "accepted": self.accepted, "crc": f"0x{self.crc:04X}",
+                "link_loss_s": self.link_loss_s, "link_lost": self.link_lost, "frames": self.frames,
+                "commits": self.commits, "rgb": {n: list(w) for n, w in self.rgb.items()}}
+
+
+class Ada16Emulator(_ModuleEmulator):
+    """ADA-16: 16 DI + 16 DO. DI 1-16 are the unit's discrete inputs
+    (set_input / the `di` prompt command), DO 1-16 its coils (FC5 from
+    the controller). A coil whose pulse setting is > 0 drops by itself
+    after that many ms; on link loss every output takes the state its
+    setting says (OFF / HOLD / ON)."""
+
+    MODEL = MC.MODEL_ADA16
+
+    def __init__(self, bus, unit: int, **kwargs):
+        unit_tables = bus.units[int(unit)]
+        if len(unit_tables.inputs) < 16:
+            unit_tables.inputs.extend([False] * (16 - len(unit_tables.inputs)))
+        if len(unit_tables.coils) < 16:
+            unit_tables.coils.extend([False] * (16 - len(unit_tables.coils)))
+        self.do_faults = 0
+        self._pulse_timers = {}
+        self.link_loss_applied = []          # [(channel, state code)] of the last link loss, for tests
+        super().__init__(bus, unit, **kwargs)
+
+    def set_input(self, channel: int, value: bool):
+        self.bus.set_input(self.unit, channel, value)
+        with self._lock:
+            self._publish()
+
+    def set_do_fault(self, channel: int, faulty: bool = True):
+        with self._lock:
+            bit = 1 << (channel - 1)
+            self.do_faults = (self.do_faults | bit) if faulty else (self.do_faults & ~bit)
+            self.io_fault = bool(self.do_faults)
+            self._publish()
+
+    def coil(self, channel: int) -> bool:
+        return self.bus.units[self.unit].coils[channel - 1]
+
+    def on_write(self, kind, address, value):
+        if kind == "coil":
+            channel = address + 1
+            pulse_ms = self.applied.get(MC.SETTINGS_DO_PULSE_BASE + channel - 1, 0)
+            if value and pulse_ms > 0:
+                old = self._pulse_timers.pop(channel, None)
+                if old is not None:
+                    old.cancel()
+                timer = threading.Timer(pulse_ms / 1000.0, self._end_pulse, args=(channel,))
+                timer.daemon = True
+                self._pulse_timers[channel] = timer
+                timer.start()
+            with self._lock:
+                self._publish()
+            return
+        super().on_write(kind, address, value)
+
+    def _end_pulse(self, channel: int):
+        with self.bus._lock:
+            self.bus.units[self.unit].coils[channel - 1] = False
+        with self._lock:
+            self._pulse_timers.pop(channel, None)
+            self._publish()
+
+    def _on_link_lost(self):
+        applied = []
+        coils = self.bus.units[self.unit].coils
+        with self.bus._lock:
+            for channel in range(1, 17):
+                state = self.applied.get(MC.SETTINGS_DO_LINK_LOSS_BASE + channel - 1, MC.LINK_LOSS_OFF)
+                if state == MC.LINK_LOSS_ON:
+                    coils[channel - 1] = True
+                elif state == MC.LINK_LOSS_OFF:
+                    coils[channel - 1] = False
+                applied.append((channel, state))
+        self.link_loss_applied = applied
+
+    def _publish_image(self):
+        unit = self.bus.units[self.unit]
+        di = sum(1 << i for i, v in enumerate(unit.inputs[:16]) if v)
+        do = sum(1 << i for i, v in enumerate(unit.coils[:16]) if v)
+        self._set(MC.IMAGE_DI, di)
+        self._set(MC.IMAGE_DO_MEASURED, do & ~self.do_faults)
+        self._set(MC.IMAGE_DO_COMMANDED, do)
+        self._set(MC.IMAGE_DO_FAULTS, self.do_faults)
+        self._set(MC.IMAGE_RESERVED, 0)
+
+    def describe(self) -> dict:
+        out = super().describe()
+        out.update(di=[1 if v else 0 for v in self.bus.units[self.unit].inputs[:16]],
+                   do=[1 if v else 0 for v in self.bus.units[self.unit].coils[:16]],
+                   pulse_ms=[self.applied.get(MC.SETTINGS_DO_PULSE_BASE + i, 0) for i in range(16)],
+                   on_link_loss=[self.applied.get(MC.SETTINGS_DO_LINK_LOSS_BASE + i, 0) for i in range(16)])
+        return out
+
+
+class Karis8Emulator(_ModuleEmulator):
+    """KARIS-8: eight analog inputs. set_ai(channel, value) sets the raw
+    value the module would measure - uA in 4-20 mA mode, mV in 0-10 V
+    mode (the mode comes from the committed settings). The status is
+    derived: below 3.6 mA in 4-20 mA mode is an open loop, above the
+    range is over range; set_ai_status() forces one (overload, not
+    calibrated, converter fault) for a test."""
+
+    MODEL = MC.MODEL_KARIS8
+    OPEN_LOOP_UA = 3600
+    OVER_RANGE_UA = 20500
+    OVER_RANGE_MV = 10500
+
+    def __init__(self, bus, unit: int, **kwargs):
+        self.values = {n: 0 for n in range(1, 9)}
+        self.forced_status = {}
+        super().__init__(bus, unit, **kwargs)
+
+    def mode(self, channel: int) -> int:
+        return self.applied.get(MC.SETTINGS_AI_MODE_BASE + channel - 1, MC.AI_MODE_OFF)
+
+    def set_ai(self, channel: int, value: int):
+        with self._lock:
+            self.values[channel] = max(0, int(value))
+            self._publish()
+
+    def set_ai_ma(self, channel: int, milliamps: float):
+        self.set_ai(channel, int(round(milliamps * 1000)))
+
+    def set_ai_v(self, channel: int, volts: float):
+        self.set_ai(channel, int(round(volts * 1000)))
+
+    def open_loop(self, channel: int, broken: bool = True):
+        """A cut 4-20 mA loop: no current at all (and 12 mA when mended)."""
+        self.set_ai(channel, 0 if broken else 12000)
+
+    def set_ai_status(self, channel: int, status):
+        """Force a status code (None = back to the derived one)."""
+        with self._lock:
+            if status is None:
+                self.forced_status.pop(channel, None)
+            else:
+                self.forced_status[channel] = int(status)
+            self._publish()
+
+    def ai_status(self, channel: int) -> int:
+        if channel in self.forced_status:
+            return self.forced_status[channel]
+        mode, value = self.mode(channel), self.values[channel]
+        if mode == MC.AI_MODE_4_20MA:
+            if value < self.OPEN_LOOP_UA:
+                return MC.AI_STATUS_OPEN_LOOP
+            if value > self.OVER_RANGE_UA:
+                return MC.AI_STATUS_OVER_RANGE
+        elif mode == MC.AI_MODE_0_10V and value > self.OVER_RANGE_MV:
+            return MC.AI_STATUS_OVER_RANGE
+        return MC.AI_STATUS_OK
+
+    def _on_settings_applied(self):
+        self._publish_image()
+
+    def _publish_image(self):
+        self._set(MC.IMAGE_DI, 0)
+        self._set(MC.IMAGE_DO_MEASURED, 0)
+        self._set(MC.IMAGE_DO_COMMANDED, 0)
+        self._set(MC.IMAGE_DO_FAULTS, 0)
+        self._set(MC.IMAGE_RESERVED, 0)
+        for n in range(1, 9):
+            value = self.values[n] if self.mode(n) != MC.AI_MODE_OFF else 0
+            status = self.ai_status(n)
+            self._set(MC.IMAGE_AI_BASE + n - 1, value)
+            self._set(MC.IMAGE_AI_STATUS_BASE + n - 1, status)
+            self._set(MC.AI_VALUE_BASE + n - 1, value)
+            self._set(MC.AI_STATUS_BASE + n - 1, status)
+
+    def describe(self) -> dict:
+        out = super().describe()
+        out.update(ai=[self.values[n] for n in range(1, 9)], ai_status=[self.ai_status(n) for n in range(1, 9)],
+                   mode=[self.mode(n) for n in range(1, 9)],
+                   filter_ms=[self.applied.get(MC.SETTINGS_AI_FILTER_BASE + i, 0) for i in range(8)])
+        return out

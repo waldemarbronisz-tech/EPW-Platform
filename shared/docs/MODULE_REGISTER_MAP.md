@@ -194,7 +194,37 @@ diody zgaszone.
 KARIS podaje mV i µA; sterownik dzieli przez 1000 i wystawia do tagu **V**
 albo **mA**, żeby obecne skalowanie (`analog_scaling`, zakresy surowe
 4,0–20,0 mA i 0,0–10,0 V) działało bez zmian.
-`shared.module_catalog.ai_engineering_raw()`.
+`shared.module_catalog.ai_engineering_raw()`. Dopóki moduł nie potwierdzi
+nastaw (bit 1 słowa stanu), wartości AI nie są publikowane wcale — 0 mA nie
+jest pomiarem.
+
+## Co robi EPW OS (etap 2, `runtime/epw_os/drivers/modbus_driver.py`)
+
+| kiedy | co |
+|---|---|
+| moduł pojawia się na magistrali (pierwsza odpowiedź, powrót po ciszy) | IDENT 900–911; typ inny niż w projekcie = alarm `MODULE_TYPE_<karta>`, nastaw nie wysyła; brak znacznika `0x4550` = czyta jak kartę pierwszej generacji |
+| każdy obieg | OBRAZ 1000+ (jeden odczyt); DI, DO zmierzone, AI ze stanem, słowo stanu, CRC nastaw |
+| CRC w 1001 ≠ CRC z projektu albo bit 1 = 0 | FC16 bloki nastaw → FC6 399 = `0xA55A` → FC3 odczyt i porównanie; niezgodność = alarm `MODULE_SETTINGS_<karta>` i ponowienie co 2, 4, 8 … `settings_retry_max_s` s |
+| co `diag_interval_s` | NAPIĘCIA 700–704 |
+| zmiana efektu diody (reguła lub tag) albo powrót modułu | FC16 cztery rejestry diody; inaczej nic |
+| moduł milczy | kolejna próba po przerwie podwajanej do `silent_retry_max_s`; powrót wykryty przy pierwszej udanej |
+| wyjątek Modbus na bloku | blok nieobsługiwany na 30 s; OBRAZ/IDENT nieobsługiwany = odczyt po staremu (FC2/FC1/FC4 od adresu 0) |
+
+Tagi modułu: `Device.<karta>.Supply24V`, `Supply5V`, `Supply3V3` (V),
+`ComAReversed`, `ComBReversed`, `LinkLossState`, `SettingsOk` (BOOL),
+`Device.<karta>.AI<n>.Status` (INT, kody z tabeli stanu AI).
+
+Wykrywanie modułów: `POST /api/v1/modules/discover {"bus": "A", "first": 1,
+"last": 247}` (token Engineer; tylko odczyt IDENT, nic nie zapisuje, zwykłe
+odpytywanie trwa dalej), `GET /api/v1/modules/discover` (postęp i wynik:
+moduły z IDENT, karty bez IDENT, które odpowiadają), `GET /api/v1/modules`
+(każda karta: tożsamość, stan nastaw, CRC, napięcia, stan AI).
+
+Symulator: `python tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8`
+albo `--project projekt.epw` (karty katalogowe dostają emulatory same);
+polecenia `silence`, `forget` (zgubione nastawy), `loop <unit> <ch> open`
+(przerwa pętli 4–20 mA), `ai` w µA/mV. Kod: `tools/device_emulation.py`
+(`Ada16Emulator`, `Karis8Emulator`).
 
 ## Do potwierdzenia
 

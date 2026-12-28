@@ -112,6 +112,20 @@ ustawienie sterownika, nie projektu — `controller.local.json`:
               "retries": 1, "ai_signed": false, "read_back_outputs": true}
 ```
 
+Od 2026-12 (etap 2 sprzętu CORE01) sekcja zna też `rtu_timeout_ms` (50;
+limit odpowiedzi modułu na RTU, do którego sterownik dolicza czas ramki przy
+danej prędkości; TCP nadal `timeout_s`), `silent_retry_max_s` (5; milczący
+moduł pytany coraz rzadziej, najwyżej co tyle), `diag_interval_s` (5; co ile
+czytane napięcia modułu) i `settings_retry_max_s` (60; najdłuższa przerwa
+między próbami wysłania nastaw, których moduł nie przyjął). Sterownik
+buduje **osobny egzemplarz na każdą magistralę** (`modbus_bus` → `MODBUS_DRIVER`,
+`modbus_bus_b` → `MODBUS_DRIVER_B`), każdy z własnym wątkiem i klientem.
+Moduły z katalogu (`ADA-16`, `KARIS-8`) czyta jednym zapytaniem OBRAZU na
+obieg i sam wysyła im nastawy wyliczone z projektu (`module_settings` w
+widoku projektu; `MODULE_REGISTER_MAP.md`). Karta z `bus: "B"` w projekcie
+bez magistrali B dostaje problem startowy i zostaje przy symulatorze, jak
+karta bez adresu.
+
 Bez tej sekcji działa symulator, dokładnie jak dotąd. Karta bez
 `modbus_unit_id` nie jest odpytywana i dostaje problem startowy; magistrala
 RTU wymaga pakietu `pyserial` (import opcjonalny — bez niego sterownik

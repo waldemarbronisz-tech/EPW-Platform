@@ -23,6 +23,23 @@ zostawić.
   Schemat 3 tylko w plikach, które tego wymagają; stare projekty otwierają
   się i zapisują bez zmian. Nowy projekt dostaje magistralę 115200 8E1.
   Mapa rejestrów to propozycja — firmware i płytek jeszcze nie ma.
+- **EPW OS: dwie magistrale i moduły ADA-16 / KARIS-8** (etap 2) — osobny
+  sterownik, klient i wątek na magistralę (`MODBUS_DRIVER`,
+  `MODBUS_DRIVER_B`); awaria jednej nie zatrzymuje drugiej, `COMM.BUS_FAULT`
+  liczy obie. Moduł katalogowy: jeden odczyt OBRAZU na obieg, IDENT przy
+  połączeniu, napięcia co kilka sekund; nastawy wyliczone z projektu
+  wysyłane, zatwierdzane i porównywane przy każdej różnicy CRC (alarm
+  `MODULE_SETTINGS_<karta>`, zły typ modułu `MODULE_TYPE_<karta>`); moduł
+  bez bloku czytany po staremu. Limit odpowiedzi RTU 50 ms + czas ramki
+  (`io_driver.rtu_timeout_ms`), milczący moduł pytany coraz rzadziej
+  (`silent_retry_max_s`). KARIS: wartości w mA i V, przerwa pętli = zła
+  jakość tagu, nigdy zero. Tagi modułu `Device.<karta>.Supply24V/5V/3V3`,
+  `ComAReversed/ComBReversed`, `SettingsOk`, `LinkLossState`,
+  `Device.<karta>.AI<n>.Status`. Diody RGB tylko przy zmianie. Wykrywanie
+  modułów: `POST/GET /api/v1/modules/discover`, przegląd `GET /api/v1/modules`.
+  Symulator: `tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8`
+  (utrata łączności, impuls, zgubione nastawy, przerwa pętli 4–20 mA).
+  Sprawdzone wyłącznie na symulatorze.
 
 ---
 

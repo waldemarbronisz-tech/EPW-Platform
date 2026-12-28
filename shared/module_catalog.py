@@ -203,6 +203,48 @@ def board_revision_letter(code) -> str:
     return chr(ord("A") + code - 1) if isinstance(code, int) and 1 <= code <= 26 else "?"
 
 
+def _attr(obj, name, default=None):
+    """getattr for a dataclass, [] for its asdict() form - the driver gets
+    the project's rules as plain dicts through the flat project view."""
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+# --- IDENT ------------------------------------------------------------------------------------
+
+def encode_ident(spec: ModuleSpec, firmware=(1, 0), serial: int = 1, board_revision=None) -> list:
+    """The twelve IDENT registers a module of `spec` answers with - what
+    the emulators publish and what decode_ident() reads back."""
+    revision = spec.board_revision if board_revision is None else board_revision
+    serial = int(serial) & 0xFFFFFFFFFFFF
+    return [IDENT_MARKER_VALUE, MAP_VERSION, spec.type_code, int(revision or 0),
+            ((int(firmware[0]) & 0xFF) << 8) | (int(firmware[1]) & 0xFF),
+            spec.di_count, spec.do_count, spec.ai_count, 0,
+            (serial >> 32) & 0xFFFF, (serial >> 16) & 0xFFFF, serial & 0xFFFF]
+
+
+def decode_ident(words) -> Optional[dict]:
+    """The IDENT block as a dict, or None when `words` do not start with
+    the 0x4550 marker (something answered at that address, but not one
+    of these modules). `model` is None for a type code the catalogue
+    does not know."""
+    words = list(words or [])
+    if len(words) < IDENT_BLOCK[1] or words[0] != IDENT_MARKER_VALUE:
+        return None
+    spec = SPEC_BY_TYPE.get(words[2])
+    return {
+        "map_version": words[1],
+        "type": words[2],
+        "model": spec.model if spec is not None else None,
+        "board_revision": words[3],
+        "board_revision_letter": board_revision_letter(words[3]),
+        "firmware": f"{words[4] >> 8}.{words[4] & 0xFF}",
+        "channels": {"DI": words[5], "DO": words[6], "AI": words[7], "AO": words[8]},
+        "serial": (words[9] << 32) | (words[10] << 16) | words[11],
+    }
+
+
 # --- checksum -------------------------------------------------------------------------------
 
 def crc16_modbus(data: bytes) -> int:
@@ -376,10 +418,10 @@ def rgb_words(effect) -> list:
     """The four writable registers of one LED for an RgbEffect (shared/
     project_format.py): [mode, R<<8|G, B<<8|brightness, period_ms]. An
     unknown mode name is OFF."""
-    mode = RGB_MODE_CODES.get(str(getattr(effect, "mode", "OFF") or "OFF").upper(), 0)
-    red, green, blue = (_byte(getattr(effect, c, 0)) for c in ("red", "green", "blue"))
-    brightness = _byte(getattr(effect, "brightness", 255))
-    period = getattr(effect, "period_ms", 1000)
+    mode = RGB_MODE_CODES.get(str(_attr(effect, "mode", "OFF") or "OFF").upper(), 0)
+    red, green, blue = (_byte(_attr(effect, c, 0)) for c in ("red", "green", "blue"))
+    brightness = _byte(_attr(effect, "brightness", 255))
+    period = _attr(effect, "period_ms", 1000)
     try:
         period = min(0xFFFF, max(0, int(period)))
     except (TypeError, ValueError):
@@ -392,9 +434,9 @@ def rgb_effect_for(rule, tag_value) -> object:
     `on_true` (a constant effect); with a tag, `on_true` while the tag
     is TRUE, `on_false` otherwise (an unknown/None value counts as
     FALSE - a LED must never show "healthy" for a tag nobody read)."""
-    if not getattr(rule, "tag", ""):
-        return rule.on_true
-    return rule.on_true if tag_value is True else rule.on_false
+    if not _attr(rule, "tag", ""):
+        return _attr(rule, "on_true")
+    return _attr(rule, "on_true") if tag_value is True else _attr(rule, "on_false")
 
 
 # --- units -----------------------------------------------------------------------------------

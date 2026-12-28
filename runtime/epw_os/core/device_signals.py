@@ -382,8 +382,24 @@ class DeviceSignals:
         if audit is not None:
             audit.record(event, actor, detail, success=success)
 
+    def _driver_for(self, card_id: str):
+        """The bus driver that polls `card_id` - bus A or bus B (CORE01
+        rev. D). A driver that cannot say which cards it has (a test
+        double) is taken as the one."""
+        fallback = None
+        for name in ("modbus_driver", "modbus_driver_b"):
+            driver = self._get(name)
+            if driver is None:
+                continue
+            has = getattr(driver, "has_card", None)
+            if not callable(has):
+                fallback = fallback or driver
+            elif has(card_id):
+                return driver
+        return fallback
+
     def _write(self, card_id: str, address: int, value: int) -> tuple:
-        driver = self._get("modbus_driver")
+        driver = self._driver_for(card_id)
         writer = getattr(driver, "write_device_register", None)
         if not callable(writer):
             return False, f"{card_id} is not on the Modbus bus"
@@ -427,7 +443,7 @@ class DeviceSignals:
         return ok
 
     def _reconnect(self, card_id: str) -> tuple:
-        driver = self._get("modbus_driver")
+        driver = self._driver_for(card_id)
         if driver is None or card_id not in (self._get("_modbus_card_ids") or ()):
             return False, f"{card_id} is not on the Modbus bus"
         reset = getattr(driver, "reset_comm_stats", None)
