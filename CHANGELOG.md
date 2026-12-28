@@ -40,6 +40,21 @@ zostawić.
   Symulator: `tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8`
   (utrata łączności, impuls, zgubione nastawy, przerwa pętli 4–20 mA).
   Sprawdzone wyłącznie na symulatorze.
+- **EPW OS: płyta CORE01 rev. D** (etap 3) — warstwa sprzętowa
+  `runtime/epw_os/hardware/` z wymiennym zapleczem (prawdziwa płyta na
+  Raspberry Pi 5, atrapa do testów); bez płyty w projekcie nic nie
+  powstaje. Czujniki do tagów `Cabinet.Core.*` z alarmami (temperatura,
+  skraplanie, 24 V / 5 V / 3,3 V, brak obrotów, akumulator); wentylator od
+  temperatury, przy błędzie czujnika pełne obroty; diody NET, STUDIO,
+  TEMP, ALARM, BUS A, BUS B i 4 RGB według reguł projektu; przycisk
+  (test diod / 3 s = bezpieczne wyłączenie); WD_KICK tylko gdy żyją pętla
+  SafetyKernel, skan logiki i wątki wszystkich magistral; PWR_OK_N
+  wstrzymuje nowe zapisy (`core/write_gate.py`), zanik trafia do dziennika
+  po powrocie; akumulator dłużej niż ustawiono = bezpieczne wyłączenie,
+  a powrót 24 V w trakcie = restart. Kod wyjścia 4 = wyłączenie. Pliki
+  wdrożeniowe `runtime/deploy/rpi5/` (nakładka RS-485, usługa systemd,
+  reguła polkit) i `runtime/RASPBERRY_PI_5_DEPLOYMENT.md` — **niesprawdzone
+  na sprzęcie**; biblioteki `gpiod` i `smbus2` opcjonalne, do zatwierdzenia.
 
 ---
 

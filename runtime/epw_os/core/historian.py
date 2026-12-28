@@ -367,6 +367,14 @@ class Historian:
             # responsibility to finish.
             handed_off_to_persist = False
             try:
+                from epw_os.core.write_gate import writes_allowed
+                if not writes_allowed():
+                    # The CORE board reports the 24 V going: nothing new
+                    # goes to the database until it is back. The queue
+                    # keeps the samples; a stop request still ends the loop.
+                    if self._stop_event.wait(0.05):
+                        break
+                    continue
                 item = self.queue.get(timeout=0.1)
                 if item is None:
                     self.queue.task_done()

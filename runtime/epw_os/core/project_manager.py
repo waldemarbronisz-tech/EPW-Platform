@@ -198,6 +198,13 @@ class ProjectManager:
         return True
 
     def save_project(self):
+        from epw_os.core.write_gate import writes_allowed, suspension_reason
+        if not writes_allowed():
+            # The CORE board says the 24 V is going: a project file half
+            # written now is one the next start refuses. The in-memory
+            # state is kept; whoever asked gets False and logs it.
+            log.error(f"Project not saved: {suspension_reason()}")
+            return False
         if self.is_epw_project():
             return self._save_epw()
         self._write(self.project_file)

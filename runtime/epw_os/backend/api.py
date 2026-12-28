@@ -162,6 +162,9 @@ def _resolve_or_reject(core, authorization, required_level, what: str, changes_s
             status_code=401,
             detail=f"Valid {required_level} (or higher) API token required (Authorization: Bearer <token>)",
         )
+    note = getattr(core, "note_api_access", None)
+    if callable(note):
+        note(level)        # the CORE board's STUDIO LED: an authenticated engineering link is live
     return level
 
 

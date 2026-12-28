@@ -1,0 +1,18 @@
+# EPW CORE01 rev. D on Raspberry Pi 5 - lines for /boot/firmware/config.txt
+# NOT CHECKED ON HARDWARE (2026-12). See RASPBERRY_PI_5_DEPLOYMENT.md.
+
+# SPI0 for the dual RS-485 UART (SC16IS752), with our overlay (bus A/B)
+dtparam=spi=on
+dtoverlay=epw-core01-rs485
+
+# I2C1 (GPIO2/3): SHT41 0x44, INA237 0x40, ADS1015 0x48
+dtparam=i2c_arm=on
+
+# I2C3 on GPIO14/15: LP5012 RGB driver 0x14
+dtoverlay=i2c3-pi5,pins_14_15
+
+# Fan PWM on GPIO12 (hardware PWM channel 0; EPW OS drives it through sysfs)
+dtoverlay=pwm,pin=12,func=4
+
+# The board's own watchdog needs WD_KICK (GPIO17) toggled by EPW OS; the
+# Pi's internal watchdog is NOT used for that. Leave dtparam=watchdog alone.

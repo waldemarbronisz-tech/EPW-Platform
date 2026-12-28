@@ -173,6 +173,14 @@ class EPWCore:
         self._modbus_card_ids = set()
         self._modbus_card_bus = {}         # card id -> "A" | "B"
         self._module_tag_names = set()     # the Device.<card>.* tags of the CORE01-generation modules
+        # The CORE01 board (hardware/core_board.py): built in startup() when
+        # the project names a board. A test or a bench sets
+        # `hardware_backend` (hardware/fake_backend.py) before startup();
+        # otherwise the real Raspberry Pi 5 backend is tried.
+        self.hardware_backend = None
+        self.core_board = None
+        self.shutdown_requested = None     # set by request_shutdown(); main.py exits with SHUTDOWN_EXIT_CODE
+        self.last_authenticated_api_access = 0.0
 
         # SafetyKernel was constructed above with only tag_manager (before
         # device_manager/driver_manager/alarm_manager/audit_logger
@@ -397,6 +405,67 @@ class EPWCore:
                                              priority=2)
         elif state in ("OK", "NONE", "UNKNOWN"):
             self.alarm_manager.clear_alarm(f"MODULE_SETTINGS_{card_id}")
+
+    # --- the CORE01 board (hardware/core_board.py) ----------------------------
+
+    def _configure_core_board(self):
+        """(Re)builds the CORE board service from the project's `core`
+        section. No board named (a PC, CI, a controller without the
+        board): nothing is built and nothing is reported - exactly as
+        before the board existed. A board named but not drivable here (not
+        a Raspberry Pi, libraries missing): a startup issue, and EPW OS
+        runs without it."""
+        from epw_os.hardware.backend import HardwareUnavailable
+        from epw_os.hardware.core_board import CoreBoardService
+        if self.core_board is not None:
+            self.core_board.stop()
+            self.core_board = None
+        config = self.project_manager.config.get("core")
+        config = config if isinstance(config, dict) else {}
+        board = str(config.get("board") or "").strip()
+        if not board:
+            return
+        backend = self.hardware_backend
+        if backend is None:
+            from epw_os.hardware.core01_backend import Core01Backend
+            backend = Core01Backend()
+        service = CoreBoardService(self, backend, config)
+        try:
+            service.start()
+        except HardwareUnavailable as e:
+            self._startup_issue("CORE_BOARD_UNAVAILABLE", "startup.core_board_unavailable",
+                                {"board": board, "reason": str(e)},
+                                f"The project names the {board} board, but it cannot be driven from this controller: "
+                                f"{e}. EPW OS runs without it.", priority=2)
+            return
+        except Exception as e:  # noqa: BLE001 - the board must never keep the controller down
+            log.error(f"CORE board service did not start: {e}", exc_info=True)
+            self._startup_issue("CORE_BOARD_UNAVAILABLE", "startup.core_board_unavailable",
+                                {"board": board, "reason": f"{type(e).__name__}: {e}"},
+                                f"The project names the {board} board, but it cannot be driven from this controller: "
+                                f"{e}. EPW OS runs without it.", priority=2)
+            return
+        self.core_board = service
+
+    def request_shutdown(self, reason: str, actor: str = "SYSTEM"):
+        """Asks the process to end with SHUTDOWN_EXIT_CODE - the service
+        unit powers the machine off (the CORE board: battery run out,
+        pushbutton held). The same shape as request_restart(); the core
+        itself only stops cleanly, it never calls the operating system."""
+        self.shutdown_requested = reason
+        if self.audit_logger is not None:
+            try:
+                self.audit_logger.record("SHUTDOWN_REQUESTED", actor, reason, success=True)
+            except Exception as e:  # noqa: BLE001 - the database may be unwritable on a dying supply
+                log.warning(f"Shutdown request not audited: {e}")
+        log.warning(f"Safe shutdown requested: {reason}")
+        self.event_bus.emit("shutdown_requested", reason)
+
+    def note_api_access(self, level: str):
+        """An authenticated REST request happened (backend/api.py) - the
+        CORE board's STUDIO LED shows a live engineering link."""
+        import time
+        self.last_authenticated_api_access = time.monotonic()
 
     # --- EPW CONNECT / ENERGY MANAGER ----------------------------------------
 
@@ -1017,6 +1086,9 @@ class EPWCore:
 
         self.is_running = True
         self.lifecycle = "RUNNING"
+        # The CORE board last: its watchdog only kicks while the loops
+        # above (safety kernel, logic, the bus drivers) are alive.
+        self._configure_core_board()
         self.health_manager.update_subsystem("API", SubsystemState.RUNNING)
         log.info("EPWCore Startup Sequence Complete.")
 
@@ -1453,6 +1525,7 @@ class EPWCore:
         self._configure_connect()
         self.connect_manager.start()
         self.energy_manager.start()
+        self._configure_core_board()
 
         # 9. The logic program, last - it reads everything above.
         # reload_logic() re-reads the file itself, which is harmless
@@ -1915,6 +1988,12 @@ class EPWCore:
         log.info("EPWCore Shutdown Sequence Initiated.")
         self.is_running = False
         self.lifecycle = "STOPPING"
+
+        # The CORE board first: its watchdog kicks stop with the loops it
+        # supervises; LEDs off, pins released.
+        if self.core_board is not None:
+            self.core_board.stop()
+            self.core_board = None
 
         # Publishes a clean, retained "offline" and joins its worker
         # thread before anything else stops - see MqttManager.stop()'s

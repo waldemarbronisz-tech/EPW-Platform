@@ -1,0 +1,95 @@
+# Płyta CORE01 rev. D w EPW OS (kontrakt, PROPOZYCJA)
+
+**Niesprawdzone na sprzęcie (2026-12)** — płytki nie ma. To opis tego, co
+EPW OS robi z płytą i skąd bierze liczby; każda pozycja „do potwierdzenia”
+czeka na pierwszy egzemplarz. Kod: `runtime/epw_os/hardware/`
+(`backend.py` — interfejs i mapa pinów, `core01_backend.py` — prawdziwa
+płyta, `fake_backend.py` — atrapa do testów, `core_board.py` — usługa).
+Wdrożenie: `runtime/RASPBERRY_PI_5_DEPLOYMENT.md`.
+
+## Zasada
+
+Warstwa sprzętowa jest wymienna: ta sama usługa pracuje na prawdziwej płycie
+i na atrapie. **Bez płyty (PC, CI) nic nie jest budowane i nic nie jest
+zgłaszane** — usługa powstaje tylko, gdy projekt ma `core.board` różne od
+pustego. Płyta nazwana, ale niedostępna (nie Raspberry Pi, brak bibliotek
+`gpiod`/`smbus2`): problem startowy `CORE_BOARD_UNAVAILABLE`, EPW OS pracuje
+dalej bez niej. Usługa niczego nie steruje poza wentylatorem i diodami i nie
+dotyka zabezpieczeń: „ekran informuje, sprzęt chroni”.
+
+## Piny (BCM) i układy
+
+| funkcja | pin / adres | uwagi |
+|---|---|---|
+| magistrale A, B | SC16IS752, SPI0 CS0, IRQ GPIO25, reset GPIO24 | nakładka `deploy/rpi5/epw-core01-rs485.dts`; porty w projekcie (`modbus_bus.port`, `modbus_bus_b.port`) |
+| WD_KICK | GPIO17 | 50 zmian/s (min. 20) |
+| PWR_OK_N | GPIO27 | 1 = 24 V poniżej ok. 19,3 V |
+| akumulator | GPIO4 | 0 = praca z akumulatora |
+| przycisk | GPIO26 | 0 = wciśnięty |
+| NET, ALARM, STUDIO, TEMP | GPIO22, 23, 5, 6 | 1 = świeci |
+| BUS A, BUS B | GPIO13, 19 | |
+| wentylator | PWM GPIO12 (odwrócony), obroty GPIO16 (2 impulsy/obrót) | `dtoverlay=pwm,pin=12,func=4`, 25 kHz |
+| SHT41 | I2C1 0x44 | `0xFD`, 6 bajtów, CRC-8 0x31 |
+| INA237 | I2C1 0x40 | ADCRANGE ±40,96 mV (1,25 µV/LSB), AVG 64, bocznik 10 mΩ; VBUS 3,125 mV/LSB; DIETEMP 125 m°C/LSB |
+| ADS1015 | I2C1 0x48 | kanał 0 = 5 V, 1 = 3,3 V, PGA ±4,096 V (2 mV/LSB), dzielniki 1:2 |
+| LP5012 | I2C3 0x14 (GPIO14/15) | OUT0..11 = RGB1 R,G,B, RGB2 R,G,B …; `DEVICE_CONFIG0` bit 6 = włączony; po resecie przez watchdog wszystko ustawiane od nowa |
+
+## Watchdog
+
+WD_KICK zmienia stan co 20 ms **tylko wtedy**, gdy żyją wszystkie pilnowane
+pętle: wątek okresowy sterownika (SafetyKernel), skan logiki (gdy program
+jest wgrany) i wątek odpytywania **każdej** skonfigurowanej magistrali.
+Milczący moduł nie zatrzymuje kopnięć — jego wątek żyje, a brak odpowiedzi
+to alarm, nie powód do restartu. Tag `Cabinet.Core.WatchdogKicking`.
+
+## Zasilanie
+
+- PWR_OK_N = 1: `write_gate.suspend_writes()` — `atomic_write_json`,
+  zapis projektu i historian nie zaczynają nowych zapisów. Po powrocie:
+  `resume_writes()` i wpis `POWER_DIP` (czas trwania) w dzienniku.
+- Akumulator: tag `Cabinet.Core.OnBattery`, alarm `CORE_BATTERY`, wpisy
+  `BATTERY_POWER` / `MAINS_POWER`. Dłużej niż `core.battery_shutdown_s`:
+  bezpieczne wyłączenie z 3 s odliczaniem; jeśli w tym czasie wróci 24 V —
+  restart (`request_restart`) zamiast wyłączenia (`request_shutdown`, kod
+  wyjścia 4, `systemctl poweroff` w usłudze).
+- Przycisk: krótko (< 1 s) — test diod 2 s (statusowe świecą, RGB białe);
+  przytrzymany 3 s — bezpieczne wyłączenie (bez zamiany na restart).
+
+## Czujniki, wentylator, alarmy (co 1 s)
+
+| tag | źródło | alarm |
+|---|---|---|
+| `Cabinet.Core.Temperature` (°C, z `temperature_offset_c`) | SHT41 | `CORE_TEMPERATURE` > `temperature_alarm_c` |
+| `Cabinet.Core.Humidity` (%) | SHT41 | — |
+| `Cabinet.Core.DewPoint` (°C, wzór Magnusa 17,62/243,12) | obliczony | `CORE_CONDENSATION` gdy T − Td < `condensation_margin_c` |
+| `Cabinet.Core.Supply24V`, `Current24V`, `PsuTemperature` | INA237 | `CORE_SUPPLY_24V` poza `v24_min..v24_max` |
+| `Cabinet.Core.Supply5V`, `Supply3V3` | ADS1015 | `CORE_SUPPLY_5V`, `CORE_SUPPLY_3V3` |
+| `Cabinet.Core.FanSpeed` (%), `FanRpm` | sterowanie, tacho | `CORE_FAN` gdy ≥ 30 % i obroty < `fan_min_rpm` przez 10 s |
+| `Cabinet.Core.PowerOk`, `OnBattery`, `Button`, `WatchdogKicking` | GPIO | `CORE_BATTERY` |
+
+Błąd czujnika: tagi dostają jakość BAD (ostatnia wartość zostaje), alarm
+`CORE_SENSOR_<układ>`; przy błędzie SHT41 wentylator na 100 %. Krzywa
+wentylatora: 0 % do `fan_on_c`, liniowo do 100 % przy `fan_full_c`.
+
+Progi domyślne (propozycja, w projekcie): 24 V 20,4–28 V, 5 V 4,5–5,5 V,
+3,3 V 3,0–3,6 V, alarm temperatury 60 °C, margines skraplania 2 °C,
+wentylator 40–60 °C, min. 300 obr/min, akumulator 300 s.
+
+## Diody
+
+| dioda | świeci gdy |
+|---|---|
+| NET | podsystem API pracuje i maszyna ma adres IP spoza 127.0.0.0/8 |
+| STUDIO | w ciągu ostatnich 15 s przyszło uwierzytelnione zapytanie REST (token) |
+| TEMP | aktywny alarm temperatury, skraplania lub błędu SHT41 |
+| ALARM | dowolny aktywny alarm; miga w czasie odliczania do wyłączenia |
+| BUS A / BUS B | sterownik magistrali żyje, port otwarty, wszystkie jej karty ONLINE |
+| RGB1–4 | reguły `core.rgb` z projektu (stałe albo od tagu BOOL); tryby OFF, ON, BLINK, PULSE, PATTERN, HEARTBEAT liczone w EPW OS; rejestry pisane tylko przy zmianie i po wykrytym resecie LP5012 |
+
+## Do potwierdzenia na sprzęcie
+
+- rejestry i identyfikator INA237 (0x2370), kolejność bajtów przez `smbus2`;
+- kwarc i polaryzacja RTS/DE SC16IS752, nazwy `/dev/ttySC*`;
+- etykieta układu GPIO (`pinctrl-rp1`) i numer `pwmchip`;
+- co robi CORE01 po ustaniu WD_KICK przy zamierzonym `poweroff`;
+- progi i krzywa wentylatora.

@@ -1,0 +1,79 @@
+// EPW CORE01 rev. D - the dual RS-485 UART (NXP SC16IS752 on SPI0, chip
+// select 0, interrupt GPIO25) for the Raspberry Pi 5.
+//
+// NOT CHECKED ON HARDWARE (2026-12): written from the board description
+// and the kernel's sc16is7xx binding. Things to confirm on the first board
+// are marked TODO below.
+//
+// Both ports come up in RS-485 mode with the driver enable on RTS, driven
+// high while sending (SER_RS485_ENABLED | SER_RS485_RTS_ON_SEND): without
+// this the UART never releases the bus and the CORE blocks it for every
+// module. The port names (usually /dev/ttySC0 = bus A, /dev/ttySC1 = bus
+// B) are whatever the kernel assigns - check `ls /dev/ttySC*` after boot
+// and put them into the project (Studio: I/O cards, bus A / bus B).
+//
+// Build and install:
+//   dtc -@ -I dts -O dtb -o epw-core01-rs485.dtbo epw-core01-rs485.dts
+//   sudo cp epw-core01-rs485.dtbo /boot/firmware/overlays/
+//   # then in /boot/firmware/config.txt (see config.txt.snippet):
+//   dtoverlay=epw-core01-rs485
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2712";
+
+	fragment@0 {
+		target = <&spidev0>;
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+
+	fragment@1 {
+		target = <&spi0>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			sc16is752: sc16is752@0 {
+				compatible = "nxp,sc16is752";
+				reg = <0>;                       /* SPI0 CS0 */
+				clocks = <&sc16is752_clk>;
+				interrupt-parent = <&gpio>;
+				interrupts = <25 2>;             /* GPIO25, falling edge (IRQ_TYPE_EDGE_FALLING) */
+				spi-max-frequency = <4000000>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				/* RS-485 on both ports: the serial core reads these from the
+				   device node for each of the two UARTs. */
+				linux,rs485-enabled-at-boot-time;
+				/* TODO (hardware): if the transceivers' DE/RE pins are wired
+				   active-LOW on RTS, add `rs485-rts-active-low;` here. */
+				rs485-rts-delay = <0 0>;
+			};
+		};
+	};
+
+	fragment@2 {
+		target-path = "/";
+		__overlay__ {
+			sc16is752_clk: sc16is752_spi0_clk {
+				compatible = "fixed-clock";
+				#clock-cells = <0>;
+				clock-frequency = <14745600>;   /* TODO (hardware): the crystal on CORE01 rev. D */
+			};
+		};
+	};
+
+	/* TODO (hardware): the UART's reset (GPIO24) is left high by the pull-up
+	   of the board; if it has to be released by software, a gpio-hog here
+	   (output-high) is the place. */
+
+	__overrides__ {
+		int_pin = <&sc16is752>,"interrupts:0";
+		xtal = <&sc16is752_clk>,"clock-frequency:0";
+	};
+};
