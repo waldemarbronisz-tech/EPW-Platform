@@ -19,7 +19,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from epw_os.backend.api import Identity, _require_engineer_readonly, _require_reader, get_core
+# From backend/deps.py, never from backend/api.py: api.py includes THIS
+# module's router at its own bottom, so importing the guards from there
+# made the two import each other and the result depended on which was
+# loaded first. See deps.py's docstring.
+from epw_os.backend.deps import Identity, _require_engineer_readonly, _require_reader, get_core
 
 router = APIRouter(prefix="/api/v1")
 

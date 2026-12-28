@@ -41,6 +41,8 @@ from fastapi.routing import APIRoute  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from epw_os.backend import api  # noqa: E402
+from epw_os.backend import deps  # noqa: E402
+from epw_os.tests._route_table import api_routes  # noqa: E402
 from epw_os.backend.api import app  # noqa: E402
 from epw_os.core import project_format as pf  # noqa: E402
 from epw_os.core import web_accounts as wa  # noqa: E402
@@ -135,20 +137,59 @@ _BODY = {"mode": "NORMAL", "device_tag": "x", "command": "x", "tag": "x", "value
          "bus": "A", "first": 1, "last": 2, "password": "xxxxxxxx", "user": "x", "current_password": "x"}
 
 
+# Every router that MUST be mounted on `app`, by a path each one owns.
+#
+# Punkt 0: this replaces a `len(routes) >= 45` threshold, which could not
+# see a missing router at all - it passed whenever the table was merely
+# big enough, and a table stays big enough long after connect_api has
+# dropped out of it. That is exactly how the login guard below stopped
+# covering /api/v1/connect, /energy and /modules on some machines and not
+# others, depending only on which module Python imported first (the
+# cycle, now removed - see backend/deps.py).
+#
+# A path per router, not a count: when this fails it says WHICH router is
+# gone, and lowering a number is not available as a repair.
+_ROUTERS_THAT_MUST_BE_MOUNTED = {
+    "backend/api.py": ("/api/v1/tags", "/api/v1/alarms", "/api/v1/commands", "/api/v1/session"),
+    "backend/connect_api.py": ("/api/v1/connect", "/api/v1/energy"),
+    "backend/modules_api.py": ("/api/v1/modules", "/api/v1/modules/discover"),
+}
+
+
+def test_every_router_is_actually_mounted_on_the_app():
+    """Before asking whether each route needs a login, ask whether each
+    router is there to be asked about. An absent router is not an open
+    route - it is a route nothing tested, which is worse, because the
+    guard below reports success either way."""
+    # api_routes(), not a filter over app.routes: which of those entries
+    # is an APIRoute is a FastAPI implementation detail that has already
+    # changed once (0.111 flattens, 0.169 nests), and reading it directly
+    # makes this test quietly check less on the newer shape.
+    mounted = {route.path for route in api_routes(app)}
+    missing = {module: [p for p in paths if p not in mounted]
+               for module, paths in _ROUTERS_THAT_MUST_BE_MOUNTED.items()}
+    missing = {module: paths for module, paths in missing.items() if paths}
+
+    assert not missing, (
+        "these routers did not attach to `app`, so nothing below checks them: "
+        f"{missing}. Most likely an import cycle - see backend/deps.py."
+    )
+
+
 def test_every_api_route_refuses_an_anonymous_caller_except_health(controller):
     """Walks the route table: nothing may be forgotten by accident. The
     only open read is /api/v1/health (status + subsystem names, no
     installation data); POST /api/v1/session is the login itself."""
     client = controller.client
     seen = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/"):
+    for route in api_routes(app):
+        if not route.path.startswith("/api/"):
             continue
         for method in route.methods:
             if method in ("HEAD", "OPTIONS"):
                 continue
             path = route.path
-            for name in route.param_convertors:
+            for name in route.param_names:
                 path = path.replace("{" + name + "}", "x")
             if path == "/api/v1/session" and method == "POST":
                 continue
@@ -162,7 +203,13 @@ def test_every_api_route_refuses_an_anonymous_caller_except_health(controller):
                 assert set(response.json()) == {"status", "subsystems"}      # no installation data
             else:
                 assert response.status_code == 401, f"anonymous {method} {path} answered {response.status_code}"
-    assert len(seen) >= 45, f"the route table looks truncated: {len(seen)} routes"
+    # Not a count. Every router's own paths must have been walked above -
+    # a threshold passes on a truncated table, which is the whole reason
+    # this test used to cover three fewer modules on some machines.
+    walked = {path for _method, path, _status in seen}
+    for module, paths in _ROUTERS_THAT_MUST_BE_MOUNTED.items():
+        for path in paths:
+            assert path in walked, f"{path} ({module}) was never walked - is its router mounted?"
     assert ("GET", "/api/v1/tags", 401) in seen and ("GET", "/api/v1/alarms", 401) in seen
     assert ("GET", "/api/v1/project", 401) in seen and ("GET", "/api/v1/connect", 401) in seen
     assert ("GET", "/api/v1/energy", 401) in seen and ("GET", "/api/v1/modules", 401) in seen
@@ -175,7 +222,12 @@ def test_reads_from_the_controller_itself_may_stay_open_but_a_proxied_request_mu
     assert client.get("/api/v1/tags").status_code == 401                 # default: closed
     core.project_manager.config["api"] = {"open_local_reads": True}
     assert client.get("/api/v1/tags").status_code == 401, "the test client is not the controller itself"
-    monkeypatch.setattr(api, "_client_host", lambda request: "127.0.0.1")
+    # Patched on deps, not on api: the guards live there now (punkt 0,
+    # the import cycle) and call each other through THAT module's
+    # globals. api.py re-exports the name, so patching it would
+    # replace something nothing reads - and this test would pass
+    # while the real guard carried on seeing the test client's host.
+    monkeypatch.setattr(deps, "_client_host", lambda request: "127.0.0.1")
     assert client.get("/api/v1/tags").status_code == 200, "a read from the controller itself, as configured"
     assert client.get("/api/v1/session").json()["actor"] == "LOCAL:User"
     # `tailscale serve` and friends connect from 127.0.0.1 too - their headers give them away.
