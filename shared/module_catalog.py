@@ -40,6 +40,9 @@ MODEL_KARIS8 = "KARIS-8"
 # ADA Secure. The name goes into project files for good, exactly as "ADA"
 # did for the old 16 DO + 8 AO card (owner's decision; do not rename).
 MODEL_SEC = "ADA-SEC"
+# Nie jest modelem KARTY - CORE to płyta sterownika, nie moduł na
+# magistrali. Ma front, więc ma wpis we FRONTS, i nie ma wpisu w CATALOG.
+FRONT_CORE = "CORE"
 
 TYPE_ADA16 = 1
 TYPE_KARIS8 = 2
@@ -362,6 +365,275 @@ def valid_sec_unit_id(unit) -> bool:
     factory settings. A project check that used valid_unit_id() would
     accept 8-127 for a module that cannot have them."""
     return isinstance(unit, int) and not isinstance(unit, bool) and SEC_MIN_UNIT_ID <= unit <= SEC_MAX_UNIT_ID
+
+
+# --- Fronty (etap H) ------------------------------------------------------------------------
+# Jak moduł WYGLĄDA w szafie: pozycje diod, ich oznaczenia z płytki i to,
+# co każdą z nich napędza. Opis, nie obrazek.
+#
+# Obrazek frontu to migawka, która NIE POTRAFI POWIEDZIEĆ, ŻE JEST
+# NIEAKTUALNA: po rewizji z inną liczbą diod PNG dalej pokazuje starą
+# płytkę i nikt tego nie zauważa. Opis da się sprawdzić testem przeciwko
+# liczbie kanałów modułu - 16 diod DI dla 16 DI, 24 dla 24 linii SEC -
+# i to robi test_module_fronts.py.
+#
+# SKĄD TE LICZBY: wprost z plików `.kicad_pcb` płytek frontowych
+# (gałąź `feature/sprzet-i-mapa-rejestrow`, katalog `hardware/`):
+# pozycje i oznaczenia z footprintów diod, nazwy z napisów sitodruku
+# warstwy F.SilkS. Nie z czyjegoś wyobrażenia o płytce i nie z PNG.
+# Współrzędne są w MILIMETRACH, w układzie płytki, lewy górny róg (0,0).
+#
+# TRZY STANY, NIE DWA. Zgaszona dioda na ekranie to twierdzenie, że
+# prawdziwa dioda jest zgaszona. Kiedy nie wiemy - a nie wiemy zawsze,
+# gdy nie ma źródła albo moduł nie odpowiada - dioda musi wyglądać
+# INACZEJ NIŻ ZAPALONA I INACZEJ NIŻ ZGASZONA. Zgaszona dioda ERR to
+# komunikat "wszystko w porządku"; nie wolno go wypowiedzieć bez danych.
+#
+# `source` mówi, co napędza diodę, i jest JEDYNYM miejscem, gdzie napis
+# z płytki spotyka się z rejestrem modułu:
+#   "STATUS:<bit>"        bit słowa stanu (rejestr 1000)
+#   "VOLTAGE:<adres>"     wartość z bloku NAPIĘCIA (700-704)
+#   "VOLTAGE_FAULT:<bit>" bit usterek napięć (rejestr 703)
+#   "DI:<n>" / "DO:<n>"   kanał dwustanowy z obrazu modułu
+#   "AI:<n>"              stan wejścia analogowego
+#   "LINE:<n>"            stan linii dozorowej SEC
+#   "RGB:<n>"             dioda RGB, sterowana regułą z projektu
+#   ""                    BRAK ŹRÓDŁA - dioda jest zawsze "nie wiadomo"
+#
+# Pusty `source` nie jest niedoróbką do uzupełnienia byle czym. TX i RX
+# na modułach są puste, bo moduł NIE RAPORTUJE własnego ruchu na
+# magistrali - ruch widzi sterownik, nie moduł. Cały front CORE jest
+# pusty, bo CORE nie jest urządzeniem Modbus i nie ma bloku IDENT ani
+# NAPIĘĆ, którym mógłby cokolwiek o sobie powiedzieć (patrz
+# POSTEP_GOAL.md, pytania otwarte).
+#
+# EPM nie ma tu wpisu i mieć nie będzie, dopóki nie ma płytki - patrz
+# rozdział EPM wyżej.
+
+
+@dataclass(frozen=True)
+class FrontLed:
+    """Jedna dioda na froncie.
+
+    `ref` to oznaczenie Z PŁYTKI (D213) - jedyne, co nie zmieni znaczenia
+    przy zmianie nazwy, i to, czym posługuje się ktoś z płytką w ręku.
+    `channel` jest numerem kanału dla diod kanałowych, None dla reszty.
+    `color` to kolor obudowy diody z BOM-u: GREEN / YELLOW / RED / RGB,
+    a UNKNOWN znaczy "w BOM-ie nie podano", nie "szara"."""
+
+    ref: str
+    label: str
+    kind: str              # "STATUS" | "CHANNEL" | "RGB"
+    channel: Optional[int]
+    source: str
+    color: str
+    x_mm: float
+    y_mm: float
+
+    @property
+    def has_source(self) -> bool:
+        return bool(self.source)
+
+
+@dataclass(frozen=True)
+class FrontPanel:
+    """Front jednego modułu."""
+
+    model: str
+    board: str
+    revision: str
+    width_mm: float
+    height_mm: float
+    leds: tuple
+
+    def leds_of_kind(self, kind: str) -> tuple:
+        return tuple(led for led in self.leds if led.kind == kind)
+
+    def channel_leds(self, prefix: str) -> tuple:
+        """Diody kanałowe jednego rodzaju, w kolejności numerów kanału -
+        `prefix` jest tym, co stoi przed dwukropkiem w `source` ("DI",
+        "DO", "AI", "LINE")."""
+        wanted = f"{prefix}:"
+        return tuple(sorted((led for led in self.leds if led.source.startswith(wanted)),
+                            key=lambda led: led.channel or 0))
+
+
+FRONTS = {
+    # --- FRONT01 rev. A (CORE) ---
+    "CORE": FrontPanel(
+        model="CORE", board="FRONT01", revision="A",
+        width_mm=154.8, height_mm=46.0,
+        leds=(
+            FrontLed("D201", "24V", "STATUS", None, "", "GREEN", 32.7, 12.0),
+            FrontLed("D210", "NET", "STATUS", None, "", "GREEN", 47.7, 12.0),
+            FrontLed("D204", "BUS A", "STATUS", None, "", "GREEN", 97.7, 12.0),
+            FrontLed("D207", "BUS B", "STATUS", None, "", "GREEN", 112.7, 12.0),
+            FrontLed("D231", "RGB1", "RGB", 1, "RGB:1", "RGB", 136.7, 18.2),
+            FrontLed("D232", "RGB2", "RGB", 2, "RGB:2", "RGB", 144.7, 18.2),
+            FrontLed("D202", "5V", "STATUS", None, "", "GREEN", 32.7, 19.0),
+            FrontLed("D211", "STUDIO", "STATUS", None, "", "GREEN", 47.7, 19.0),
+            FrontLed("D205", "TX A", "STATUS", None, "", "YELLOW", 97.7, 19.0),
+            FrontLed("D208", "TX B", "STATUS", None, "", "YELLOW", 112.7, 19.0),
+            FrontLed("D203", "RUN", "STATUS", None, "", "GREEN", 32.7, 26.0),
+            FrontLed("D212", "TEMP", "STATUS", None, "", "YELLOW", 47.7, 26.0),
+            FrontLed("D206", "RX A", "STATUS", None, "", "GREEN", 97.7, 26.0),
+            FrontLed("D209", "RX B", "STATUS", None, "", "GREEN", 112.7, 26.0),
+            FrontLed("D233", "RGB3", "RGB", 3, "RGB:3", "RGB", 136.7, 26.2),
+            FrontLed("D234", "RGB4", "RGB", 4, "RGB:4", "RGB", 144.7, 26.2),
+            FrontLed("D213", "ALARM", "STATUS", None, "", "RED", 32.7, 33.0),
+            FrontLed("D235", "ZŁA POLARYZACJA 24 V", "STATUS", None, "", "UNKNOWN", 14.7, 36.0),
+        ),
+    ),
+    # --- FRONT02 rev. C (ADA-16) ---
+    "ADA-16": FrontPanel(
+        model="ADA-16", board="FRONT02", revision="C",
+        width_mm=154.8, height_mm=46.0,
+        leds=(
+            FrontLed("D233", "24V", "STATUS", None, "VOLTAGE:700", "GREEN", 71.7, 11.0),
+            FrontLed("D201", "DI1", "CHANNEL", 1, "DI:1", "GREEN", 31.6, 12.0),
+            FrontLed("D202", "DI2", "CHANNEL", 2, "DI:2", "GREEN", 35.4, 12.0),
+            FrontLed("D203", "DI3", "CHANNEL", 3, "DI:3", "GREEN", 39.2, 12.0),
+            FrontLed("D204", "DI4", "CHANNEL", 4, "DI:4", "GREEN", 43.0, 12.0),
+            FrontLed("D205", "DI5", "CHANNEL", 5, "DI:5", "GREEN", 46.8, 12.0),
+            FrontLed("D206", "DI6", "CHANNEL", 6, "DI:6", "GREEN", 50.6, 12.0),
+            FrontLed("D207", "DI7", "CHANNEL", 7, "DI:7", "GREEN", 54.4, 12.0),
+            FrontLed("D208", "DI8", "CHANNEL", 8, "DI:8", "GREEN", 58.2, 12.0),
+            FrontLed("D217", "DO1", "CHANNEL", 1, "DO:1", "YELLOW", 97.1, 12.0),
+            FrontLed("D218", "DO2", "CHANNEL", 2, "DO:2", "YELLOW", 100.9, 12.0),
+            FrontLed("D219", "DO3", "CHANNEL", 3, "DO:3", "YELLOW", 104.7, 12.0),
+            FrontLed("D220", "DO4", "CHANNEL", 4, "DO:4", "YELLOW", 108.5, 12.0),
+            FrontLed("D221", "DO5", "CHANNEL", 5, "DO:5", "YELLOW", 112.3, 12.0),
+            FrontLed("D222", "DO6", "CHANNEL", 6, "DO:6", "YELLOW", 116.1, 12.0),
+            FrontLed("D223", "DO7", "CHANNEL", 7, "DO:7", "YELLOW", 119.9, 12.0),
+            FrontLed("D224", "DO8", "CHANNEL", 8, "DO:8", "YELLOW", 123.7, 12.0),
+            FrontLed("D234", "RUN", "STATUS", None, "STATUS:0", "GREEN", 71.7, 16.2),
+            FrontLed("D238", "RGB1", "RGB", 1, "RGB:1", "RGB", 136.7, 18.2),
+            FrontLed("D239", "RGB2", "RGB", 2, "RGB:2", "RGB", 144.7, 18.2),
+            FrontLed("D235", "TX", "STATUS", None, "", "YELLOW", 71.7, 21.4),
+            FrontLed("D240", "RGB3", "RGB", 3, "RGB:3", "RGB", 136.7, 26.2),
+            FrontLed("D241", "RGB4", "RGB", 4, "RGB:4", "RGB", 144.7, 26.2),
+            FrontLed("D236", "RX", "STATUS", None, "", "GREEN", 71.7, 26.6),
+            FrontLed("D237", "ERR", "STATUS", None, "STATUS:7", "RED", 71.7, 31.8),
+            FrontLed("D209", "DI9", "CHANNEL", 9, "DI:9", "GREEN", 31.6, 34.0),
+            FrontLed("D210", "DI10", "CHANNEL", 10, "DI:10", "GREEN", 35.4, 34.0),
+            FrontLed("D211", "DI11", "CHANNEL", 11, "DI:11", "GREEN", 39.2, 34.0),
+            FrontLed("D212", "DI12", "CHANNEL", 12, "DI:12", "GREEN", 43.0, 34.0),
+            FrontLed("D213", "DI13", "CHANNEL", 13, "DI:13", "GREEN", 46.8, 34.0),
+            FrontLed("D214", "DI14", "CHANNEL", 14, "DI:14", "GREEN", 50.6, 34.0),
+            FrontLed("D215", "DI15", "CHANNEL", 15, "DI:15", "GREEN", 54.4, 34.0),
+            FrontLed("D216", "DI16", "CHANNEL", 16, "DI:16", "GREEN", 58.2, 34.0),
+            FrontLed("D225", "DO9", "CHANNEL", 9, "DO:9", "YELLOW", 97.1, 34.0),
+            FrontLed("D226", "DO10", "CHANNEL", 10, "DO:10", "YELLOW", 100.9, 34.0),
+            FrontLed("D227", "DO11", "CHANNEL", 11, "DO:11", "YELLOW", 104.7, 34.0),
+            FrontLed("D228", "DO12", "CHANNEL", 12, "DO:12", "YELLOW", 108.5, 34.0),
+            FrontLed("D229", "DO13", "CHANNEL", 13, "DO:13", "YELLOW", 112.3, 34.0),
+            FrontLed("D230", "DO14", "CHANNEL", 14, "DO:14", "YELLOW", 116.1, 34.0),
+            FrontLed("D231", "DO15", "CHANNEL", 15, "DO:15", "YELLOW", 119.9, 34.0),
+            FrontLed("D232", "DO16", "CHANNEL", 16, "DO:16", "YELLOW", 123.7, 34.0),
+            FrontLed("D242", "ZŁA POLARYZACJA 24 V", "STATUS", None, "VOLTAGE_FAULT:0", "UNKNOWN", 8.7, 36.0),
+            FrontLed("D243", "ZŁA POLARYZACJA COM", "STATUS", None, "VOLTAGE_FAULT:3", "UNKNOWN", 16.7, 36.0),
+        ),
+    ),
+    # --- FRONT03 rev. A (KARIS-8) ---
+    "KARIS-8": FrontPanel(
+        model="KARIS-8", board="FRONT03", revision="A",
+        width_mm=101.4, height_mm=46.0,
+        leds=(
+            FrontLed("D233", "24V", "STATUS", None, "VOLTAGE:700", "GREEN", 44.5, 9.5),
+            FrontLed("D201", "AI1", "CHANNEL", 1, "AI:1", "UNKNOWN", 8.3, 11.5),
+            FrontLed("D202", "AI2", "CHANNEL", 2, "AI:2", "UNKNOWN", 16.0, 11.5),
+            FrontLed("D203", "AI3", "CHANNEL", 3, "AI:3", "UNKNOWN", 23.7, 11.5),
+            FrontLed("D204", "AI4", "CHANNEL", 4, "AI:4", "UNKNOWN", 31.4, 11.5),
+            FrontLed("D234", "RUN", "STATUS", None, "STATUS:0", "GREEN", 44.5, 14.7),
+            FrontLed("D209", "RGB1", "RGB", 1, "RGB:1", "RGB", 77.3, 18.2),
+            FrontLed("D210", "RGB2", "RGB", 2, "RGB:2", "RGB", 85.3, 18.2),
+            FrontLed("D235", "TX", "STATUS", None, "", "YELLOW", 44.5, 19.9),
+            FrontLed("D236", "RX", "STATUS", None, "", "GREEN", 44.5, 25.1),
+            FrontLed("D211", "RGB3", "RGB", 3, "RGB:3", "RGB", 77.3, 26.2),
+            FrontLed("D212", "RGB4", "RGB", 4, "RGB:4", "RGB", 85.3, 26.2),
+            FrontLed("D237", "ERR", "STATUS", None, "STATUS:7", "RED", 44.5, 30.3),
+            FrontLed("D205", "AI5", "CHANNEL", 5, "AI:5", "UNKNOWN", 8.3, 35.5),
+            FrontLed("D206", "AI6", "CHANNEL", 6, "AI:6", "UNKNOWN", 16.0, 35.5),
+            FrontLed("D207", "AI7", "CHANNEL", 7, "AI:7", "UNKNOWN", 23.7, 35.5),
+            FrontLed("D208", "AI8", "CHANNEL", 8, "AI:8", "UNKNOWN", 31.4, 35.5),
+            FrontLed("D221", "ZŁA POLARYZACJA 24 V", "STATUS", None, "VOLTAGE_FAULT:0", "UNKNOWN", 68.8, 36.0),
+        ),
+    ),
+    # --- FRONT04 rev. A (ADA-SEC) ---
+    "ADA-SEC": FrontPanel(
+        model="ADA-SEC", board="FRONT04", revision="A",
+        width_mm=154.8, height_mm=46.0,
+        leds=(
+            FrontLed("D201", "LINIA 1", "CHANNEL", 1, "LINE:1", "UNKNOWN", 33.35, 8.4),
+            FrontLed("D202", "LINIA 2", "CHANNEL", 2, "LINE:2", "UNKNOWN", 41.05, 8.4),
+            FrontLed("D203", "LINIA 3", "CHANNEL", 3, "LINE:3", "UNKNOWN", 48.75, 8.4),
+            FrontLed("D204", "LINIA 4", "CHANNEL", 4, "LINE:4", "UNKNOWN", 56.45, 8.4),
+            FrontLed("D213", "LINIA 13", "CHANNEL", 13, "LINE:13", "UNKNOWN", 98.85, 8.4),
+            FrontLed("D214", "LINIA 14", "CHANNEL", 14, "LINE:14", "UNKNOWN", 106.55, 8.4),
+            FrontLed("D215", "LINIA 15", "CHANNEL", 15, "LINE:15", "UNKNOWN", 114.25, 8.4),
+            FrontLed("D216", "LINIA 16", "CHANNEL", 16, "LINE:16", "UNKNOWN", 121.95, 8.4),
+            FrontLed("D233", "24V", "STATUS", None, "VOLTAGE:700", "GREEN", 71.7, 11.0),
+            FrontLed("D234", "RUN", "STATUS", None, "STATUS:0", "GREEN", 71.7, 16.2),
+            FrontLed("D205", "LINIA 5", "CHANNEL", 5, "LINE:5", "UNKNOWN", 33.35, 17.6),
+            FrontLed("D206", "LINIA 6", "CHANNEL", 6, "LINE:6", "UNKNOWN", 41.05, 17.6),
+            FrontLed("D207", "LINIA 7", "CHANNEL", 7, "LINE:7", "UNKNOWN", 48.75, 17.6),
+            FrontLed("D208", "LINIA 8", "CHANNEL", 8, "LINE:8", "UNKNOWN", 56.45, 17.6),
+            FrontLed("D217", "LINIA 17", "CHANNEL", 17, "LINE:17", "UNKNOWN", 98.85, 17.6),
+            FrontLed("D218", "LINIA 18", "CHANNEL", 18, "LINE:18", "UNKNOWN", 106.55, 17.6),
+            FrontLed("D219", "LINIA 19", "CHANNEL", 19, "LINE:19", "UNKNOWN", 114.25, 17.6),
+            FrontLed("D220", "LINIA 20", "CHANNEL", 20, "LINE:20", "UNKNOWN", 121.95, 17.6),
+            FrontLed("D225", "RGB1", "RGB", 1, "RGB:1", "RGB", 136.7, 18.2),
+            FrontLed("D226", "RGB2", "RGB", 2, "RGB:2", "RGB", 144.7, 18.2),
+            FrontLed("D235", "TX", "STATUS", None, "", "YELLOW", 71.7, 21.4),
+            FrontLed("D227", "RGB3", "RGB", 3, "RGB:3", "RGB", 136.7, 26.2),
+            FrontLed("D228", "RGB4", "RGB", 4, "RGB:4", "RGB", 144.7, 26.2),
+            FrontLed("D236", "RX", "STATUS", None, "", "GREEN", 71.7, 26.6),
+            FrontLed("D209", "LINIA 9", "CHANNEL", 9, "LINE:9", "UNKNOWN", 33.35, 26.799999),
+            FrontLed("D210", "LINIA 10", "CHANNEL", 10, "LINE:10", "UNKNOWN", 41.05, 26.799999),
+            FrontLed("D211", "LINIA 11", "CHANNEL", 11, "LINE:11", "UNKNOWN", 48.75, 26.799999),
+            FrontLed("D212", "LINIA 12", "CHANNEL", 12, "LINE:12", "UNKNOWN", 56.45, 26.799999),
+            FrontLed("D221", "LINIA 21", "CHANNEL", 21, "LINE:21", "UNKNOWN", 98.85, 26.799999),
+            FrontLed("D222", "LINIA 22", "CHANNEL", 22, "LINE:22", "UNKNOWN", 106.55, 26.799999),
+            FrontLed("D223", "LINIA 23", "CHANNEL", 23, "LINE:23", "UNKNOWN", 114.25, 26.799999),
+            FrontLed("D224", "LINIA 24", "CHANNEL", 24, "LINE:24", "UNKNOWN", 121.95, 26.799999),
+            FrontLed("D237", "ERR", "STATUS", None, "STATUS:7", "RED", 71.7, 31.8),
+            FrontLed("D241", "ZŁA POLARYZACJA 24 V", "STATUS", None, "VOLTAGE_FAULT:0", "UNKNOWN", 14.7, 36.0),
+        ),
+    ),
+}
+
+
+def front_panel(model) -> Optional[FrontPanel]:
+    """Opis frontu dla modelu z projektu, albo None.
+
+    None znaczy "nie wiem, jak to wygląda" i ma być narysowane jako
+    zastępczy prostokąt z id, modelem i adresem - nigdy jako front
+    innego modułu. Dotyczy EPM, starych kart ELA/ADA i każdej literówki
+    w nazwie modelu."""
+    if model is None:
+        return None
+    name = str(model).strip().upper()
+    if name == FRONT_CORE:
+        return FRONTS[FRONT_CORE]
+    return FRONTS.get(normalize_model(name))
+
+
+def led_source_kind(led) -> str:
+    """Co przed dwukropkiem: "STATUS", "VOLTAGE", "LINE"... Pusty napis
+    dla diody bez źródła."""
+    return getattr(led, "source", "").split(":", 1)[0]
+
+
+def led_source_index(led):
+    """Liczba po dwukropku (numer bitu, adres rejestru, numer kanału),
+    albo None dla diody bez źródła."""
+    source = getattr(led, "source", "")
+    if ":" not in source:
+        return None
+    try:
+        return int(source.split(":", 1)[1])
+    except ValueError:
+        return None
 
 
 # --- EPM ------------------------------------------------------------------------------------
