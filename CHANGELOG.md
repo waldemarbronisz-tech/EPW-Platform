@@ -8,6 +8,14 @@ zostawić.
 
 ## Niewydane
 
+- **Sprzęt w repozytorium** (`hardware/`) — projekty KiCad dziesięciu
+  płytek: CORE, ADA, KARIS-8, ADA Secure i EPM, z listami części, plikami
+  produkcyjnymi, raportami i recenzjami. Niezatwierdzone do produkcji,
+  niczego nie zbudowano ani nie zmierzono.
+- **Mapa rejestrów w jednej tabeli** (`shared/docs/MAPA_REJESTROW_EPW.xlsx`,
+  tworzy ją `generate_register_table.py`) — z propozycją mapy ADA Secure
+  i uzupełnieniem EPM, ADA-16 i KARIS-8. Kod programów bez zmian.
+
 - **Dostęp zdalny** (etap 4) — logowanie także na odczytach API (jedyny
   wyjątek `GET /api/v1/health`; `/docs` wyłączone; ustawienie
   `api.open_local_reads` tylko dla połączeń z samego sterownika, ruch

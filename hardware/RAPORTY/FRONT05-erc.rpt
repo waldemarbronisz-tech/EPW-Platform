@@ -1,0 +1,275 @@
+ERC report (2026-12-29T17:18:41+0100, Encoding UTF8)
+
+***** Sheet /
+
+***** Sheet /Taśmy i zasilanie/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 53.34 mm): Global Label 'SCLK'
+    @(33.02 mm, 130.81 mm): Label 'SCLK'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 58.42 mm): Global Label 'SDI'
+    @(48.26 mm, 130.81 mm): Label 'SDI'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 63.50 mm): Global Label 'CS1'
+    @(63.50 mm, 130.81 mm): Label 'CS1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 68.58 mm): Global Label 'CS2'
+    @(78.74 mm, 130.81 mm): Label 'CS2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 73.66 mm): Global Label 'CS3'
+    @(93.98 mm, 130.81 mm): Label 'CS3'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 78.74 mm): Global Label 'CS4'
+    @(109.22 mm, 130.81 mm): Label 'CS4'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 83.82 mm): Global Label 'TRIP1'
+    @(121.92 mm, 83.82 mm): Label 'TRIP1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 88.90 mm): Global Label 'TRIP2'
+    @(121.92 mm, 81.28 mm): Label 'TRIP2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 93.98 mm): Global Label 'TRIP3'
+    @(121.92 mm, 78.74 mm): Label 'TRIP3'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 99.06 mm): Global Label 'U_TXD'
+    @(121.92 mm, 68.58 mm): Label 'U_TXD'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 104.14 mm): Global Label 'U_DE'
+    @(121.92 mm, 63.50 mm): Label 'U_DE'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 109.22 mm): Global Label 'SCL'
+    @(121.92 mm, 91.44 mm): Label 'SCL'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 114.30 mm): Global Label 'SDA'
+    @(121.92 mm, 88.90 mm): Label 'SDA'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 53.34 mm): Global Label 'RSCLK1'
+    @(124.46 mm, 143.51 mm): Label 'RSCLK1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 58.42 mm): Global Label 'RSCLK2'
+    @(139.70 mm, 143.51 mm): Label 'RSCLK2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 63.50 mm): Global Label 'D1'
+    @(63.50 mm, 71.12 mm): Label 'D1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 68.58 mm): Global Label 'D2'
+    @(63.50 mm, 66.04 mm): Label 'D2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 73.66 mm): Global Label 'IRQ0_N'
+    @(63.50 mm, 73.66 mm): Label 'IRQ0_N'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 78.74 mm): Global Label 'OC1_N'
+    @(63.50 mm, 58.42 mm): Label 'OC1_N'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 83.82 mm): Global Label 'OC2_N'
+    @(121.92 mm, 76.20 mm): Label 'OC2_N'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 88.90 mm): Global Label 'OC3_N'
+    @(121.92 mm, 71.12 mm): Label 'OC3_N'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 93.98 mm): Global Label 'OC4_N'
+    @(63.50 mm, 63.50 mm): Label 'OC4_N'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 99.06 mm): Global Label 'U_RXD'
+    @(121.92 mm, 66.04 mm): Label 'U_RXD'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 104.14 mm): Global Label 'F_24V'
+    @(121.92 mm, 96.52 mm): Label 'F_24V'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(231.14 mm, 109.22 mm): Global Label 'REV_K'
+    @(121.92 mm, 93.98 mm): Label 'REV_K'
+
+***** Sheet /Procesor/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(279.40 mm, 203.20 mm): Global Label 'MTRIP1'
+    @(104.14 mm, 137.16 mm): Label 'MTRIP1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(279.40 mm, 208.28 mm): Global Label 'MTRIP2'
+    @(104.14 mm, 154.94 mm): Label 'MTRIP2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(279.40 mm, 213.36 mm): Global Label 'MTRIP3'
+    @(104.14 mm, 167.64 mm): Label 'MTRIP3'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 182.88 mm): Global Label 'E_REF'
+    @(170.18 mm, 78.74 mm): Label 'E_REF'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 187.96 mm): Global Label 'E_MDIO'
+    @(170.18 mm, 81.28 mm): Label 'E_MDIO'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 193.04 mm): Global Label 'E_CRS'
+    @(170.18 mm, 93.98 mm): Label 'E_CRS'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 198.12 mm): Global Label 'E_MDC'
+    @(170.18 mm, 165.10 mm): Label 'E_MDC'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 203.20 mm): Global Label 'E_RX0'
+    @(170.18 mm, 172.72 mm): Label 'E_RX0'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 208.28 mm): Global Label 'E_RX1'
+    @(170.18 mm, 175.26 mm): Label 'E_RX1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 157.48 mm): Global Label 'Q_CS'
+    @(104.14 mm, 127.00 mm): Label 'Q_CS'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 213.36 mm): Global Label 'E_TXEN'
+    @(170.18 mm, 147.32 mm): Label 'E_TXEN'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 162.56 mm): Global Label 'Q_IO0'
+    @(104.14 mm, 170.18 mm): Label 'Q_IO0'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 218.44 mm): Global Label 'E_TX0'
+    @(170.18 mm, 149.86 mm): Label 'E_TX0'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 167.64 mm): Global Label 'Q_IO1'
+    @(104.14 mm, 172.72 mm): Label 'Q_IO1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 172.72 mm): Global Label 'Q_IO2'
+    @(104.14 mm, 104.14 mm): Label 'Q_IO2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 223.52 mm): Global Label 'E_TX1'
+    @(170.18 mm, 152.40 mm): Label 'E_TX1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 177.80 mm): Global Label 'Q_IO3'
+    @(104.14 mm, 175.26 mm): Label 'Q_IO3'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 228.60 mm): Global Label 'E_RST'
+    @(104.14 mm, 142.24 mm): Label 'E_RST'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 182.88 mm): Global Label 'SD_D0'
+    @(170.18 mm, 182.88 mm): Label 'SD_D0'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 233.68 mm): Global Label 'Q_CLK'
+    @(170.18 mm, 124.46 mm): Label 'Q_CLK'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 187.96 mm): Global Label 'SD_CK'
+    @(170.18 mm, 193.04 mm): Label 'SD_CK'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 193.04 mm): Global Label 'SD_CMD'
+    @(104.14 mm, 147.32 mm): Label 'SD_CMD'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 198.12 mm): Global Label 'SD_DET'
+    @(104.14 mm, 152.40 mm): Label 'SD_DET'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 203.20 mm): Global Label 'F_SCK'
+    @(170.18 mm, 88.90 mm): Label 'F_SCK'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 208.28 mm): Global Label 'F_SDI'
+    @(170.18 mm, 132.08 mm): Label 'F_SDI'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 213.36 mm): Global Label 'LED_RUN'
+    @(104.14 mm, 99.06 mm): Label 'LED_RUN'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 157.48 mm): Global Label 'WD_OK'
+    @(104.14 mm, 144.78 mm): Label 'WD_OK'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 218.44 mm): Global Label 'LED_TX'
+    @(104.14 mm, 101.60 mm): Label 'LED_TX'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 162.56 mm): Global Label 'ADDR0'
+    @(170.18 mm, 162.56 mm): Label 'ADDR0'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 167.64 mm): Global Label 'ADDR1'
+    @(170.18 mm, 76.20 mm): Label 'ADDR1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 223.52 mm): Global Label 'LED_RX'
+    @(170.18 mm, 134.62 mm): Label 'LED_RX'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 172.72 mm): Global Label 'ADDR2'
+    @(170.18 mm, 83.82 mm): Label 'ADDR2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 228.60 mm): Global Label 'LED_ERR'
+    @(170.18 mm, 137.16 mm): Label 'LED_ERR'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 177.80 mm): Global Label 'ADDR3'
+    @(170.18 mm, 86.36 mm): Label 'ADDR3'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(340.36 mm, 233.68 mm): Global Label 'WD_KICK'
+    @(104.14 mm, 116.84 mm): Label 'WD_KICK'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 182.88 mm): Global Label 'ADDR4'
+    @(170.18 mm, 91.44 mm): Label 'ADDR4'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 187.96 mm): Global Label 'ADDR5'
+    @(170.18 mm, 119.38 mm): Label 'ADDR5'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 193.04 mm): Global Label 'ADDR6'
+    @(170.18 mm, 121.92 mm): Label 'ADDR6'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(370.84 mm, 198.12 mm): Global Label 'CFG'
+    @(170.18 mm, 144.78 mm): Label 'CFG'
+
+***** Sheet /Ethernet/
+
+***** Sheet /Pamięci, adres, watchdog/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(309.88 mm, 220.98 mm): Global Label 'F_OK'
+    @(144.78 mm, 163.83 mm): Label 'F_OK'
+
+***** Sheet /Diody/
+
+ ** ERC messages: 65  Errors 0  Warnings 65

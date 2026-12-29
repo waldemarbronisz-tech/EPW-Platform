@@ -1,0 +1,25 @@
+ERC report (2026-12-29T15:53:51+0100, Encoding UTF8)
+
+***** Sheet /
+
+***** Sheet /Zasilanie 24 V na 5 V/
+
+***** Sheet /Złącze Raspberry Pi/
+
+***** Sheet /Podwójny UART na SPI/
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(114.30 mm, 121.92 mm): Symbol U401 Pin 14 [SDA/VSS, Bidirectional, Line]
+    @(271.78 mm, 63.50 mm): Symbol #FLG202 Pin 1 [pwr, Power output, Line]
+
+***** Sheet /Magistrala RS-485 A/
+
+***** Sheet /Magistrala RS-485 B/
+
+***** Sheet /Nadzór i przycisk/
+
+***** Sheet /Pomiary, wentylator i front/
+
+***** Sheet /Pomiar 5 V i 3,3 V, praca z akumulatora/
+
+ ** ERC messages: 1  Errors 0  Warnings 1

@@ -1,0 +1,1970 @@
+{
+"CPU01": {
+"C201": [
+"47 µF 50 V 105 °C, SMD 6,3x7,7",
+"Capacitor_SMD:CP_Elec_6.3x7.7"
+],
+"C202": [
+"22 µF 16 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C203": [
+"22 µF 16 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C204": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C205": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C206": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C207": [
+"2,2 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C208": [
+"2,2 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C209": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C301": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C302": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C303": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C304": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C305": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C306": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C307": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C308": [
+"12 pF 50 V C0G, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C309": [
+"12 pF 50 V C0G, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C310": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C405": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C406": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C407": [
+"10 nF 50 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C501": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C502": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C503": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C504": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C505": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C506": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C508": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"D201": [
+"SS110",
+"Diode_SMD:D_SMA"
+],
+"D202": [
+"SMAJ30CA",
+"Diode_SMD:D_SMA"
+],
+"D203": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D204": [
+"SS110",
+"Diode_SMD:D_SMA"
+],
+"D301": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D302": [
+"LED 0603 żółta",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D303": [
+"LED 0603 czerwona",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D404": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D405": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D406": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D501": [
+"NUP3105LT1G",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"F201": [
+"MF-SM030-2",
+"Fuse:Fuse_2920_7451Metric"
+],
+"F501": [
+"1206L005/60WR",
+"Fuse:Fuse_1206_3216Metric"
+],
+"J301": [
+"listwa kołkowa 1x5 2,54 mm",
+"Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
+],
+"J401": [
+"gniazdo 2x12 2,54 mm, wys. 8,5 mm",
+"Connector_PinSocket_2.54mm:PinSocket_2x12_P2.54mm_Vertical"
+],
+"J501": [
+"listwa kołkowa 1x2 2,54 mm + zworka",
+"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+],
+"L201": [
+"SRN6045TA-330M",
+"Inductor_SMD:L_Bourns_SRN6045TA"
+],
+"L301": [
+"ferryt 600 Ω @ 100 MHz, 0603",
+"Inductor_SMD:L_0603_1608Metric"
+],
+"PS501": [
+"F0505S-1WR3",
+"EPW:Mornsun_F_S-1WR3_SIP7"
+],
+"Q401": [
+"BC857B",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"R201": [
+"1,5 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R202": [
+"54,9 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R203": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R301": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R302": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R303": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R304": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R404": [
+"10 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R405": [
+"22 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R408": [
+"47 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R409": [
+"220 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R410": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R411": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R413": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R414": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R415": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R416": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R501": [
+"270 Ω 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R502": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R503": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R504": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R505": [
+"100 Ω 2 W 1 %, 2512",
+"Resistor_SMD:R_2512_6332Metric"
+],
+"R506": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R509": [
+"4,7 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R510": [
+"4,7 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"S301": [
+"DSHP08TS",
+"Button_Switch_SMD:SW_DIP_SPSTx08_Slide_KingTek_DSHP08TS_W7.62mm_P1.27mm"
+],
+"U202": [
+"LMR16006XDDCR",
+"Package_TO_SOT_SMD:SOT-23-6"
+],
+"U203": [
+"AP2112K-3.3TRG1",
+"Package_TO_SOT_SMD:SOT-23-5"
+],
+"U301": [
+"STM32G431CBT6",
+"Package_QFP:LQFP-48_7x7mm_P0.5mm"
+],
+"U402": [
+"TLP291(GB-TP,E)",
+"Package_SO:SOIC-4_4.55x2.6mm_P1.27mm"
+],
+"U501": [
+"ISO7731FDWR",
+"Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"
+],
+"U502": [
+"AP2112K-3.3TRG1",
+"Package_TO_SOT_SMD:SOT-23-5"
+],
+"U503": [
+"THVD2410DR",
+"Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+],
+"X201": [
+"MCV 1,5/4-G-3,5",
+"Connector_Phoenix_MC:PhoenixContact_MCV_1,5_4-G-3.5_1x04_P3.50mm_Vertical"
+],
+"X402": [
+"MCV 1,5/2-G-3,5",
+"Connector_Phoenix_MC:PhoenixContact_MCV_1,5_2-G-3.5_1x02_P3.50mm_Vertical"
+],
+"X501": [
+"MCV 1,5/6-G-3,5",
+"Connector_Phoenix_MC:PhoenixContact_MCV_1,5_6-G-3.5_1x06_P3.50mm_Vertical"
+],
+"Y301": [
+"8 MHz, CL 8-10 pF, ±30 ppm, 3225",
+"Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm"
+]
+},
+"ADA01": {
+"C201": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C301": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C302": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C303": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C401": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C402": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C403": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C501": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C601": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"D301": [
+"SS110",
+"Diode_SMD:D_SMA"
+],
+"D302": [
+"SMCJ28CA",
+"Diode_SMD:D_SMC"
+],
+"D401": [
+"SS110",
+"Diode_SMD:D_SMA"
+],
+"D402": [
+"SMCJ28CA",
+"Diode_SMD:D_SMC"
+],
+"D501": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D502": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D503": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D504": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D505": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D506": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D507": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D508": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D509": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D510": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D511": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D512": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D513": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D514": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D515": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D516": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D517": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D518": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D519": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D520": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D521": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D522": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D523": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D524": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D525": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D526": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D527": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D528": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D529": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D530": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D531": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D532": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D601": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D602": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D603": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D604": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D605": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D606": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D607": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D608": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D609": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D610": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D611": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D612": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D613": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D614": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D615": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D616": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D617": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D618": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D619": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D620": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D621": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D622": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D623": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D624": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D625": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D626": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D627": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D628": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D629": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D630": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D631": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D632": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"F301": [
+"MF-MSMF014-2",
+"Fuse:Fuse_1812_4532Metric"
+],
+"F401": [
+"MF-MSMF014-2",
+"Fuse:Fuse_1812_4532Metric"
+],
+"J201": [
+"listwa kołkowa 2x12 2,54 mm",
+"Connector_PinHeader_2.54mm:PinHeader_2x12_P2.54mm_Vertical"
+],
+"R201": [
+"47 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R202": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R203": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R204": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R301": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R302": [
+"4,7 kΩ 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R303": [
+"1 MΩ 0,5 W 1 %, 2010",
+"Resistor_SMD:R_2010_5025Metric"
+],
+"R304": [
+"0 Ω, 2010",
+"Resistor_SMD:R_2010_5025Metric"
+],
+"R401": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R402": [
+"4,7 kΩ 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R403": [
+"1 MΩ 0,5 W 1 %, 2010",
+"Resistor_SMD:R_2010_5025Metric"
+],
+"R404": [
+"0 Ω, 2010",
+"Resistor_SMD:R_2010_5025Metric"
+],
+"R501": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R502": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R503": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R504": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R505": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R506": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R507": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R508": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R509": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R510": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R511": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R512": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R513": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R514": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R515": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R516": [
+"8,2 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R601": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R602": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R603": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R604": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R605": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R606": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R607": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R608": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R609": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R610": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R611": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R612": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R613": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R614": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R615": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R616": [
+"4,7 kΩ 0,25 W 1 %, 1206 (wejścia DI)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R617": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R618": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R619": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R620": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R621": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R622": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R623": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R624": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R625": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R626": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R627": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R628": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R629": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R630": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R631": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R632": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R633": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"RN501": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"RN502": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"RN503": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"RN504": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"RN601": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"RN602": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"RN603": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"RN604": [
+"4 x 10 kΩ, 0603x4 (np. CAY16-103J4LF)",
+"Resistor_SMD:R_Array_Convex_4x0603"
+],
+"U301": [
+"ISO808A",
+"EPW:ISO808A_PowerSO-36"
+],
+"U401": [
+"ISO808A",
+"EPW:ISO808A_PowerSO-36"
+],
+"U501": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U502": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U503": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U504": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U505": [
+"TCA9555PWR",
+"Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm"
+],
+"U601": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U602": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U603": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U604": [
+"TLP291-4(GB-TP,E)",
+"Package_SO:SOP-16_4.55x10.3mm_P1.27mm"
+],
+"U605": [
+"TCA9555PWR",
+"Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm"
+],
+"X301": [
+"MC 1,5/10-G-3,5",
+"Connector_Phoenix_MC:PhoenixContact_MC_1,5_10-G-3.5_1x10_P3.50mm_Horizontal"
+],
+"X401": [
+"MC 1,5/10-G-3,5",
+"Connector_Phoenix_MC:PhoenixContact_MC_1,5_10-G-3.5_1x10_P3.50mm_Horizontal"
+],
+"X601": [
+"MC 1,5/10-G-3,5",
+"Connector_Phoenix_MC:PhoenixContact_MC_1,5_10-G-3.5_1x10_P3.50mm_Horizontal"
+],
+"X602": [
+"MC 1,5/10-G-3,5",
+"Connector_Phoenix_MC:PhoenixContact_MC_1,5_10-G-3.5_1x10_P3.50mm_Horizontal"
+]
+},
+"CORE01": {
+"C201": [
+"EEE-FT1H331GP",
+"Capacitor_SMD:CP_Elec_10x10.5"
+],
+"C202": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C203": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C204": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C205": [
+"1 nF 2 kV X7R, 1206",
+"Capacitor_SMD:C_1206_3216Metric"
+],
+"C206": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C207": [
+"4,7 nF 50 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C208": [
+"47 pF 50 V C0G, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C209": [
+"47 µF 10 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C210": [
+"47 µF 10 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C211": [
+"47 µF 10 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C212": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C301": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C302": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C401": [
+"22 pF 50 V C0G, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C402": [
+"22 pF 50 V C0G, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C403": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C404": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C501": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C502": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C503": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C504": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C505": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C506": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C507": [
+"1 nF 2 kV X7R, 1206",
+"Capacitor_SMD:C_1206_3216Metric"
+],
+"C508": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C601": [
+"4,7 µF 100 V X7R, 1210",
+"Capacitor_SMD:C_1210_3225Metric"
+],
+"C602": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C603": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C604": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C605": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C606": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C607": [
+"1 nF 2 kV X7R, 1206",
+"Capacitor_SMD:C_1206_3216Metric"
+],
+"C608": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C701": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C702": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C703": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C801": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C802": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C803": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C804": [
+"10 nF 50 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C901": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C902": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C903": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C904": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"D201": [
+"SMCJ28CA",
+"Diode_SMD:D_SMC"
+],
+"D202": [
+"SK510C (100 V / 5 A, SMC)",
+"Diode_SMD:D_SMC"
+],
+"D203": [
+"B560C-13-F",
+"Diode_SMD:D_SMC"
+],
+"D204": [
+"BAV21WS-7-F",
+"Diode_SMD:D_SOD-323"
+],
+"D501": [
+"NUP3105LT1G",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"D601": [
+"NUP3105LT1G",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"D701": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D702": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D703": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D704": [
+"BZT52B18S",
+"Diode_SMD:D_SOD-323"
+],
+"D705": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"D801": [
+"SS110 (SOD-123FL)",
+"Diode_SMD:D_SOD-123F"
+],
+"D901": [
+"1N4148WS",
+"Diode_SMD:D_SOD-323"
+],
+"F201": [
+"0452003.MRL (NANO2 zwłoczny 3 A)",
+"Fuse:Fuse_Littelfuse-NANO2-451_453"
+],
+"F501": [
+"1206L005/60WR",
+"Fuse:Fuse_1206_3216Metric"
+],
+"F601": [
+"1206L005/60WR",
+"Fuse:Fuse_1206_3216Metric"
+],
+"F801": [
+"bezpiecznik polimerowy 0,35 A 6 V, 1206",
+"Fuse:Fuse_1206_3216Metric"
+],
+"F802": [
+"bezpiecznik polimerowy 0,35 A 6 V, 1206",
+"Fuse:Fuse_1206_3216Metric"
+],
+"F803": [
+"bezpiecznik polimerowy 0,35 A 6 V, 1206",
+"Fuse:Fuse_1206_3216Metric"
+],
+"J301": [
+"gniazdo kołkowe IDC 2x20 2,54 mm, proste",
+"Connector_IDC:IDC-Header_2x20_P2.54mm_Vertical"
+],
+"J302": [
+"listwa kołkowa 1x2 2,54 mm + zworka",
+"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+],
+"J303": [
+"B2P-VH",
+"Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical"
+],
+"J501": [
+"listwa kołkowa 1x2 2,54 mm + zworka",
+"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+],
+"J601": [
+"listwa kołkowa 1x2 2,54 mm + zworka",
+"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+],
+"J801": [
+"B3B-XH-A",
+"Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical"
+],
+"J802": [
+"200528-0200",
+"Connector_FFC-FPC:Molex_200528-0200_1x20-1MP_P1.00mm_Horizontal"
+],
+"K701": [
+"G6K-2F-Y DC5",
+"Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y"
+],
+"L201": [
+"XAL1010-822ME",
+"Inductor_SMD:L_Coilcraft_XAL1010-XXX"
+],
+"PS501": [
+"F0505S-1WR3",
+"EPW:Mornsun_F_S-1WR3_SIP7"
+],
+"PS601": [
+"F0505S-1WR3",
+"EPW:Mornsun_F_S-1WR3_SIP7"
+],
+"Q401": [
+"2N7002",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q402": [
+"2N7002",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q701": [
+"AO3401A",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q702": [
+"BC847B",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q703": [
+"BC847B",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q801": [
+"BSS138",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q802": [
+"AO3401A",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"R201": [
+"887 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R202": [
+"76,8 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R203": [
+"243 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R204": [
+"16,9 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R205": [
+"54,9 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R206": [
+"10,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R207": [
+"10 mΩ 0,5 W 1 %, 1206 (bocznik)",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R208": [
+"4,7 kΩ 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R301": [
+"3,9 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R302": [
+"3,9 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R303": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R401": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R402": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R403": [
+"4,7 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R404": [
+"4,7 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R409": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R410": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R501": [
+"270 Ω 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R503": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R504": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R505": [
+"100 Ω 2 W 1 %, 2512",
+"Resistor_SMD:R_2512_6332Metric"
+],
+"R506": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R508": [
+"1 MΩ 0,5 W 1 %, 2010",
+"Resistor_SMD:R_2010_5025Metric"
+],
+"R601": [
+"270 Ω 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R603": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R604": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R605": [
+"100 Ω 2 W 1 %, 2512",
+"Resistor_SMD:R_2512_6332Metric"
+],
+"R606": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R608": [
+"1 MΩ 0,5 W 1 %, 2010",
+"Resistor_SMD:R_2010_5025Metric"
+],
+"R701": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R702": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R703": [
+"220 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R704": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R705": [
+"4,7 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R706": [
+"10 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R707": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R708": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R709": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R801": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R802": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R803": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R804": [
+"10 kΩ 0,125 W 1 %, 0805",
+"Resistor_SMD:R_0805_2012Metric"
+],
+"R805": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R806": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R807": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R808": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R809": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R810": [
+"100 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R812": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R814": [
+"100 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R815": [
+"100 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R816": [
+"330 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R817": [
+"330 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R818": [
+"330 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R819": [
+"330 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R820": [
+"330 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R821": [
+"330 Ω 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R901": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R902": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R903": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R904": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R905": [
+"2,7 kΩ 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"R906": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R907": [
+"10 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R908": [
+"2,7 kΩ 0,25 W 1 %, 1206",
+"Resistor_SMD:R_1206_3216Metric"
+],
+"TP801": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP802": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP803": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP804": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP901": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP902": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP903": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP904": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"U201": [
+"TPS54560BDDAR",
+"Package_SO:Texas_R-PDSO-G8_EP2.95x4.9mm_Mask2.4x3.1mm_ThermalVias"
+],
+"U301": [
+"24LC32A-I/SN",
+"Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+],
+"U401": [
+"SC16IS752IPW",
+"Package_SO:TSSOP-28_4.4x9.7mm_P0.65mm"
+],
+"U501": [
+"ISO7731FDWR",
+"Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"
+],
+"U502": [
+"AP2112K-3.3TRG1",
+"Package_TO_SOT_SMD:SOT-23-5"
+],
+"U503": [
+"THVD2410DR",
+"Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+],
+"U601": [
+"ISO7731FDWR",
+"Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"
+],
+"U602": [
+"AP2112K-3.3TRG1",
+"Package_TO_SOT_SMD:SOT-23-5"
+],
+"U603": [
+"THVD2410DR",
+"Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+],
+"U801": [
+"SHT41-AD1B-R2",
+"Sensor_Humidity:Sensirion_DFN-4_1.5x1.5mm_P0.8mm_SHT4x_NoCentralPad"
+],
+"U802": [
+"INA237AIDGSR",
+"Package_SO:VSSOP-10_3x3mm_P0.5mm"
+],
+"U901": [
+"ADS1015IDGSR",
+"Package_SO:VSSOP-10_3x3mm_P0.5mm"
+],
+"U902": [
+"TLP291(GB-TP,E)",
+"Package_SO:SOIC-4_4.55x2.6mm_P1.27mm"
+],
+"X201": [
+"MKDS 1,5/4-5,08",
+"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal"
+],
+"X501": [
+"MKDS 1,5/4-5,08",
+"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal"
+],
+"X601": [
+"MKDS 1,5/4-5,08",
+"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal"
+],
+"X701": [
+"MKDS 1,5/3-5,08",
+"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal"
+],
+"X901": [
+"MKDS 1,5/2-5,08",
+"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal"
+],
+"Y401": [
+"14,7456 MHz, CL 12-18 pF, 3225",
+"Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm"
+]
+},
+"FRONT01": {
+"C201": [
+"47 nF 50 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C202": [
+"47 nF 50 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C203": [
+"47 nF 50 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C204": [
+"47 nF 50 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C205": [
+"100 nF 100 V X7R, 0603",
+"Capacitor_SMD:C_0603_1608Metric"
+],
+"C231": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C232": [
+"1 µF 50 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"C233": [
+"10 µF 16 V X7R, 0805",
+"Capacitor_SMD:C_0805_2012Metric"
+],
+"D201": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D202": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D203": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D204": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D205": [
+"LED 0603 żółta",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D206": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D207": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D208": [
+"LED 0603 żółta",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D209": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D210": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D211": [
+"LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN)",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D212": [
+"LED 0603 żółta",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D213": [
+"LED 0603 czerwona",
+"LED_SMD:LED_0603_1608Metric"
+],
+"D221": [
+"BAT54WS",
+"Diode_SMD:D_SOD-323"
+],
+"D222": [
+"BAT54WS",
+"Diode_SMD:D_SOD-323"
+],
+"D223": [
+"BAT54WS",
+"Diode_SMD:D_SOD-323"
+],
+"D224": [
+"BAT54WS",
+"Diode_SMD:D_SOD-323"
+],
+"D231": [
+"61-238/RSGCBKC-B02/ET",
+"EPW:LED_RGB_61-238"
+],
+"D232": [
+"61-238/RSGCBKC-B02/ET",
+"EPW:LED_RGB_61-238"
+],
+"D233": [
+"61-238/RSGCBKC-B02/ET",
+"EPW:LED_RGB_61-238"
+],
+"D234": [
+"61-238/RSGCBKC-B02/ET",
+"EPW:LED_RGB_61-238"
+],
+"D235": [
+"LED 0603 czerwona",
+"LED_SMD:LED_0603_1608Metric"
+],
+"J201": [
+"200528-0200",
+"Connector_FFC-FPC:Molex_200528-0200_1x20-1MP_P1.00mm_Horizontal"
+],
+"Q201": [
+"BSS138",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q202": [
+"BSS138",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q203": [
+"BSS138",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"Q204": [
+"BSS138",
+"Package_TO_SOT_SMD:SOT-23"
+],
+"R201": [
+"100 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R202": [
+"1 MΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R203": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R204": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R205": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R206": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R207": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R208": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R209": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R210": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R211": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R212": [
+"1 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R213": [
+"2,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R214": [
+"1,5 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R215": [
+"100 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R216": [
+"100 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R221": [
+"220 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R222": [
+"220 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R223": [
+"220 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R224": [
+"220 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R231": [
+"10,2 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R232": [
+"4,7 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R233": [
+"4,7 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"R234": [
+"100 kΩ 0,1 W 1 %, 0603",
+"Resistor_SMD:R_0603_1608Metric"
+],
+"S201": [
+"przycisk 6x6 mm, wys. 13 mm",
+"Button_Switch_THT:SW_PUSH_6mm_H13mm"
+],
+"TP201": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP202": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"TP203": [
+"pole pomiarowe na płytce",
+"TestPoint:TestPoint_Pad_D1.5mm"
+],
+"U201": [
+"74LVC14APW",
+"Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
+],
+"U202": [
+"LP5012PWR",
+"Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm"
+]
+}
+}
