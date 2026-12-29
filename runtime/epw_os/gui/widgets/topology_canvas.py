@@ -42,8 +42,21 @@ class TopologyNode:
 class TopologyCanvas(QWidget):
     node_selected = Signal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, topology=None):
+        """`topology` is a gui/pages/topology_model.Topology - THE SAME
+        object the device tree is built from.
+
+        A1: this used to build its own fixed list of four nodes, so when
+        the tree started coming from the project the canvas carried on
+        drawing ELA-01 and EPM-01 beside it. Taking the topology rather
+        than a list of names is deliberate: there is then no way to hand
+        the canvas a different set than the tree has.
+
+        None means no project (isolated widget tests) - the controller
+        alone, which is the honest picture of an empty one.
+        """
         super().__init__(parent)
+        self.topology = topology
         self.setObjectName("SunkenFrame")
         # Grows to fill the splitter pane; the diagram lays itself out
         # against the live width AND height in paintEvent.
@@ -63,20 +76,43 @@ class TopologyCanvas(QWidget):
         self.anim_direction = 1
 
     def setup_nodes(self):
-        # Initial positions. The paintEvent handles symmetrical distribution
-        # Nodes will be updated dynamically but we store their base types
-        self.nodes = [
-            TopologyNode("EPW Controller", "EPW Controller", "Main Controller", 0, 40, is_master=True),
-            TopologyNode("ELA-01", "ELA-01", "Digital Inputs", -200, 220),
-            TopologyNode("ADA-01", "ADA-01", "Digital Outputs", 0, 220),
-            TopologyNode("EPM-01", "EPM-01", "Power Measurement", 200, 220)
-        ]
-        
-        # 20% smaller than before (140x70 -> approx 110x56)
+        """The master node plus one per CARD IN THE PROJECT.
+
+        Positions here are only seeds - paintEvent distributes the slave
+        nodes across the live width - so the x/y below say "left of
+        centre, below the bus" and nothing more.
+
+        A1: the four hardcoded nodes are gone. A node's `key` is the
+        card's label, exactly the string the tree uses for its own item
+        and the status map uses for its tag, so a node and its row in
+        the tree cannot drift apart.
+        """
+        from epw_os.gui.pages.topology_model import CORE_NODE_NAME
+
+        core_name = getattr(self.topology, "core_name", CORE_NODE_NAME)
+        self.nodes = [TopologyNode(core_name, core_name, "", 0, 40, is_master=True)]
+
+        cards = self.topology.all_cards() if self.topology is not None else []
+        for index, card in enumerate(cards):
+            label = card.label()
+            # The description is the MODEL the project holds, or nothing -
+            # never a role ("Digital Inputs") guessed from an id.
+            self.nodes.append(TopologyNode(label, label, card.model or "",
+                                           -200 + index * 200, 220))
+
         for n in self.nodes:
             n.width = 112
             n.height = 56
-            
+
+    def set_topology(self, topology):
+        """Re-seed from a new project. The page owns the Topology; this
+        exists so a project change reaches the canvas through the same
+        call that rebuilds the tree, rather than by constructing a
+        second canvas."""
+        self.topology = topology
+        self.setup_nodes()
+        self.update()
+
     def simulate_and_paint(self):
         # Decay LEDs
         current_time = time.time()
@@ -125,7 +161,9 @@ class TopologyCanvas(QWidget):
 
         # Override node positions for symmetrical distribution
         # EPW at top center
-        epw_n = next(n for n in self.nodes if n.is_master)
+        epw_n = next((n for n in self.nodes if n.is_master), None)
+        if epw_n is None:
+            return                     # nothing to draw; never an exception mid-paint
         epw_n.x = 0
 
         # Distribute slaves evenly

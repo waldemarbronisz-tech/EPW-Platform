@@ -88,7 +88,9 @@ class PageSystemTopology(QWidget):
         main_splitter.addWidget(left_splitter)
 
         # Right Diagram
-        self.canvas = TopologyCanvas()
+        # The SAME Topology object the tree was built from (A1) - not a
+        # second list that could drift from it.
+        self.canvas = TopologyCanvas(topology=self.topology)
         # Task: podpowiedzi - "wskazniki stanu i kolorowe oznaczenia".
         # One tooltip for the whole hand-drawn canvas (RX/TX LEDs and
         # node status colors are painted pixels, not separate widgets a
@@ -144,69 +146,20 @@ class PageSystemTopology(QWidget):
         # still keyed the same way on purpose - see on_tree_selection_changed(),
         # which cross-references these exact keys/names elsewhere in this
         # file and in topology_canvas.py.
-        NO_DATA = tr("pages.system_topology.no_data")
-        self.sim_data = {
-            CORE_NODE_NAME: {
-                "Status": "RUNNING",
-                "CPU Load": NO_DATA,
-                "Memory Usage": NO_DATA,
-                "Communication Threads": NO_DATA,
-                "Protection Engine Status": NO_DATA,
-                "Logic Engine Status": NO_DATA,
-                "Event Recorder Status": NO_DATA,
-                "Database Status": NO_DATA,
-                "Runtime": NO_DATA,
-                "Temperature": NO_DATA
-            },
-            "ELA-01": {
-                "Device": "ELA-01",
-                "Status": "ONLINE",
-                "Firmware": NO_DATA,
-                "Hardware Revision": NO_DATA,
-                "Serial Number": NO_DATA,
-                "Communication": NO_DATA,
-                "Supply Voltage": NO_DATA,
-                "Temperature": NO_DATA,
-                "Frames RX": NO_DATA,
-                "Frames TX": NO_DATA,
-                "CRC Errors": NO_DATA,
-                "Timeouts": NO_DATA,
-                "Last Communication": NO_DATA,
-                "Simulation State": NO_DATA
-            },
-            "ADA-01": {
-                "Device": "ADA-01",
-                "Status": "ONLINE",
-                "Firmware": NO_DATA,
-                "Hardware Revision": NO_DATA,
-                "Serial Number": NO_DATA,
-                "Communication": NO_DATA,
-                "Supply Voltage": NO_DATA,
-                "Temperature": NO_DATA,
-                "Frames RX": NO_DATA,
-                "Frames TX": NO_DATA,
-                "CRC Errors": NO_DATA,
-                "Timeouts": NO_DATA,
-                "Last Communication": NO_DATA,
-                "Simulation State": NO_DATA
-            },
-            "EPM-01": {
-                "Device": "EPM-01",
-                "Status": "ONLINE",
-                "Firmware": NO_DATA,
-                "Hardware Revision": NO_DATA,
-                "Serial Number": NO_DATA,
-                "Communication": NO_DATA,
-                "Supply Voltage": NO_DATA,
-                "Temperature": NO_DATA,
-                "Frames RX": NO_DATA,
-                "Frames TX": NO_DATA,
-                "CRC Errors": NO_DATA,
-                "Timeouts": NO_DATA,
-                "Last Communication": NO_DATA,
-                "Simulation State": NO_DATA
-            }
-        }
+        # A2: this used to be a literal dict holding ELA-01, ADA-01 and
+        # EPM-01 - three devices no project need contain - each with
+        # "Status": "ONLINE" written in, every other field already
+        # NO_DATA. The numbers were gone and the fictional devices
+        # stayed, reporting themselves healthy.
+        #
+        # An invented STATUS is worse than an invented temperature: a
+        # person reads ONLINE and concludes the module is answering.
+        # Nobody acts on 42 C.
+        #
+        # Built from the topology now. The key is still the node label,
+        # which is what on_tree_selection_changed() and the canvas match
+        # on, so the consumer below is unchanged.
+        self.sim_data = self._build_device_rows()
 
         # Default selection: the CORE node, which is the one node every
         # installation has. `pi` - the old hardcoded "EPW Controller"
@@ -214,6 +167,61 @@ class PageSystemTopology(QWidget):
         root = self.tree.topLevelItem(0)
         if root is not None:
             self.tree.setCurrentItem(root)
+
+    def _build_device_rows(self) -> dict:
+        """{node label: {field: value}} for the CORE node and every card
+        in the project.
+
+        Every value is NO_DATA except the ones that are genuinely known:
+        a card's model and its declared channel counts, which come from
+        the project itself. STATUS IS NOT SET HERE AT ALL - it is filled
+        from the node's live tag in on_tree_selection_changed(), and a
+        card with no tag keeps NO_DATA. That is the whole point of A2:
+        no status in this file is a literal.
+        """
+        no_data = tr("pages.system_topology.no_data")
+        rows = {}
+
+        rows[self.topology.core_name] = {
+            "Status": no_data,
+            "CPU Load": no_data,
+            "Memory Usage": no_data,
+            "Communication Threads": no_data,
+            "Protection Engine Status": no_data,
+            "Logic Engine Status": no_data,
+            "Event Recorder Status": no_data,
+            "Database Status": no_data,
+            "Runtime": no_data,
+            "Temperature": no_data,
+        }
+
+        for card in self.topology.all_cards():
+            entry = {
+                "Device": card.card_id,
+                "Status": no_data,
+                # From the project, so not NO_DATA - but never guessed:
+                # an unknown model shows the string the project holds.
+                "Model": card.model or no_data,
+                "Address": str(card.unit_id) if card.unit_id is not None else no_data,
+                "Bus": card.bus,
+            }
+            for kind, count in card.channel_kinds:
+                entry[kind] = str(count)
+            entry.update({
+                "Firmware": no_data,
+                "Hardware Revision": no_data,
+                "Serial Number": no_data,
+                "Supply Voltage": no_data,
+                "Temperature": no_data,
+                "Frames RX": no_data,
+                "Frames TX": no_data,
+                "CRC Errors": no_data,
+                "Timeouts": no_data,
+                "Last Communication": no_data,
+            })
+            rows[card.label()] = entry
+
+        return rows
 
     def _project_devices(self) -> list:
         """ProjectManager.config["devices"] - one row per (card, kind).
