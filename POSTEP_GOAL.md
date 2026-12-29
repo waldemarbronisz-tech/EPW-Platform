@@ -10,9 +10,13 @@ od razu, a nie po przejrzeniu commitów.
 Jeśli etap stoi na `nietknięte` i nie ma commita — to znaczy, że go nie ma.
 Nie ma drugiego dna.
 
+Numer commita etapu wpisuję w **następnym** commicie: commit nie może zawierać
+własnego skrótu, a `--amend` zmienia skrót i rejestr zaczyna wskazywać na coś,
+czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
+
 | etap | status | commit | co w nim jest |
 |---|---|---|---|
-| A — dokończenie sprzątania | **zrobione** (A3 jako PROPOSED) | `730e6a5` | płótno bierze węzły z tej samej `Topology` co drzewko; lista urządzeń budowana z projektu, status nigdy z literału; A3 opisane, nie wdrożone |
+| A — dokończenie sprzątania | **zrobione** (A3 jako PROPOSED) | `4e08d52` | płótno bierze węzły z tej samej `Topology` co drzewko; lista urządzeń budowana z projektu, status nigdy z literału; A3 opisane, nie wdrożone |
 | B — katalog modułów | nietknięte | — | `ADA-SEC` typ 3, mapa rejestrów jako kontrakt dla firmware, EPM jako BLOCKED |
 | C — alarm: moduł rządzi | nietknięte | — | autorytet w module, żądania przez `CommandManager`, brak zapisu uzbrojenia i blokad w `runtime_state.json` |
 | D — EPW Studio | nietknięte | — | skład urządzenia, ustawienia modułu, linie SEC, wykrywanie modułów, kontrola projektu |
