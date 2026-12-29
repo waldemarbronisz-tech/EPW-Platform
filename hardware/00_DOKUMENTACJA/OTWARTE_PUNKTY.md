@@ -9,6 +9,8 @@
 | 3 | Dioda RGB 61-238, F0505S, G6K, generator Y1251: porównać nóżki z kupioną sztuką | Waldek |
 | 4 | Nóżki STM32G431 i STM32H723 wczytać do CubeMX | program |
 | 5 | ADE9000: praca liczników podczas czytania bufora, na płytce uruchomieniowej | przed EPM |
+| 5a | **KARIS-8, front:** diody 24V, RUN, TX, RX i ERR (x = 44,5 mm) wypadają pod żebrem pokrywy (x = 44 mm z rysunku). Po pomiarze żebra przesunąć je o ok. 3 mm w prawo. Napisy przy górnej i dolnej krawędzi wchodzą pod ramkę | po pomiarze D6MG |
+| 5b | **EPM, front:** brak napisu przy diodzie ZŁA POLARYZACJA | przy tej samej poprawce |
 
 ## Blokują uruchomienie
 

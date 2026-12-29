@@ -8,9 +8,9 @@ import bpy
 from mathutils import Vector
 import obudowa as ob
 
-UR = {"CORE": dict(g="CORE01", f="FRONT01", dx=84.2, rev="CORE01 rev. D.1 + FRONT01 rev. B.1", op="STEROWNIK CENTRALNY"), "ADA": dict(g="ADA01", f="FRONT02", dx=0, rev="ADA01 rev. G.1 + FRONT02 rev. C.1", op="16 WEJŚĆ + 16 WYJŚĆ"),
-      "KARIS-8": dict(g="KARIS01", f="FRONT03", dx=0, rev="KARIS01 rev. A.1 + FRONT03 rev. A.1", op="8 WEJŚĆ ANALOGOWYCH"), "ADA Secure": dict(g="SEC01", f="FRONT04", dx=0, rev="SEC01 rev. A.1 + FRONT04 rev. A.1", op="24 LINIE CZUJEK"),
-      "EPM": dict(g="EPM01", f="FRONT05", dx=0, rev="EPM01 rev. A + FRONT05 rev. A", op="POMIAR ENERGII")}
+UR = {"CORE": dict(g="CORE01", f="FRONT01", dx=84.2, rev="CORE01 rev. E + FRONT01 rev. B.2", op="STEROWNIK CENTRALNY"), "ADA": dict(g="ADA01", f="FRONT02", dx=0, rev="ADA01 rev. H + FRONT02 rev. C.2", op="16 WEJŚĆ + 16 WYJŚĆ"),
+      "KARIS-8": dict(g="KARIS01", f="FRONT03", dx=0, rev="KARIS01 rev. B + FRONT03 rev. A.2", op="8 WEJŚĆ ANALOGOWYCH"), "ADA Secure": dict(g="SEC01", f="FRONT04", dx=0, rev="SEC01 rev. B + FRONT04 rev. A.2", op="24 LINIE CZUJEK"),
+      "EPM": dict(g="EPM01", f="FRONT05", dx=0, rev="EPM01 rev. C + FRONT05 rev. C", op="POMIAR ENERGII")}
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
@@ -171,6 +171,14 @@ def widok(w):
     s.camera = bpy.data.objects["kam_" + w]
 
 
+def przod(png, szer=1600):
+    """Widok frontu wprost: rzut równoległy, przezroczyste tło, kadr na obudowę."""
+    widok("przezroczysty"); s = bpy.context.scene; b = [o.matrix_world @ Vector(v) for o in bpy.data.objects if o.type == "MESH" and any(k in o.name for k in ("_korpus", "_oslona", "_podstawa", "_zatrzask", "_osl")) for v in o.bound_box]
+    x0, x1, y0, y1 = min(v.x for v in b) - 2, max(v.x for v in b) + 2, min(v.y for v in b) - 2, max(v.y for v in b) + 2
+    k = kamera("kam_przod", ((x0 + x1) / 2, (y0 + y1) / 2, 600), ((x0 + x1) / 2, (y0 + y1) / 2, 0), 50, s.collection); k.rotation_euler = (0, 0, 0); k.data.type = "ORTHO"; k.data.ortho_scale = max(x1 - x0, y1 - y0); s.camera = k
+    s.render.resolution_x, s.render.resolution_y = szer, round(szer * (y1 - y0) / (x1 - x0)); s.cycles.samples = 48; s.render.filepath = png; bpy.ops.render.render(write_still=True)
+
+
 def buduj(m3d, cad, out):
     for u in UR:
         bpy.ops.wm.read_factory_settings(use_empty=True); L = ob.OBUD[ob.TYP[u]]["L"]; c = (L / 2, -ob.Y / 2, 26); urzadzenie(u, m3d, cad, bpy.context.scene.collection); cm, ck = scena_wspolna(L, c); R = 200 if L > 120 else 165
@@ -209,4 +217,5 @@ if __name__ == "__main__":
     elif a[0] == "render":
         bpy.ops.wm.open_mainfile(filepath=a[1]); s = bpy.context.scene
         for zad in a[2:]:
+            if zad.startswith("przod,"): przod(zad.split(",")[1]); continue
             w, png, sz, wy, pr = zad.split(","); widok(w); s.render.resolution_x, s.render.resolution_y = int(sz), int(wy); s.cycles.samples = int(pr); s.render.filepath = png; bpy.ops.render.render(write_still=True); print("render", w, flush=True)

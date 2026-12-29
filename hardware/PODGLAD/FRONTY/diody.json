@@ -1,0 +1,1188 @@
+{
+ "opis": "x, y i srednica jako część szerokości (x, srednica) i wysokości (y) obrazu; początek w lewym górnym rogu",
+ "moduly": {
+  "CORE": {
+   "obraz": "EPW_CORE_front.png",
+   "szerokosc": 1600,
+   "wysokosc": 985,
+   "plytka": "FRONT01",
+   "diody": [
+    {
+     "nazwa": "24V",
+     "ref": "D201",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2238,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "5V",
+     "ref": "D202",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2238,
+     "y": 0.4292,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RUN",
+     "ref": "D203",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2238,
+     "y": 0.4988,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "BUS A",
+     "ref": "D204",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.6219,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "TX A",
+     "ref": "D205",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.6219,
+     "y": 0.4292,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RX A",
+     "ref": "D206",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.6219,
+     "y": 0.4988,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "BUS B",
+     "ref": "D207",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.7137,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "TX B",
+     "ref": "D208",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7137,
+     "y": 0.4292,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RX B",
+     "ref": "D209",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.7137,
+     "y": 0.4988,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "NET",
+     "ref": "D210",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3157,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "STUDIO",
+     "ref": "D211",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3157,
+     "y": 0.4292,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "TEMP",
+     "ref": "D212",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.3157,
+     "y": 0.4988,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "ALARM",
+     "ref": "D213",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.2238,
+     "y": 0.5685,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RGB1",
+     "ref": "D231",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.4212,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB2",
+     "ref": "D232",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.4212,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB3",
+     "ref": "D233",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.5008,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB4",
+     "ref": "D234",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.5008,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "ZŁA POLARYZACJA 24V",
+     "ref": "D235",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.1136,
+     "y": 0.5983,
+     "srednica": 0.011
+    }
+   ]
+  },
+  "ADA-16": {
+   "obraz": "EPW_ADA_front.png",
+   "szerokosc": 1600,
+   "wysokosc": 985,
+   "plytka": "FRONT02",
+   "diody": [
+    {
+     "nazwa": "DI 1",
+     "ref": "D201",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2171,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 2",
+     "ref": "D202",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2403,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 3",
+     "ref": "D203",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2636,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 4",
+     "ref": "D204",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2869,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 5",
+     "ref": "D205",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3101,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 6",
+     "ref": "D206",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3334,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 7",
+     "ref": "D207",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3567,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 8",
+     "ref": "D208",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.38,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 9",
+     "ref": "D209",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2171,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 10",
+     "ref": "D210",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2403,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 11",
+     "ref": "D211",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2636,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 12",
+     "ref": "D212",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.2869,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 13",
+     "ref": "D213",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3101,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 14",
+     "ref": "D214",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3334,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 15",
+     "ref": "D215",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.3567,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DI 16",
+     "ref": "D216",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.38,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 1",
+     "ref": "D217",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.6182,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 2",
+     "ref": "D218",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.6415,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 3",
+     "ref": "D219",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.6647,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 4",
+     "ref": "D220",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.688,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 5",
+     "ref": "D221",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7113,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 6",
+     "ref": "D222",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7346,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 7",
+     "ref": "D223",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7578,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 8",
+     "ref": "D224",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7811,
+     "y": 0.3595,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 9",
+     "ref": "D225",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.6182,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 10",
+     "ref": "D226",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.6415,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 11",
+     "ref": "D227",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.6647,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 12",
+     "ref": "D228",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.688,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 13",
+     "ref": "D229",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7113,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 14",
+     "ref": "D230",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7346,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 15",
+     "ref": "D231",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7578,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "DO 16",
+     "ref": "D232",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.7811,
+     "y": 0.5784,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "24V",
+     "ref": "D233",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.3496,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RUN",
+     "ref": "D234",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.4013,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "TX",
+     "ref": "D235",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.4626,
+     "y": 0.4531,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RX",
+     "ref": "D236",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.5048,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "ERR",
+     "ref": "D237",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.4626,
+     "y": 0.5565,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RGB1",
+     "ref": "D238",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.4212,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB2",
+     "ref": "D239",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.4212,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB3",
+     "ref": "D240",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.5008,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB4",
+     "ref": "D241",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.5008,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "ZŁA POLARYZACJA 24V",
+     "ref": "D242",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.0768,
+     "y": 0.5983,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "ZŁA POLARYZACJA COM",
+     "ref": "D243",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.1258,
+     "y": 0.5983,
+     "srednica": 0.011
+    }
+   ]
+  },
+  "KARIS-8": {
+   "obraz": "EPW_KARIS-8_front.png",
+   "szerokosc": 1600,
+   "wysokosc": 1461,
+   "plytka": "FRONT03",
+   "diody": [
+    {
+     "nazwa": "AI1",
+     "ref": "D201",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.1143,
+     "y": 0.3546,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "AI2",
+     "ref": "D202",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.1843,
+     "y": 0.3546,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "AI3",
+     "ref": "D203",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2544,
+     "y": 0.3546,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "AI4",
+     "ref": "D204",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3244,
+     "y": 0.3546,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "AI5",
+     "ref": "D205",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.1143,
+     "y": 0.5936,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "AI6",
+     "ref": "D206",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.1843,
+     "y": 0.5936,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "AI7",
+     "ref": "D207",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2544,
+     "y": 0.5936,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "AI8",
+     "ref": "D208",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3244,
+     "y": 0.5936,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "RGB1",
+     "ref": "D209",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7419,
+     "y": 0.4213,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "RGB2",
+     "ref": "D210",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8147,
+     "y": 0.4213,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "RGB3",
+     "ref": "D211",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7419,
+     "y": 0.501,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "RGB4",
+     "ref": "D212",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8147,
+     "y": 0.501,
+     "srednica": 0.0382
+    },
+    {
+     "nazwa": "ZŁA POLARYZACJA 24V",
+     "ref": "D221",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.6646,
+     "y": 0.5986,
+     "srednica": 0.0164
+    },
+    {
+     "nazwa": "24V",
+     "ref": "D233",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4436,
+     "y": 0.3346,
+     "srednica": 0.0164
+    },
+    {
+     "nazwa": "RUN",
+     "ref": "D234",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4436,
+     "y": 0.3864,
+     "srednica": 0.0164
+    },
+    {
+     "nazwa": "TX",
+     "ref": "D235",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.4436,
+     "y": 0.4382,
+     "srednica": 0.0164
+    },
+    {
+     "nazwa": "RX",
+     "ref": "D236",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4436,
+     "y": 0.49,
+     "srednica": 0.0164
+    },
+    {
+     "nazwa": "ERR",
+     "ref": "D237",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.4436,
+     "y": 0.5418,
+     "srednica": 0.0164
+    }
+   ]
+  },
+  "ADA Secure": {
+   "obraz": "EPW_ADA_Secure_front.png",
+   "szerokosc": 1600,
+   "wysokosc": 985,
+   "plytka": "FRONT04",
+   "diody": [
+    {
+     "nazwa": "LINIA 1",
+     "ref": "D201",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2278,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 2",
+     "ref": "D202",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2749,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 3",
+     "ref": "D203",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3221,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 4",
+     "ref": "D204",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3692,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 5",
+     "ref": "D205",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2278,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 6",
+     "ref": "D206",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2749,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 7",
+     "ref": "D207",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3221,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 8",
+     "ref": "D208",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3692,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 9",
+     "ref": "D209",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2278,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 10",
+     "ref": "D210",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2749,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 11",
+     "ref": "D211",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3221,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 12",
+     "ref": "D212",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3692,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 13",
+     "ref": "D213",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.6289,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 14",
+     "ref": "D214",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.6761,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 15",
+     "ref": "D215",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7232,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 16",
+     "ref": "D216",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7704,
+     "y": 0.3237,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 17",
+     "ref": "D217",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.6289,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 18",
+     "ref": "D218",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.6761,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 19",
+     "ref": "D219",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7232,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 20",
+     "ref": "D220",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7704,
+     "y": 0.4152,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 21",
+     "ref": "D221",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.6289,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 22",
+     "ref": "D222",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.6761,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 23",
+     "ref": "D223",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7232,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "LINIA 24",
+     "ref": "D224",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.7704,
+     "y": 0.5068,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB1",
+     "ref": "D225",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.4212,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB2",
+     "ref": "D226",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.4212,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB3",
+     "ref": "D227",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.5008,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB4",
+     "ref": "D228",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.5008,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "24V",
+     "ref": "D233",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.3496,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RUN",
+     "ref": "D234",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.4013,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "TX",
+     "ref": "D235",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.4626,
+     "y": 0.4531,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RX",
+     "ref": "D236",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.5048,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "ERR",
+     "ref": "D237",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.4626,
+     "y": 0.5565,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "ZŁA POLARYZACJA 24V",
+     "ref": "D241",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.1136,
+     "y": 0.5983,
+     "srednica": 0.011
+    }
+   ]
+  },
+  "EPM": {
+   "obraz": "EPW_EPM_front.png",
+   "szerokosc": 1600,
+   "wysokosc": 985,
+   "plytka": "FRONT05",
+   "diody": [
+    {
+     "nazwa": "RGB1",
+     "ref": "D601",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.3814,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB2",
+     "ref": "D602",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.3814,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB3",
+     "ref": "D603",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.8607,
+     "y": 0.461,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB4",
+     "ref": "D604",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.9097,
+     "y": 0.461,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB5",
+     "ref": "D605",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2232,
+     "y": 0.3894,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB6",
+     "ref": "D606",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.2734,
+     "y": 0.3894,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB7",
+     "ref": "D607",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3236,
+     "y": 0.3894,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "RGB8",
+     "ref": "D608",
+     "rodzaj": "RGB",
+     "kolor": null,
+     "x": 0.3738,
+     "y": 0.3894,
+     "srednica": 0.0257
+    },
+    {
+     "nazwa": "24V",
+     "ref": "D611",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.3496,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RUN",
+     "ref": "D612",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.4013,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "TX",
+     "ref": "D613",
+     "rodzaj": "zwykła",
+     "kolor": "żółty",
+     "x": 0.4626,
+     "y": 0.4531,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "RX",
+     "ref": "D614",
+     "rodzaj": "zwykła",
+     "kolor": "zielony",
+     "x": 0.4626,
+     "y": 0.5048,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "ERR",
+     "ref": "D615",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.4626,
+     "y": 0.5565,
+     "srednica": 0.011
+    },
+    {
+     "nazwa": "ZŁA POLARYZACJA 24V",
+     "ref": "D616",
+     "rodzaj": "zwykła",
+     "kolor": "czerwony",
+     "x": 0.1136,
+     "y": 0.5983,
+     "srednica": 0.011
+    }
+   ]
+  }
+ }
+}
