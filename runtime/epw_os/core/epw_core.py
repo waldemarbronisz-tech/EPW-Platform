@@ -826,18 +826,20 @@ class EPWCore:
         self.tag_manager.init_simulation_and_cabinet_tags()
         # Before the logic program is loaded: it may read Ext.* / Energy.*.
         self._configure_connect()
-        # The four legacy simulated cabinet-status devices (Device.OrangePi.
-        # Status / .ELA01. / .ADA01. / .Modbus., just seeded above) still
-        # expect live comm status - registered here, unconditionally, same
-        # as init_simulation_and_cabinet_tags() itself, so the status
-        # pipeline is real instead of a permanently-stale hardcoded default.
+        # The simulator's own demo devices (drivers/simulator_driver.py's
+        # SIMULATED_DEMO_DEVICES) back the Device.*.Status tags seeded just
+        # above, so the cabinet-status panel has something live behind it
+        # on a bench with no hardware. Etap A: the list used to sit here,
+        # twice, under the name `default_devices`, where it read like the
+        # controller's own default hardware. It is the SIMULATOR's set and
+        # now says so.
         # A real project device sharing one of these four ids is registered
         # twice (register_device()/set_devices() below are both idempotent
         # on id) - harmless, not a new collision this task introduces.
-        default_devices = ["OrangePi", "ELA01", "ADA01", "Modbus"]
-        for dev_id in default_devices:
+        from epw_os.drivers.simulator_driver import SIMULATED_DEMO_DEVICES
+        for dev_id in SIMULATED_DEMO_DEVICES:
             self.device_manager.register_device(dev_id, "SIM_DRIVER", timeout=5.0)
-        sim_device_ids = sim_device_ids + [d for d in default_devices if d not in sim_device_ids]
+        sim_device_ids = sim_device_ids + [d for d in SIMULATED_DEMO_DEVICES if d not in sim_device_ids]
 
         # SimulatorDriver polls these device IDs on its own cycle and reports
         # comm-ok heartbeats for each, which _on_driver_comm_ok() turns into
@@ -1501,10 +1503,10 @@ class EPWCore:
                                                 dev.get("timeout", 5.0))
         sim_device_ids = [dev.get("id") for dev in devices
                           if self._driver_id_for_card(dev.get("id"), dev) == "SIM_DRIVER"]
-        default_devices = ["OrangePi", "ELA01", "ADA01", "Modbus"]
-        for dev_id in default_devices:
+        from epw_os.drivers.simulator_driver import SIMULATED_DEMO_DEVICES
+        for dev_id in SIMULATED_DEMO_DEVICES:
             self.device_manager.register_device(dev_id, "SIM_DRIVER", timeout=5.0)
-        self.sim_driver.set_devices(sim_device_ids + [d for d in default_devices if d not in sim_device_ids])
+        self.sim_driver.set_devices(sim_device_ids + [d for d in SIMULATED_DEMO_DEVICES if d not in sim_device_ids])
 
         # 4. Apparatuses, their Main View bindings and the simulated
         # plant behind them - set_mappings(), not add_mappings(): an

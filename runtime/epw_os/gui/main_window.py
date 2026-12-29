@@ -525,7 +525,7 @@ class MainWindow(QMainWindow):
 
         self.page_topology = None
         if is_feature_enabled(self.enabled_features, "system_topology"):
-            self.page_topology = PageSystemTopology(self.tag_manager)
+            self.page_topology = PageSystemTopology(self.tag_manager, project_manager=project_manager)
             _add_page("system_topology", self.page_topology)
 
         self.page_energy = PageEnergy(connect_manager, energy_manager, self.access_manager)

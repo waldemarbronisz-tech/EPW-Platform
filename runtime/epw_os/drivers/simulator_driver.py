@@ -39,6 +39,26 @@ def _simulate_analog_value(tag_name: str, t: float) -> float:
     return random.uniform(-0.05, 0.05)
 
 
+# The simulator's OWN demo devices - not the controller's default
+# hardware, and not a topology.
+#
+# Etap A: this list used to sit in epw_core.py as `default_devices`,
+# twice, reading like the four modules an EPW controller comes with. It
+# is nothing of the kind: "OrangePi" is a computer EPW OS no longer
+# names after its brand (the firmware rules, not the board - see
+# EPW CORE), "ELA01"/"ADA01" are the previous generation's cards, and
+# "Modbus" is a protocol, not a device. What they really are is the set
+# the simulator answers for, so that the cabinet-status panel and the
+# Device.*.Status tags have something live behind them on a bench with
+# no hardware.
+#
+# Kept because those tags are seeded unconditionally
+# (tag_manager.init_simulation_and_cabinet_tags) and protection_verifier
+# gates on Device.Modbus.Status; what changed is that they are named for
+# what they are and live in one place.
+SIMULATED_DEMO_DEVICES = ("OrangePi", "ELA01", "ADA01", "Modbus")
+
+
 class SimulatorDriver(BaseDriver):
     def __init__(self, event_bus, device_ids=None):
         super().__init__("SimulatorDriver", event_bus)

@@ -106,3 +106,7 @@ runtime/epw_os/config/connect_secrets.local.json
 runtime/epw_os/config/connect_profiles/
 runtime/epw_os/config/energy.local.json
 runtime/epw_os/config/energy_state.local.json
+
+# Local Python 3.12 environment (the CI and controller version).
+# Declared in .python-version; created with:  py -3.12 -m venv .venv312
+.venv312/

@@ -137,8 +137,76 @@ class SettingChangePopup(QDialog):
         self.btn_confirm.clicked.connect(self.accept)
         self.btn_cancel.setFocus()
 
+def _diagnostics_rows(device_name, card, tag_manager):
+    """[(label, value)] for one device: what the catalogue knows about
+    its MODEL, plus whatever a live tag holds. "brak danych" for
+    everything else - see TopologyDiagnosticsPopup.
+
+    `card` is the project's own Card (shared/project_format.py) or None
+    when the node is not a project card - the controller itself, or a
+    simulator demo device.
+    """
+    from shared import module_catalog
+
+    unknown = tr("pages.system_topology.no_data")
+
+    def tag(name):
+        if tag_manager is None or not name:
+            return unknown
+        value = tag_manager.get_value(name)
+        return unknown if value in (None, "") else str(value)
+
+    rows = []
+    if card is None:
+        # The controller itself. Nothing here is measured yet; the board
+        # sensors (CORE01) are read elsewhere and are not plumbed to this
+        # window, so it says so rather than inventing an uptime.
+        rows.append((tr("pages.popups.diag_epw_os_version"), _epw_os_version()))
+        rows.append((tr("pages.popups.diag_cpu_usage"), unknown))
+        rows.append((tr("pages.popups.diag_ram_usage"), unknown))
+        rows.append((tr("pages.popups.diag_temperature"), unknown))
+        rows.append((tr("pages.popups.diag_uptime"), unknown))
+        return rows
+
+    spec = module_catalog.module_spec(getattr(card, "model", ""))
+    rows.append((tr("pages.popups.diag_address"), str(getattr(card, "modbus_unit_id", "") or unknown)))
+    if spec is None:
+        # A model this build does not know - an old ELA/ADA/EPM card or
+        # something newer. Its own model string, never a guessed name.
+        rows.append((tr("pages.common.col_model"), getattr(card, "model", "") or unknown))
+    else:
+        rows.append((tr("pages.common.col_model"), spec.model))
+        for kind, count in sorted(spec.channel_kinds.items()):
+            rows.append((kind, str(count)))
+        mcu = getattr(spec, "mcu", "")
+        if mcu:
+            rows.append((tr("pages.popups.diag_mcu"), mcu))
+    rows.append((tr("pages.popups.diag_firmware"), unknown))
+    rows.append((tr("pages.popups.diag_communication"),
+                 tag(f"Device.{getattr(card, 'id', '')}.Status")))
+    rows.append((tr("pages.popups.diag_supply_voltage"), unknown))
+    rows.append((tr("pages.popups.diag_temperature"), unknown))
+    return rows
+
+
+def _epw_os_version() -> str:
+    try:
+        from epw_os import __version__
+        return str(__version__)
+    except Exception:                                   # noqa: BLE001
+        return tr("pages.system_topology.no_data")
+
+
 class TopologyDiagnosticsPopup(QDialog):
-    def __init__(self, device_name, parent=None):
+    """Diagnostics for one node of the topology tree.
+
+    `card` is the project's Card for that node, or None for the
+    controller itself. Passed in rather than looked up from the name:
+    Etap A, the window used to decide what it was looking at by
+    searching the DISPLAY NAME for "Orange Pi" and "ADA".
+    """
+
+    def __init__(self, device_name, parent=None, card=None, tag_manager=None):
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Dialog)
         self.setWindowTitle(tr("pages.popups.diagnostics_title", device=device_name))
@@ -147,31 +215,27 @@ class TopologyDiagnosticsPopup(QDialog):
 
         layout = QFormLayout(self)
 
-        # Property-name labels are translated (pure UI chrome, no logic
-        # coupling); the values are fabricated placeholder telemetry (see
-        # page_system_topology.py's identical situation) and are left as
-        # literal data, same policy as elsewhere in this task.
-        t = tr
-        if "Orange Pi" in device_name:
-            data = [(t("pages.popups.diag_hostname"), "ENTRY-GATE"), (t("pages.popups.diag_cpu_usage"), "12%"),
-                    (t("pages.popups.diag_ram_usage"), "45%"), (t("pages.popups.diag_temperature"), "42°C"),
-                    (t("pages.popups.diag_uptime"), "14d 2h"), (t("pages.popups.diag_os_version"), "Linux"),
-                    (t("pages.popups.diag_epw_os_version"), "1.0"), (t("pages.popups.diag_ip_address"), "192.168.1.100")]
-        elif "ADA" in device_name:
-            data = [(t("pages.popups.diag_firmware"), "1.0.1"), (t("pages.popups.diag_address"), "3"),
-                    (t("pages.popups.diag_supply_voltage"), "24.1 V"), (t("pages.popups.diag_output_count"), "8"),
-                    (t("pages.popups.diag_relay_driver_status"), "OK"), (t("pages.popups.diag_communication"), "OK"),
-                    (t("pages.popups.diag_temperature"), "35°C")]
-        else:
-            data = [(t("pages.popups.diag_address"), "2"), (t("pages.popups.diag_firmware"), "1.0.3"),
-                    (t("pages.popups.diag_mcu"), "STM32G474"), (t("pages.popups.diag_supply"), "24.08 V"),
-                    (t("pages.popups.diag_temperature"), "38°C"), (t("pages.popups.diag_digital_inputs"), "12"),
-                    (t("pages.popups.diag_active_inputs"), "4"), (t("pages.popups.diag_last_communication"), "18 ms"),
-                    (t("pages.popups.diag_watchdog"), "OK"), (t("pages.popups.diag_crc_errors"), "0"),
-                    (t("pages.popups.diag_timeouts"), "0"), (t("pages.popups.diag_restart_counter"), "1")]
+        # Etap A: every value here used to be invented - 12% CPU, 45% RAM,
+        # 42 C, 14d 2h uptime, firmware 1.0.1, an STM32G474, 8 outputs,
+        # 12 inputs - with a comment admitting it while putting them on
+        # screen anyway. Two were also WRONG about the hardware that
+        # exists: the modules carry an STM32G431CBT6 and an ADA-16 has
+        # sixteen outputs. A plausible number is worse than none: nobody
+        # can tell a measured 42 C from a typed one, and the typed one
+        # will be believed exactly when it matters.
+        #
+        # What is shown now is what the catalogue KNOWS about the model
+        # (counts, the controller it is built around) plus whatever the
+        # live tags hold. Everything else says "brak danych" until a
+        # register map and a firmware put a number behind it.
+        #
+        # The branch is chosen by MODEL, never by the name: the old
+        # `if "Orange Pi" in device_name` meant that renaming a card in
+        # the project silently moved this window onto the else branch.
+        data = _diagnostics_rows(device_name, card, tag_manager)
 
         for k, v in data:
-            layout.addRow(k+":", QLabel(v))
+            layout.addRow(k + ":", QLabel(v))
 
         btn = QPushButton(tr("dialog.close"))
         btn.clicked.connect(self.accept)
