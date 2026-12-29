@@ -130,7 +130,7 @@ FORMAT_MARKER = "EPW_PROJECT_FILE"
 # and opens in an older program unchanged. One that does say 3 is refused by
 # an older program outright: a version-2 reader would silently poll a bus-B
 # card on bus A and drop every module setting on its next save.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 _SCHEMA_VERSION_BASE = 2
 
 
@@ -248,6 +248,26 @@ class Card:
     # The module's four RGB LEDs, index = LED number - 1; fewer entries
     # = the remaining LEDs are left OFF.
     rgb: list[RgbRule] = field(default_factory=list)
+    # 2026-12, SEC01 rev. A (ADA Secure). Meaningless for every other
+    # model and ignored there. The module carries four switched supply
+    # outputs for detectors and three supervised sounder outputs;
+    # `sec_detector_supply` / `sec_sounders` say which of them this
+    # installation actually uses - index = output number - 1, a shorter
+    # list means the remaining outputs stay off. Empty (the default) is
+    # "none enabled": a SEC card nobody has configured yet powers
+    # nothing, which is the only safe thing to derive from silence.
+    # `sec_detector_warmup_s` is how long after an arm the module
+    # ignores a line whose detector is still warming up; 0 = off.
+    sec_detector_supply: list[bool] = field(default_factory=list)
+    sec_sounders: list[bool] = field(default_factory=list)
+    sec_detector_warmup_s: int = 0
+    # The 12 V / 24 V jumpers (J601 detectors, J602 sounders) are
+    # PHYSICAL straps - the module cannot read them back, so these two
+    # are a DECLARATION of how the board was strapped, kept so Studio
+    # and the controller can warn about a 12 V detector on a 24 V rail.
+    # None = not declared; never treat None as either voltage.
+    sec_detector_volts: Optional[int] = None
+    sec_sounder_volts: Optional[int] = None
 
 
 @dataclass
@@ -852,16 +872,31 @@ def _uses_bus_b(project: Project) -> bool:
         str(getattr(c, "bus", BUS_A) or BUS_A).upper() != BUS_A for c in project.cards)
 
 
+def _card_uses_schema_4(card, default_card) -> bool:
+    """Whether `card` carries any ADA Secure declaration that a
+    schema-3 reader does not know. Compared against the default Card so
+    a SEC card nobody has configured yet still saves as schema 3."""
+    return bool(card.sec_detector_supply or card.sec_sounders
+                or card.sec_detector_warmup_s != default_card.sec_detector_warmup_s
+                or card.sec_detector_volts is not None
+                or card.sec_sounder_volts is not None)
+
+
 def required_schema_version(project: Project) -> int:
     """The LOWEST schema version a reader needs to understand this
     project without misreading it - what save_project() writes. 2 for a
     project that uses nothing newer; 3 as soon as it uses bus B, carries
     a module setting different from the defaults, an RGB rule, or a
     core/connect/energy section (a version-2 reader would drop every one
-    of those on its next save, or poll a bus-B card on bus A)."""
+    of those on its next save, or poll a bus-B card on bus A); 4 as soon
+    as a card carries an ADA Secure declaration (supply outputs,
+    sounders, warm-up, strap voltages) - a version-3 reader would drop
+    those and the module would come back powering nothing."""
+    default_card = Card(id="", model="")
+    if any(_card_uses_schema_4(card, default_card) for card in project.cards):
+        return 4
     if _uses_bus_b(project):
         return 3
-    default_card = Card(id="", model="")
     for card in project.cards:
         if (card.rgb or card.link_loss_ms != default_card.link_loss_ms
                 or card.di_stretch_ms != default_card.di_stretch_ms):
@@ -966,11 +1001,28 @@ def duplicate_unit_ids(project: Project) -> list:
 # 0315230 would report each one as an unknown field - 104 warnings on an
 # ordinary project - and drop them on its next save anyway.
 _SCHEMA_3_CARD_FIELDS = ("bus", "link_loss_ms", "di_stretch_ms", "rgb")
+# 2026-12, SEC01 rev. A: the ADA Secure declarations. Same reasoning as
+# the schema-3 list above - a version-3 reader would report each one as
+# an unknown field and drop it on its next save, so a project that uses
+# none of them must not carry them.
+_SCHEMA_4_CARD_FIELDS = ("sec_detector_supply", "sec_sounders", "sec_detector_warmup_s",
+                         "sec_detector_volts", "sec_sounder_volts")
 _SCHEMA_3_POINT_FIELDS = ("on_link_loss", "filter_ms")
 
 
 def _without(record: dict, keys) -> dict:
     return {k: v for k, v in record.items() if k not in keys}
+
+
+def _card_record(card, version: int) -> dict:
+    """One card as it is written at `version`: fields a reader of that
+    version does not understand are left out, newest first."""
+    record = asdict(card)
+    if version < 4:
+        record = _without(record, _SCHEMA_4_CARD_FIELDS)
+    if version < 3:
+        record = _without(record, _SCHEMA_3_CARD_FIELDS)
+    return record
 
 
 def _to_json_dict(project: Project) -> dict:
@@ -991,8 +1043,7 @@ def _to_json_dict(project: Project) -> dict:
     if project.modules:
         data["modules"] = list(project.modules)
     if project.cards:
-        data["cards"] = [asdict(c) if version >= 3 else _without(asdict(c), _SCHEMA_3_CARD_FIELDS)
-                         for c in project.cards]
+        data["cards"] = [_card_record(c, version) for c in project.cards]
     if project.locations:
         data["locations"] = [asdict(l) for l in project.locations]
     if project.points:

@@ -13,8 +13,16 @@ simulator (runtime/tools/).
 Naming: the model string in Card.model is the key. "ADA" (no suffix) is
 the OLD 16 DO + 8 AO card found in existing projects and is NOT in this
 catalogue - the new 16 DI + 16 DO module is "ADA-16", so an old project
-keeps meaning what it always meant. ADA Secure and EPM have no register
-schema yet and are deliberately absent.
+keeps meaning what it always meant.
+
+ADA Secure is here as "ADA-SEC" (owner's decision, type 3). EPM is NOT,
+and that is a decision rather than an omission: it has schematics and no
+PCB - components fill 87% of one side with no routing or isolation
+clearances, ERC has not been run, T501's pinout is taken off a drawing
+without confirmation, the shunt variant is undecided, the SPI timing
+margin at 40 MHz is of the order of 5 / 0.6 ns, and the RJ45's place in
+the enclosure is unchecked. A register map built on that would be a
+contract for a board that will still change. See EPM_BLOCKED below.
 
 Addresses are Modbus register addresses as in the PDU (0-based). The
 existing maps (0-131 PROT, 200-202, 500-504, 600 - device_blocks.py) are
@@ -29,9 +37,13 @@ from typing import Dict, Optional
 # --- module identity -----------------------------------------------------------------------
 MODEL_ADA16 = "ADA-16"
 MODEL_KARIS8 = "KARIS-8"
+# ADA Secure. The name goes into project files for good, exactly as "ADA"
+# did for the old 16 DO + 8 AO card (owner's decision; do not rename).
+MODEL_SEC = "ADA-SEC"
 
 TYPE_ADA16 = 1
 TYPE_KARIS8 = 2
+TYPE_SEC = 3
 
 IDENT_MARKER_VALUE = 0x4550   # "EP"
 MAP_VERSION = 1
@@ -141,6 +153,135 @@ AI_STATUS_NAMES = {0: "OK", 1: "OPEN_LOOP", 2: "OVER_RANGE", 3: "OVERLOAD", 4: "
 # Statuses under which the value is usable at all (4 = usable, flagged).
 AI_STATUS_VALUE_USABLE = (AI_STATUS_OK, AI_STATUS_UNCALIBRATED)
 
+# --- ADA-SEC (SEC01 rev. A) -----------------------------------------------------------------
+#
+# A SELF-CONTAINED ALARM PANEL that happens to sit on the Modbus bus. The
+# module decides; the controller reads and asks. Every address below is a
+# CONTRACT FOR FIRMWARE THAT DOES NOT EXIST - the same standing caveat as
+# the rest of this file, and worth repeating here because an alarm panel
+# is the one module where guessing would be worst.
+#
+# SEC has only SEVEN addresses: S301 is read as a binary number 1-7, and 8
+# means "factory settings" rather than an address. valid_sec_unit_id()
+# below is what the project check uses - MAX_UNIT_ID (127) is the rest of
+# the generation and does not apply.
+SEC_LINE_COUNT = 24
+SEC_DETECTOR_SUPPLY_COUNT = 4      # up to 0.5 A each (limiting at 0.6 A)
+SEC_SOUNDER_COUNT = 3              # sound, light, internal; up to 1 A each (limiting at 1.3 A)
+SEC_RELAY_COUNT = 2                # 1 A / 30 V DC dry contacts - SELV ONLY, never 230 V
+SEC_MIN_UNIT_ID, SEC_MAX_UNIT_ID = 1, 7
+SEC_FACTORY_ADDRESS = 8            # S301 = 8: factory settings, not an address
+
+# How a line is wired. The resistors live in the DETECTOR, at the far end
+# of the cable, all 1%:
+#   NC, NO    no resistor
+#   EOL       2.2 k in series with the NC contact
+#   2EOL      1.1 k across the alarm contact, a second 1.1 k in series
+#             with the whole thing and with the tamper contact
+SEC_LINE_NC, SEC_LINE_NO, SEC_LINE_EOL, SEC_LINE_2EOL = 0, 1, 2, 3
+SEC_LINE_TYPE_NAMES = {"NC": SEC_LINE_NC, "NO": SEC_LINE_NO,
+                       "EOL": SEC_LINE_EOL, "2EOL": SEC_LINE_2EOL}
+SEC_LINE_TYPE_CODES = {code: name for name, code in SEC_LINE_TYPE_NAMES.items()}
+
+# THE MODULE CLASSIFIES THE LINE, the controller never does. It measures
+# the line against V_LIN and places it in one of four bands - 0-17%,
+# 17-42%, 42-75%, 75-100% - whose MEANING depends on the line type (for
+# 2EOL, in order: short/tamper, secure, violated, tamper/open). Those
+# bands are firmware's business and are written down in
+# shared/docs/MODULE_REGISTER_MAP.md for the firmware author; nothing in
+# this repository computes them. What the controller reads is the result:
+SEC_STATE_SECURE = 0
+SEC_STATE_VIOLATED = 1
+SEC_STATE_TAMPER = 2
+SEC_STATE_SHORT = 3
+SEC_STATE_FAULT_OPEN = 4
+SEC_STATE_UNDETERMINED = 5         # inside no configured band at all
+# The names are intrusion_manager.LineState's, verbatim, so a state read
+# from the module needs no translation table on the way in.
+SEC_STATE_NAMES = {SEC_STATE_SECURE: "SECURE", SEC_STATE_VIOLATED: "VIOLATED",
+                   SEC_STATE_TAMPER: "TAMPER", SEC_STATE_SHORT: "SHORT",
+                   SEC_STATE_FAULT_OPEN: "FAULT_OPEN",
+                   SEC_STATE_UNDETERMINED: "UNDETERMINED"}
+
+# Supervision of a sounder output: a 2.2 k 0.5 W resistor sits across the
+# siren at the far end of the cable, which is how the module tells an
+# open circuit from a short from a healthy one.
+SEC_OUTPUT_OK, SEC_OUTPUT_OPEN, SEC_OUTPUT_SHORT, SEC_OUTPUT_OVERLOAD = 0, 1, 2, 3
+SEC_OUTPUT_STATUS_NAMES = {0: "OK", 1: "OPEN", 2: "SHORT", 3: "OVERLOAD"}
+
+# SETTINGS - the common head (300-303) plus SEC's own blocks. 304-335 is
+# ADA-16's output table and is not reused.
+SETTINGS_SEC_LINE_TYPE_BASE = 340          # 340-363: SEC_LINE_* per line 1-24
+SETTINGS_SEC_LINE_ZONE_BASE = 364          # 364-387: zone number per line, 0 = unassigned
+SETTINGS_SEC_DETECTOR_SUPPLY_BASE = 388    # 388-391: 1 = that supply output on
+SETTINGS_SEC_SOUNDER_BASE = 392            # 392-394: 1 = that sounder output enabled
+SETTINGS_SEC_DETECTOR_WARMUP = 395         # seconds; see below
+SETTINGS_SEC_RESERVED_396 = 396
+SETTINGS_BLOCKS_SEC = ((SETTINGS_BASE, 4), (SETTINGS_SEC_LINE_TYPE_BASE, 48),
+                       (SETTINGS_SEC_DETECTOR_SUPPLY_BASE, 9))
+
+# After the detector supply is switched on the module waits for the
+# detectors to start before a violation counts. The order of magnitude is
+# 60 s (SEC01's README); the EXACT factory value is DO POTWIERDZENIA -
+# this is a settable register precisely so the number does not have to be
+# guessed here. 0 = no wait.
+SEC_DETECTOR_WARMUP_DEFAULT_S = 60         # do potwierdzenia (rzad wielkosci, nie wartosc fabryczna)
+
+# IMAGE, FC4 - what the module reports. 1000-1002 are the common head.
+IMAGE_SEC_SYSTEM_STATE = 1003              # SEC_SYSTEM_* below
+IMAGE_SEC_ALARM_FLAGS = 1004               # SEC_ALARM_* bits below
+IMAGE_SEC_BYPASS_LOW = 1005                # lines 1-16, bit 0 = line 1
+IMAGE_SEC_BYPASS_HIGH = 1006               # lines 17-24
+IMAGE_SEC_WARMUP_REMAINING = 1007          # seconds left of the detector warm-up, 0 = done
+IMAGE_SEC_LINE_STATE_BASE = 1008           # 1008-1031: SEC_STATE_* per line 1-24
+IMAGE_SEC_SOUNDER_STATUS_BASE = 1032       # 1032-1034: SEC_OUTPUT_* per sounder
+IMAGE_SEC_DETECTOR_SUPPLY_BASE = 1035      # 1035-1038: SEC_OUTPUT_* per supply output
+IMAGE_SEC_RELAY_BASE = 1039                # 1039-1040: 0/1 per relay
+IMAGE_BLOCK_SEC = (IMAGE_BASE, 41)         # 1000-1040
+
+SEC_SYSTEM_DISARMED, SEC_SYSTEM_ARMED, SEC_SYSTEM_ENTRY_DELAY, SEC_SYSTEM_EXIT_DELAY, \
+    SEC_SYSTEM_ALARM = 0, 1, 2, 3, 4
+SEC_SYSTEM_STATE_NAMES = {0: "DISARMED", 1: "ARMED", 2: "ENTRY_DELAY",
+                          3: "EXIT_DELAY", 4: "ALARM"}
+
+SEC_ALARM_INTRUSION = 1 << 0
+SEC_ALARM_TAMPER = 1 << 1
+SEC_ALARM_TECHNICAL = 1 << 2
+SEC_ALARM_MEMORY = 1 << 3          # an alarm happened and has not been cleared
+SEC_ALARM_LINE_FAULT = 1 << 4
+SEC_ALARM_SUPPLY_OVERLOAD = 1 << 5  # over 2.5 A from 12 V - see below
+SEC_ALARM_WALK_TEST = 1 << 6
+
+# Over 2.5 A drawn from the 12 V rail, the module sheds load ITSELF, in
+# this order, and never the detectors. Written down because an operator
+# seeing the internal sounder go quiet must be able to find out why, and
+# because nothing in this repository may try to do the shedding instead.
+SEC_LOAD_SHED_ORDER = ("sounder_internal", "sounder_light")
+
+# The 24 line LEDs. The four general LEDs keep the shared 710+ block; the
+# line LEDs cannot (710 + 5*27 would run into KARIS-8's AI filters), so
+# they have their own base above the image.
+RGB_SEC_LINE_BASE = 1100                   # 1100-1219, same 5-register stride
+RGB_SEC_LINE_COUNT = SEC_LINE_COUNT
+
+
+def valid_sec_unit_id(unit) -> bool:
+    """SEC answers 1-7 only - S301 is a 3-bit binary address and 8 means
+    factory settings. A project check that used valid_unit_id() would
+    accept 8-127 for a module that cannot have them."""
+    return isinstance(unit, int) and not isinstance(unit, bool) and SEC_MIN_UNIT_ID <= unit <= SEC_MAX_UNIT_ID
+
+
+# --- EPM ------------------------------------------------------------------------------------
+# BLOCKED - MISSING SOURCE. Known module, no register schema, deliberately
+# not in CATALOG: module_spec("EPM") is None and is meant to be. See the
+# module docstring for why, and shared/docs/MODULE_REGISTER_MAP.md for the
+# same statement in prose. Transferring waveforms through registers is a
+# separate protocol and a separate task; it is not designed here.
+MODEL_EPM = "EPM"
+EPM_BLOCKED = "BLOCKED - MISSING SOURCE: schematics only, no PCB, no register schema"
+
+
 # What the firmware applies before the controller ever sends settings
 # (the factory state) - chosen so a module under an OLD controller that
 # knows nothing of this map still fails safe: link-loss handling ON,
@@ -178,6 +319,16 @@ CATALOG = {
         model=MODEL_KARIS8, type_code=TYPE_KARIS8, channel_kinds={"AI": 8},
         image_block=IMAGE_BLOCK_KARIS8, settings_blocks=SETTINGS_BLOCKS_KARIS8,
         board_revision=1, ai_count=8, has_sensor_supply=True,          # rev. A (owner, 2026-12)
+    ),
+    # The 24 alarm lines are DI channels in the address grammar
+    # (SEC1.DI.7) - shared/addressing.py offers DI/DO/AI/AO and a line is
+    # an input. The module's richer six-valued state per line lives in the
+    # image registers, not in that DI tag: a DI says violated or not,
+    # which is what a DI means, and TAMPER/SHORT/OPEN are read separately.
+    MODEL_SEC: ModuleSpec(
+        model=MODEL_SEC, type_code=TYPE_SEC, channel_kinds={"DI": SEC_LINE_COUNT},
+        image_block=IMAGE_BLOCK_SEC, settings_blocks=SETTINGS_BLOCKS_SEC,
+        board_revision=1, di_count=SEC_LINE_COUNT, has_sensor_supply=True,   # rev. A
     ),
 }
 MODELS = tuple(CATALOG)
@@ -373,6 +524,74 @@ def _points_by_channel(project, card, kind) -> dict:
     return out
 
 
+def sec_line_type(line) -> int:
+    """A project Line (shared/project_format.py) -> the module's line
+    type code. The two halves of the project's own description map onto
+    the module's four supervision circuits one-to-one:
+
+        CONTACT     + NC   -> NC    (dry contact, closed when secure)
+        CONTACT     + NO   -> NO    (dry contact, open when secure)
+        PARAMETRIZED + EOL  -> EOL   (one end-of-line resistor)
+        PARAMETRIZED + DEOL -> 2EOL  (two - tamper told apart from alarm)
+
+    A PARAMETRIZED line with no parametrization named cannot be
+    supervised the way it asks for; NC is the conservative fallback
+    (a cut cable still reads as a violation) and the project check is
+    what tells the engineer to finish the line - this function never
+    guesses a resistor network."""
+    mode = str(_attr(line, "input_mode", "CONTACT") or "CONTACT").upper()
+    if mode == "PARAMETRIZED":
+        param = str(_attr(line, "parametrization", "") or "").upper()
+        if param == "DEOL":
+            return SEC_LINE_2EOL
+        if param == "EOL":
+            return SEC_LINE_EOL
+        return SEC_LINE_NC
+    return SEC_LINE_NO if str(_attr(line, "normal_state", "NC") or "NC").upper() == "NO" else SEC_LINE_NC
+
+
+def sec_zone_number(project, zone_id) -> int:
+    """The number the module uses for a zone: its 1-based position in
+    `project.zones`. The module's registers hold numbers, the project
+    holds names, and this is the ONE place the two are tied together -
+    Studio, the controller and the simulator all read the mapping from
+    here, so a zone renamed in the project keeps its number and a zone
+    reordered changes it in all three at once. 0 = no such zone (an
+    unassigned line)."""
+    if not zone_id:
+        return 0
+    for index, zone in enumerate(getattr(project, "zones", ()) or (), start=1):
+        if _attr(zone, "id", None) == zone_id:
+            return index
+    return 0
+
+
+def _lines_by_channel(project, card) -> dict:
+    """{channel: Line} for the lines bound to this card's DI terminals.
+    A line whose `tag` names another card, or no point at all, is not
+    this module's business."""
+    prefix = f"{card.id}.DI."
+    out = {}
+    for line in getattr(project, "lines", ()) or ():
+        tag = str(_attr(line, "tag", "") or "")
+        if not tag.startswith(prefix):
+            continue
+        try:
+            out[int(tag[len(prefix):])] = line
+        except ValueError:
+            continue
+    return out
+
+
+def _flags_to_words(words: dict, base: int, flags, count: int) -> None:
+    """A list of booleans -> `count` registers from `base`, 1 = on. A
+    shorter list leaves the rest at 0 (off), a longer one is cut: the
+    module has the outputs it has."""
+    values = list(flags or ())
+    for index in range(count):
+        words[base + index] = 1 if index < len(values) and values[index] else 0
+
+
 def settings_words(project, card) -> dict:
     """{register address: value} - the complete settings block(s) of
     `card`'s module as derived from `project`, every register of every
@@ -402,6 +621,25 @@ def settings_words(project, card) -> dict:
             point = inputs.get(channel)
             words[SETTINGS_AI_MODE_BASE + channel - 1] = AI_MODE_OFF if point is None else ai_mode(point)
             words[SETTINGS_AI_FILTER_BASE + channel - 1] = 0 if point is None else min(0xFFFF, ai_filter_ms(point))
+    elif spec.model == MODEL_SEC:
+        lines = _lines_by_channel(project, card)
+        for channel in range(1, SEC_LINE_COUNT + 1):
+            line = lines.get(channel)
+            # A terminal no line is bound to is left at NC with zone 0.
+            # It is NOT "off": the module supervises every one of its 24
+            # circuits whatever the project says, and a terminal with
+            # nothing wired to it reads FAULT_OPEN - which is the truth
+            # about an unused terminal, not a fault to hide.
+            words[SETTINGS_SEC_LINE_TYPE_BASE + channel - 1] = (
+                SEC_LINE_NC if line is None else sec_line_type(line))
+            words[SETTINGS_SEC_LINE_ZONE_BASE + channel - 1] = (
+                0 if line is None else sec_zone_number(project, _attr(line, "zone_id", None)))
+        _flags_to_words(words, SETTINGS_SEC_DETECTOR_SUPPLY_BASE,
+                        getattr(card, "sec_detector_supply", None), SEC_DETECTOR_SUPPLY_COUNT)
+        _flags_to_words(words, SETTINGS_SEC_SOUNDER_BASE,
+                        getattr(card, "sec_sounders", None), SEC_SOUNDER_COUNT)
+        warmup = getattr(card, "sec_detector_warmup_s", 0) or 0
+        words[SETTINGS_SEC_DETECTOR_WARMUP] = min(0xFFFF, max(0, int(warmup)))
     return words
 
 

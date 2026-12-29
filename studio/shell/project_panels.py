@@ -103,7 +103,11 @@ from shared.logic import point_roles
 from shared.help_animation import AnimatedHelpBrowser
 from shared.logic.internal_bits import direction_of, internal_bit_id, panel_level_of
 from studio.shell.i18n import tr
+from shared.module_catalog import (
+    MODEL_SEC, SEC_MAX_UNIT_ID, SEC_MIN_UNIT_ID, is_catalog_model, module_spec, valid_sec_unit_id,
+)
 from studio.shell.project_format import (
+    duplicate_unit_ids,
     effective_location,
     Card, Device, ELECTRICAL_PROTECTION_ACTIONS, ElectricalProtectionStage, IntrusionUser, Line,
     LineInputMode, LineParametrization, LineType, Location, MqttConfig, NORMAL_STATE_NC, NORMAL_STATE_NO,
@@ -991,6 +995,16 @@ class CardsPanel(QWidget):
 
     _CARD_COLS = ["id", "model", "channel_kinds", "modbus_unit_id", "location", "responds"]
     _RESPONDS_COL = 5
+
+    def select_card(self, card_id: str):
+        """Validation report navigation target (etap B) - same shape as
+        DevicesPanel.select_card's sibling select_device()."""
+        for row in range(self.cards_table.rowCount()):
+            item = self.cards_table.item(row, 0)
+            if item is not None and item.text() == card_id:
+                self.cards_table.setCurrentCell(row, 0)
+                self.cards_table.scrollToItem(item)
+                return
 
     def __init__(self, studio_window, parent=None):
         super().__init__(parent)
@@ -5558,6 +5572,65 @@ def validate_project(project) -> list:
                 "error", tr("validation.msg_button_panel_forbidden", screen=screen_name, button=label, bit=bit_id),
                 "screens", "", "",
             ))
+
+    # 13) Etap B, pieć płytek - the module bus itself. Two modules
+    # answering one unit id on one bus is a collision on the wire: the
+    # controller cannot tell their replies apart, so this is an ERROR,
+    # not a warning. The same id on bus A and on bus B is two different
+    # wires and stays allowed - duplicate_unit_ids() already draws that
+    # line, this check only reports what it finds rather than
+    # reimplementing the rule.
+    for bus, unit, card_ids in duplicate_unit_ids(project):
+        issues.append(ValidationIssue(
+            "error",
+            tr("validation.msg_cards_duplicate_unit_id", bus=bus, unit=unit, cards=", ".join(sorted(card_ids))),
+            "cards", "select_card", sorted(card_ids)[0],
+        ))
+
+    # 14) ADA Secure address range. SEC01 rev. A reads its address from
+    # three DIP switches, so 1-7 is everything it can be; 8 is the
+    # factory/service address the module answers on when the switches
+    # are all off and must never be a project address. Checked through
+    # the catalogue's own valid_sec_unit_id(), never by comparing
+    # numbers here - the range is a property of the module.
+    for card in project.cards:
+        if (card.model or "").upper() != MODEL_SEC:
+            continue
+        if card.modbus_unit_id is None:
+            continue
+        if not valid_sec_unit_id(card.modbus_unit_id):
+            issues.append(ValidationIssue(
+                "error",
+                tr("validation.msg_sec_address_out_of_range", card=card.id, unit=card.modbus_unit_id,
+                   lo=SEC_MIN_UNIT_ID, hi=SEC_MAX_UNIT_ID),
+                "cards", "select_card", card.id,
+            ))
+
+    # 15) More channels than the model has. A catalogue model's channel
+    # counts are fixed by its hardware; a card claiming more DI than the
+    # board carries would make the controller poll registers that do not
+    # exist. Models outside the catalogue (the old ELA / ADA / EPM
+    # cards) have no declared counts and are left alone.
+    for card in project.cards:
+        model = (card.model or "").upper()
+        if not is_catalog_model(model):
+            continue
+        declared = module_spec(model).channel_kinds
+        for kind, count in (card.channel_kinds or {}).items():
+            limit = declared.get(kind)
+            if limit is None:
+                issues.append(ValidationIssue(
+                    "error",
+                    tr("validation.msg_card_kind_not_on_model", card=card.id, model=model, kind=kind),
+                    "cards", "select_card", card.id,
+                ))
+            elif int(count or 0) > limit:
+                issues.append(ValidationIssue(
+                    "error",
+                    tr("validation.msg_card_too_many_channels", card=card.id, model=model, kind=kind,
+                       n=int(count or 0), limit=limit),
+                    "cards", "select_card", card.id,
+                ))
 
     # 7) "moduł ma dane, ale nie jest w składzie urządzenia"
     for feature_id in MODULE_IDS:

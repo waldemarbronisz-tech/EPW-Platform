@@ -1,7 +1,8 @@
-# ADA-16 i KARIS-8 — mapa rejestrów modułów (kontrakt, PROPOZYCJA)
+# ADA-16, KARIS-8 i ADA Secure — mapa rejestrów modułów (kontrakt, PROPOZYCJA)
 
 **Kontrakt dla firmware, którego jeszcze nie ma.** Płytek ADA01 rev. G
-(ADA-16) i KARIS-8 też jeszcze nie ma. Wszystko poniżej jest sprawdzone
+(ADA-16), KARIS01 rev. A (KARIS-8) i SEC01 rev. A (ADA Secure) też jeszcze
+nie ma. Wszystko poniżej jest sprawdzone
 wyłącznie na symulatorze (`runtime/tools/modbus_sim.py`), niczego nie
 sprawdzono na sprzęcie. Wersja wykonywalna mapy: `shared/module_catalog.py`
 — jedno źródło prawdy dla Studia, EPW OS i symulatora. Ten dokument i tamten
@@ -21,11 +22,15 @@ sposobu odczytu (osobne zapytania DI/DO/AI).
 | model w projekcie | moduł | kanały | typ (rej. 902) |
 |---|---|---:|---:|
 | `ADA-16` | ADA01 rev. G, 16 DI + 16 DO | `{"DI": 16, "DO": 16}` | 1 |
-| `KARIS-8` | KARIS-8, 8 wejść analogowych | `{"AI": 8}` | 2 |
+| `KARIS-8` | KARIS01 rev. A, 8 wejść analogowych | `{"AI": 8}` | 2 |
+| `ADA-SEC` | SEC01 rev. A, 24 linie dozorowe | `{"DI": 24}` | 3 |
 
 `ADA` (bez przyrostka) to **stara karta 16 DO + 8 AO** z istniejących
-projektów — to inny moduł i nie jest w katalogu. ADA Secure i EPM nie mają
-jeszcze schematów, więc też ich tu nie ma.
+projektów — to inny moduł i nie jest w katalogu; nazwa `ADA-SEC` jest osobna
+właśnie po to, żeby stare projekty dalej znaczyły to, co znaczyły. EPM ma
+schematy, ale nie ma płytki drukowanej, więc nie ma potwierdzonego
+rozmieszczenia rejestrów i **nie wchodzi do katalogu** — `module_spec("EPM")`
+zwraca `None` i ma zwracać. Szczegóły na końcu tego dokumentu.
 
 ## IDENT, FC4, 900–911
 
@@ -33,7 +38,7 @@ jeszcze schematów, więc też ich tu nie ma.
 |---:|---|
 | 900 | znacznik `0x4550` („EP") |
 | 901 | wersja mapy = 1 |
-| 902 | typ modułu: 1 = ADA-16, 2 = KARIS-8 |
+| 902 | typ modułu: 1 = ADA-16, 2 = KARIS-8, 3 = ADA-SEC |
 | 903 | rewizja płytki: 1 = A … 7 = G (KARIS: do potwierdzenia) |
 | 904 | firmware `główna << 8 \| poboczna` |
 | 905–908 | liczba DI, DO, AI, AO |
@@ -151,6 +156,120 @@ Funkcja: `shared.module_catalog.do_output_settings()`.
 Wejście KARIS bez typu sygnału to błąd sprawdzania projektu w Studiu
 (etap 5); moduł dostaje wtedy tryb 0.
 
+## ADA Secure (SEC01 rev. A)
+
+Moduł alarmowy: **24 linie dozorowe**, 4 wyjścia zasilania czujek,
+3 nadzorowane wyjścia sygnalizatorów, 2 przekaźniki. Adres z trzech
+mikroprzełączników (S301), więc **tylko 1–7**; 8 to adres fabryczny/serwisowy
+i nie wolno go wpisać w projekcie. Sprawdza to
+`shared.module_catalog.valid_sec_unit_id()`, nie porównanie liczb w UI.
+
+### Czyje jest zdanie o alarmie
+
+**Autorytetem systemu alarmowego jest moduł.** EPW OS czyta jego stan i prosi
+o uzbrojenie, rozbrojenie, blokadę i test — nigdy sam nie decyduje, czy
+alarmować, i nigdy nie trzyma stanu uzbrojenia jako własnego zapisu.
+To ta sama zasada co „ekran informuje, sprzęt chroni" w zabezpieczeniach.
+
+### NASTAWY ADA Secure, FC3/FC16, 300–303, 340–387, 388–396
+
+| adres | zawartość | skąd w projekcie |
+|---:|---|---|
+| 300 | wersja układu nastaw = 1 | stała |
+| 301 | czas utraty łączności × 100 ms | `Card.link_loss_ms` |
+| 302–303 | rezerwa = 0 | — |
+| 340–363 | typ linii 1–24: 0 NC, 1 NO, 2 EOL, 3 2EOL | linia projektu wskazująca `<karta>.DI.<n>` — `sec_line_type()` |
+| 364–387 | numer strefy linii 1–24, 0 = brak | pozycja `Zone` w `project.zones`, licząc od 1 — `sec_zone_number()` |
+| 388–391 | zasilanie czujek 1–4: 1 = załączone | `Card.sec_detector_supply[n-1]` |
+| 392–394 | sygnalizatory 1–3: 1 = używany | `Card.sec_sounders[n-1]` |
+| 395 | czas rozgrzewania czujek w s, 0 = wyłączone | `Card.sec_detector_warmup_s` |
+| 396 | rezerwa = 0 | — |
+
+Typ linii bierze się z opisu linii w projekcie, nie z osobnego pola:
+`CONTACT` + `NC` → NC, `CONTACT` + `NO` → NO, `PARAMETRIZED` + `EOL` → EOL,
+`PARAMETRIZED` + `DEOL` → 2EOL. Linia parametryczna bez podanej
+parametryzacji schodzi do NC (przecięty kabel nadal czyta się jako
+naruszenie) — to jest błąd sprawdzania projektu, nie zgadywanie rezystancji.
+
+Zacisk, do którego nie przypisano żadnej linii, dostaje typ NC i strefę 0.
+Nie jest „wyłączony": moduł nadzoruje wszystkie 24 obwody niezależnie od
+projektu, a pusty zacisk czyta się jako FAULT_OPEN. To prawda o nieużywanym
+zacisku, nie usterka do schowania.
+
+**Zworki 12 V / 24 V (J601 czujki, J602 sygnalizatory) to zworki fizyczne** —
+moduł ich nie odczytuje, więc nie ma dla nich rejestru.
+`Card.sec_detector_volts` i `Card.sec_sounder_volts` to **deklaracja** tego,
+jak płytkę zworkowano; `None` = nie zadeklarowano i nigdy nie znaczy żadnego
+z napięć.
+
+CRC-16 nastaw liczy się z rejestrów 300–303, 340–387 i 388–396 w kolejności
+rosnących adresów, tak samo jak dla pozostałych modułów.
+
+### OBRAZ ADA Secure, FC4, 1000–1040
+
+| adres | zawartość |
+|---:|---|
+| 1000 | słowo stanu (wspólne, tabela wyżej) |
+| 1001 | CRC-16 przyjętych nastaw |
+| 1002 | czas pracy w sekundach |
+| 1003 | stan systemu: 0 rozbrojony, 1 uzbrojony, 2 odliczanie wejścia, 3 odliczanie wyjścia, 4 alarm |
+| 1004 | flagi alarmu (bity niżej) |
+| 1005 | blokady linii 1–16, bit 0 = linia 1 |
+| 1006 | blokady linii 17–24, bit 0 = linia 17 |
+| 1007 | pozostały czas rozgrzewania czujek w s |
+| 1008–1031 | stan linii 1–24 (tabela niżej) |
+| 1032–1034 | nadzór sygnalizatorów 1–3: 0 w porządku, 1 przerwa, 2 zwarcie, 3 przeciążenie |
+| 1035–1038 | nadzór zasilania czujek 1–4, te same kody |
+| 1039–1040 | stan przekaźników 1–2 |
+
+### Stan linii (1008–1031)
+
+| wartość | znaczenie | wartość w tagu |
+|---:|---|---|
+| 0 | dozorowana | dobra |
+| 1 | naruszona | dobra |
+| 2 | sabotaż | dobra |
+| 3 | zwarcie linii | dobra |
+| 4 | przerwa linii | dobra |
+| 5 | nieokreślony | **zła jakość, nigdy „dozorowana"** |
+
+Nazwy stanów są dosłownie te, których używa
+`runtime/epw_os/core/intrusion_manager.py` (`LineState`) — mapa i runtime
+mówią o tym samym jednym słownikiem. Przy utracie łączności z modułem stan
+linii staje się **złej jakości**, nie „dozorowana": ekran nie ma prawa pokazać
+spokojnego obiektu tam, gdzie leży komunikacja.
+
+### Flagi alarmu (1004)
+
+| bit | znaczenie |
+|---:|---|
+| 0 | alarm włamaniowy |
+| 1 | sabotaż |
+| 2 | napad |
+| 3 | usterka linii |
+| 4 | usterka zasilania |
+| 5 | usterka sygnalizatora |
+| 6 | utracone nastawy |
+
+### Blokady linii
+
+**Blokada spada przy rozbrojeniu** — obowiązuje jeden cykl uzbrojenia. Decyzja
+projektowa Waldka, nie wybór modułu: blokada, która przeżywa rozbrojenie, to
+linia cicho wyłączona z dozoru na zawsze, o której nikt już nie pamięta.
+Lista blokad ma być **widoczna zawsze**, nie schowana pod zakładką.
+
+### Kolejność zrzucania obciążenia
+
+Przy zbyt niskim napięciu moduł wyłącza odbiory w kolejności
+`sygnalizator wewnętrzny`, potem `sygnalizator optyczny`
+(`SEC_LOAD_SHED_ORDER`) — syrena zewnętrzna gaśnie ostatnia.
+
+### Diody linii, FC3/FC16, 1100 + 5·(n−1)
+
+24 diody, ten sam układ pięciu rejestrów co diody modułu (710). Baza jest
+1100, a nie 710 + 5·24, bo tamten zakres wchodziłby na filtry AI KARIS-8
+(830–837).
+
 ## ZATWIERDZENIE, FC6, 399
 
 Zapis `0xA55A` do rejestru 399: moduł sprawdza nastawy, zapisuje je w pamięci
@@ -232,3 +351,23 @@ polecenia `silence`, `forget` (zgubione nastawy), `loop <unit> <ch> open`
 - domyślny czas utraty łączności 5 s i zasada „impuls zawsze OFF";
 - czy nastawy modułu (czas utraty łączności, wydłużanie DI, filtr AI) mają
   być nastawami zmienialnymi z panelu (dziś: struktura, tylko Studio).
+
+## EPM — BLOCKED, MISSING SOURCE
+
+EPM01 rev. A **nie wchodzi do katalogu modułów**. Powód jest konkretny: są
+schematy, nie ma płytki drukowanej. Bez płytki nie ma potwierdzonego
+rozmieszczenia wejść pomiarowych ani tego, co moduł naprawdę wystawia, a mapa
+rejestrów zmyślona na podstawie samego schematu utrwaliłaby zgadywanie
+w plikach projektów, w nastawach i w sumach kontrolnych.
+
+- `shared.module_catalog.module_spec("EPM")` zwraca `None` i ma zwracać.
+- `MODEL_EPM` i `EPM_BLOCKED` istnieją tylko po to, żeby kod mógł nazwać ten
+  stan wprost, zamiast milczeć.
+- Istniejące karty `EPM` w starych projektach **działają jak dotąd** — czyta
+  je `EPM_REGISTER_MAP.md` (rejestry 500–504, 600), nietknięty.
+- Protokołu przesyłania przebiegów EPM nikt nie projektuje. To osobne
+  zadanie, poza tym celem.
+
+Czego brakuje, żeby to odblokować: płytka SEC01-podobnego rodzaju, czyli
+rewizja z rozprowadzonymi ścieżkami, plus README modułu z blokiem rejestrów.
+Dopóki ich nie ma, status zostaje **BLOCKED — MISSING SOURCE**.

@@ -1281,6 +1281,11 @@ class StudioMainWindow(QMainWindow):
         "lines": ("_lines_panel", "_open_lines"),
         "process_protection": ("_process_protection_panel", "_open_process_protection"),
         "modules": ("_modules_panel", "_open_modules"),
+        # Etap B, pięć płytek: the bus checks (duplicate unit id, a SEC
+        # address outside 1-7, more channels than the model has) are all
+        # about a CARD, so the report has to land on the card registry -
+        # the devices panel would open a list the issue is not in.
+        "cards": ("_cards_panel", "_open_io_cards"),
         "screens": ("_synoptic_panel", "_open_screens"),
     }
 
