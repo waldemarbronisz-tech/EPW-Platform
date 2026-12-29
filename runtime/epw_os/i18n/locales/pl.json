@@ -60,6 +60,7 @@
     "protection_settings": "NASTAWY ZABEZPIECZEŃ",
     "events": "ZDARZENIA",
     "system_topology": "TOPOLOGIA SYSTEMU",
+    "device_network": "SIEĆ URZĄDZEŃ",
     "engineer_mode": "TRYB INŻYNIERA",
     "audit_log": "DZIENNIK AUDYTOWY",
     "alarms": "ALARMY",
@@ -1039,6 +1040,12 @@
       "reason_min_run_time": "minimalna praca",
       "reason_starts_per_hour": "limit załączeń na godzinę",
       "reason_output_refused": "wyjście odmówiło"
+    },
+    "device_network": {
+      "no_link": "BRAK POŁĄCZENIA",
+      "bus": "MAGISTRALA {bus}",
+      "no_modules": "Projekt nie ma żadnych modułów.",
+      "front_unknown": "nieznany front"
     }
   },
   "feature_config": {

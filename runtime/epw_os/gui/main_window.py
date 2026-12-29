@@ -414,7 +414,7 @@ class MainWindow(QMainWindow):
         from epw_os.gui.pages.page_protection_electrical import PageProtectionElectrical
         from epw_os.gui.pages.page_protection_process import PageProtectionProcess
         from epw_os.gui.pages.page_event_recorder import PageEventRecorder
-        from epw_os.gui.pages.page_system_topology import PageSystemTopology
+        from epw_os.gui.pages.page_device_network import PageDeviceNetwork
         from epw_os.gui.pages.page_audit_log import PageAuditLog
         from epw_os.gui.pages.page_alarms import PageAlarms
         from epw_os.gui.pages.page_trends import PageTrends
@@ -528,7 +528,11 @@ class MainWindow(QMainWindow):
 
         self.page_topology = None
         if is_feature_enabled(self.enabled_features, "system_topology"):
-            self.page_topology = PageSystemTopology(self.tag_manager, project_manager=project_manager)
+            # Etap H: fronty urządzeń zamiast rysunku topologii. Ta sama
+            # lista kart co drzewko i jak dotąd - z projektu.
+            self.page_topology = PageDeviceNetwork(
+                project_manager=project_manager, tag_manager=self.tag_manager,
+                device_manager=self.device_manager)
             _add_page("system_topology", self.page_topology)
 
         self.page_energy = PageEnergy(connect_manager, energy_manager, self.access_manager)

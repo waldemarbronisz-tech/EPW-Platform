@@ -41,6 +41,7 @@
     "protection_settings": "PROTECTION SETTINGS",
     "events": "EVENTS",
     "system_topology": "SYSTEM TOPOLOGY",
+    "device_network": "RED DE DISPOSITIVOS",
     "engineer_mode": "ENGINEER MODE",
     "audit_log": "AUDIT LOG",
     "alarms": "ALARMS",
@@ -481,6 +482,12 @@
       "reason_min_run_time": "tiempo mínimo encendido",
       "reason_starts_per_hour": "límite de arranques por hora",
       "reason_output_refused": "salida rechazada"
+    },
+    "device_network": {
+      "no_link": "SIN ENLACE",
+      "bus": "BUS {bus}",
+      "no_modules": "Este proyecto no tiene módulos.",
+      "front_unknown": "frontal desconocido"
     }
   },
   "modes": {

@@ -41,6 +41,7 @@
     "protection_settings": "PROTECTION SETTINGS",
     "events": "EVENTS",
     "system_topology": "SYSTEM TOPOLOGY",
+    "device_network": "GERÄTENETZ",
     "engineer_mode": "ENGINEER MODE",
     "audit_log": "AUDIT LOG",
     "alarms": "ALARMS",
@@ -481,6 +482,12 @@
       "reason_min_run_time": "Mindestlaufzeit",
       "reason_starts_per_hour": "Startlimit pro Stunde",
       "reason_output_refused": "Ausgang verweigert"
+    },
+    "device_network": {
+      "no_link": "KEINE VERBINDUNG",
+      "bus": "BUS {bus}",
+      "no_modules": "Dieses Projekt hat keine Module.",
+      "front_unknown": "Front unbekannt"
     }
   },
   "modes": {

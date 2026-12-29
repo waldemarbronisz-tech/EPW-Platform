@@ -60,6 +60,7 @@
     "protection_settings": "PROTECTION SETTINGS",
     "events": "EVENTS",
     "system_topology": "SYSTEM TOPOLOGY",
+    "device_network": "DEVICE NETWORK",
     "engineer_mode": "ENGINEER MODE",
     "audit_log": "AUDIT LOG",
     "alarms": "ALARMS",
@@ -1039,6 +1040,12 @@
       "reason_min_run_time": "minimum run time",
       "reason_starts_per_hour": "starts per hour limit",
       "reason_output_refused": "output refused"
+    },
+    "device_network": {
+      "no_link": "NO LINK",
+      "bus": "BUS {bus}",
+      "no_modules": "This project has no modules.",
+      "front_unknown": "front unknown"
     }
   },
   "feature_config": {

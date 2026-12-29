@@ -23,7 +23,7 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 | E — przyciski w synoptyce | nietknięte | — | uzbrój / rozbrój / zablokuj / odblokuj / test jako żądania |
 | F — próba na symulatorze | nietknięte | — | symulator `ADA-SEC`, pełna próba od projektu do panelu |
 | G — czarna skrzynka i odtwarzanie | nietknięte | — | stan w chwili T, bufor kołowy, suwak czasu na synoptyce |
-| H — widok frontów urządzeń | nietknięte | — | opis frontu w katalogu, jedna implementacja rysowania, zakładka „Device network" zamiast Topologii, widok frontów w Studiu |
+| H — widok frontów urządzeń | **runtime zrobiony, Studio czeka na D** | `8feecc0` + `?` | opis frontów w katalogu prosto z plików KiCada, jedna implementacja rysowania (`shared/front_view.py`), zakładka „Device network" zastąpiła Topologię w EPW OS. **Punkt 2 dokumentu — widok frontów w Studiu — robię w etapie D**, bo to ta sama strona |
 
 ## Etap B — co dokładnie powstało
 
@@ -164,31 +164,117 @@ frontów — dwie gałęzie przepisywałyby ten sam ekran.
 Co z tego wynika dla kolejności: **etap H idzie razem z D albo tuż po nim**,
 nie przed, bo dzielą jedną stronę Studia.
 
-### BLOCKED — MISSING SOURCE: podglądy frontów z KiCada
+### Skąd wziąłem fronty — nie z podglądów, z płytek
 
-16 plików `podglad/L-FRONT0*-*.png` **nie ma w repozytorium ani w historii
-gita** — sprawdziłem po nazwie i po historii dodawania plików. Dokument mówi,
-że Waldek je wrzuci. Renderów z Blendera nie ma i nie trzeba ich szukać.
+Pierwotnie zapisałem tu **BLOCKED — MISSING SOURCE**: 16 plików
+`podglad/L-FRONT0*-*.png`, o których mówi dokument, nie ma w repozytorium ani
+w historii gita (sprawdzone po nazwie i po historii dodawania plików).
+**To już nieaktualne.** Znalazłem źródło mocniejsze od podglądów: pełne
+**źródła KiCada wszystkich pięciu płytek frontowych** leżą w `hardware/`
+na gałęzi `origin/feature/sprzet-i-mapa-rejestrow` (932 pliki; na `main`
+i na tej gałęzi ich nie ma).
 
-Co to blokuje, a czego nie:
+Opis frontu jest z nich **wyliczony**, nie przepisany: pozycje diod wprost
+z plików `.kicad_pcb`, numery kanałów z pola `Value` footprintu albo z numeru
+oznaczenia, a cyfra z sitodruku SPRAWDZA numer wyliczony z oznaczenia zamiast
+go zastępować. Generator ma własne asercje i dwa razy złapał na nich mój błąd
+— oba przesuwały cały rząd o jedną diodę i oba przeszłyby niezauważone na oko.
 
-- **Nie blokuje:** inwentarz diod każdego frontu — dokument wymienia je
-  wprost, co do nazwy (CORE: `24V`, `5V`, `RUN`, `ALARM`, `NET`, `STUDIO`,
-  `TEMP`, `BUS A/TX A/RX A`, `BUS B/TX B/RX B`, zła polaryzacja 24 V, przycisk
-  `TEST`, 4 RGB; ADA-16: grupy `DI 1-8`, `DI 9-16`, `DO 1-8`, `DQ 9-16` plus
-  `24V`, `RUN`, `TX`, `RX`, `ERR`, zła polaryzacja, 4 RGB; KARIS-8: 8 + 4;
-  ADA-SEC: 24 + 4). Trójstanowość diody, źródła, kolejność modułów, podział na
-  magistrale, zastępczy prostokąt dla modelu spoza katalogu i jedna wspólna
-  implementacja rysowania — to wszystko da się zrobić i sprawdzić bez PNG.
-- **Blokuje:** **dokładne pozycje diod na froncie i dokładne napisy sitodruku.**
-  Tego nie dorysowuję z głowy. Układ wyjdzie z grup podanych w dokumencie,
-  a pozycja i lettering dostaną w katalogu znacznik **do potwierdzenia**,
-  do porównania z podglądami, gdy się pojawią.
+**Żaden plik sprzętowy nie wszedł do `feature/epw-goal`** — wszedł wyciągnięty
+z nich opis, jako dane w `shared/module_catalog.py`.
 
-Podglądy są materiałem odniesienia przy pisaniu opisu, nie zasobem programu —
-żadnego PNG nie wstawiam do programu. Powód jest w dokumencie i zgadza się
-z etapem A: obrazek frontu nie potrafi powiedzieć, że jest nieaktualny,
-a opis w katalogu da się sprawdzić testem przeciwko liczbie kanałów.
+Co z tego wyszło bogatsze, niż mówił dokument:
+
+| moduł | dokument mówił | płytka mówi |
+|---|---|---|
+| CORE / FRONT01 rev. A | lista z nazwami | 18 diod, 154,8 × 46,0 mm, grupy ZASILANIE / SYSTEM / MAGISTRALA A / MAGISTRALA B |
+| ADA-16 / FRONT02 rev. C | „zła polaryzacja" (jedna) | **dwie** diody złej polaryzacji: 24 V i COM; sitodruk „DO 9-16", nie „DQ 9-16"; 43 diody |
+| KARIS-8 / FRONT03 rev. A | „8 + 4" | 18 diod: 8 AI + 24V, RUN, TX, RX, ERR, zła polaryzacja, 4 RGB; 101,4 × 46,0 mm |
+| ADA-SEC / FRONT04 rev. A | „24 + 4" | 34 diody: 24 linie + 5 stanu + zła polaryzacja + 4 RGB |
+| EPM / FRONT05 | — | bez wpisu, zgodnie z decyzją 5 |
+
+Podglądy nadal się przydadzą — do porównania letteringu — ale nie są już niczym
+blokującym. Żadnego PNG nie wstawiam do programu: powód jest w dokumencie
+i zgadza się z etapem A, bo obrazek frontu nie potrafi powiedzieć, że jest
+nieaktualny, a opis w katalogu da się sprawdzić testem przeciwko liczbie
+kanałów — i jest sprawdzany (`shared/tests/test_module_fronts.py`).
+
+## Etap H — co dokładnie powstało
+
+### Opis frontów (commit `8feecc0`)
+
+`shared/module_catalog.py`: `FrontLed`, `FrontPanel`, literał `FRONTS`
+(113 diod na czterech frontach), `front_panel()`, `led_source_kind()`,
+`led_source_index()`. `shared/tests/test_module_fronts.py` — 17 testów.
+
+**Dowód, że test pilnuje, a nie tylko przechodzi:** po tymczasowej zmianie
+`SEC_LINE_COUNT` z 24 na 32 pada
+`test_ada_secure_has_one_led_per_line_and_the_count_follows_the_module`,
+a pozostałych 16 przechodzi. Po przywróceniu — znów 17 zielonych.
+
+### Rysowanie i zakładka w EPW OS
+
+- `shared/front_view.py` — **jedna implementacja dla Studia i runtime**.
+  `LedState` z trzema stanami i obowiązkowym powodem przy „nie wiadomo";
+  `ModuleFrontWidget` rysujący front w skali z opisu; `device_rows()`
+  układające moduły w rzędy magistral rosnąco po adresie;
+  `led_states_from_module()` tłumaczące obraz modułu na stany diod.
+  `set_states()` **rzuca wyjątek** przy `bool` zamiast `LedState`, przy
+  nieznanej diodzie i przy ustawieniu ON/OFF na diodzie bez źródła — bez
+  tego jedno `states.get(ref, LedState(LED_OFF))` u wołającego wyłączyłoby
+  całą zasadę trzech stanów i nikt by tego nie zauważył.
+- `runtime/epw_os/gui/pages/page_device_network.py` — zakładka „Device
+  network". **Zastąpiła Topologię systemu**: identyfikator funkcji
+  `system_topology` i slot nawigacji ZOSTAŁY (siedzą w zapisanych plikach
+  `controller.local.json`), zmieniła się nazwa i strona.
+- **Usunięte**, nie zostawione jako martwy kod: `page_system_topology.py`,
+  `topology_canvas.py` i `test_topology_one_source.py`. Niewpięta strona
+  z przechodzącymi testami to fasada.
+- `topology_model.py` **zostaje i jest używany**: nowa strona czyta projekt
+  przez `build_topology()`, ten sam czytnik, z którego korzystało drzewko po
+  etapie A. Drugi parser `config["devices"]` to dokładnie ta rozjeżdżająca
+  się para ścieżek, którą etap A tam zlikwidował.
+- `runtime/epw_os/tests/test_device_network_page.py` — **21 testów**,
+  w tym wszystkie asercje przeniesione z usuniętego `test_topology_one_source.py`.
+  Usunięcie pliku, który pilnował kodu, którego już nie ma, nie zdejmuje
+  reguły — reguła obowiązuje nowy ekran i jest tam sprawdzana.
+- Tłumaczenia `nav.device_network` i blok `pages.device_network` we
+  **wszystkich siedmiu językach** runtime. Stary klucz `nav.system_topology`
+  zostawiony, bo nazywa pozycję w zapisanych konfiguracjach.
+
+### Czego dziś nie da się zapalić i dlaczego
+
+Diody DI i DO mają prawdziwe źródło **już teraz** — sterownik odpytuje
+i zapisuje tagi `ADA1.DI.5`. Tag, którego nie ma, albo o jakości innej niż
+GOOD, zostawia diodę w stanie „nie wiadomo"; `LED_OFF` byłoby twierdzeniem,
+że prawdziwa dioda jest zgaszona.
+
+Diody kanałów analogowych, linii SEC, napięć i RGB czekają na **obraz modułu**
+(blok 1000+) i na pętlę, która go czyta — to etap F. Do tego czasu są „nie
+wiadomo", i to jest prawda o dzisiejszym firmware, nie usterka programu.
+
+**Cały front CORE (18 diod) jest „nie wiadomo"** i taki zostanie: CORE nie jest
+urządzeniem Modbus, nie ma bloku IDENT ani NAPIĘĆ, więc nie ma czym powiedzieć
+o sobie niczego. Pytanie do Waldka niżej.
+
+### Czytelność — poprawki po obejrzeniu zrzutów
+
+Pierwszy zrzut, który zrobiłem, był nieczytelny: napisy przy diodach rzędu DI
+nachodziły na siebie (rozstaw 3,8 mm, napis 86 px), napis BRAK POŁĄCZENIA leżał
+na środku płytki i zasłaniał dokładnie te diody, o których miał powiedzieć, że
+są nieznane, a podpis modułu bez łączności wychodził GRUBSZY niż podpis modułu,
+który odpowiada. Poprawione i obejrzane ponownie:
+
+- dioda kanałowa ma pod sobą sam numer, jak cyfra na sitodruku, a rodzaj mówi
+  napis grupy nad rzędem — **policzony z płytki** („DI 1-8" nad rzędem, który
+  naprawdę niesie kanały 1-8), nie przepisany;
+- przerwa w rzędzie dzieli grupę, bo front SEC ma linie 1-12 po lewej i 13-24
+  po prawej w tych samych rzędach;
+- napis, który nie mieści się obok diody stanu, schodzi pod płytkę do legendy,
+  a przy diodzie zostaje numer. Przycięte „ZŁ..." przy diodzie USTERKI nie mówi,
+  czego usterka dotyczy, i jeszcze leżało na rzędzie wejść;
+- BRAK POŁĄCZENIA to plakietka w prawym górnym rogu, moduł bez łączności ma
+  przerywaną obwódkę i ciemniejsze tło.
 
 ## Środowisko
 
@@ -205,8 +291,15 @@ odłożonym drzewie przed rozpoczęciem pracy:
   gołe `import pty`, moduł nie istnieje na Windows.
 - `runtime/epw_os/tests/test_comm_signals.py::test_timeout_and_degraded_come_from_the_drivers_own_error_accounting`
   — pada także przed zmianami.
-- `test_permissions_2026_09_24` i `test_safety_kernel` — niestabilne czasowo:
-  ten sam wybór puszczony trzy razy dał 1, 0 i 1 błąd.
+- `test_permissions_2026_09_24` — niestabilny czasowo: ten sam wybór
+  puszczony trzy razy dał 1, 0 i 1 błąd.
+- `test_safety_kernel.py::test_recovered_comm_clears_current_state_but_not_the_latch`
+  — **pada na nietkniętym HEAD tej gałęzi**, sprawdzone w osobnym drzewie
+  roboczym (`git worktree` na HEAD, ten sam interpreter). Nie moja zmiana,
+  ale też nie niestabilność: pada za każdym razem. Zgłaszam osobno.
+- `test_logic_visibility.py::test_the_reload_is_audited` — padł raz w pełnym
+  przebiegu, przechodzi sam i przechodzi cały swój plik. Zależny od kolejności
+  albo od czasu; nie dotyka niczego, co zmieniam.
 
 ## A3 — PROPOSED, NOT IMPLEMENTED
 
@@ -251,3 +344,16 @@ wykracza poza etap A. Wykracza.
   nigdzie w repo ani na gałęziach zdalnych. Fakty o SEC pochodzą z treści
   zadania i na etap B wystarczają. O FRONT04 zadanie nie podaje żadnego faktu —
   jeśli front ma coś znaczyć w katalogu albo w Studio, potrzebny jest jego opis.
+- **Cały front CORE jest „nie wiadomo" i taki zostanie.** 18 diod, w tym `RUN`,
+  `ALARM`, `NET` i `TEMP`, nie ma dziś żadnego źródła: CORE nie jest
+  urządzeniem Modbus, nie ma bloku IDENT ani NAPIĘĆ, więc nie zgłasza o sobie
+  niczego. Rysuję je jako „nie wiadomo", bo to prawda — ale front sterownika,
+  na którym każda dioda ma znak zapytania, wygląda jak usterka programu.
+  Jeśli EPW OS ma te diody napędzać (zna swój stan RUN, stan sieci,
+  temperaturę rdzenia), to jest osobna decyzja i osobna robota. Pytam, zamiast
+  zgadywać.
+- **Dwie diody złej polaryzacji na ADA-16.** Płytka ma `ZŁA POLARYZACJA 24 V`
+  i `ZŁA POLARYZACJA COM`; dokument wymieniał jedną. Przyjąłem to, co mówi
+  płytka.
+- **Sitodruk ADA-16 brzmi „DO 9-16", nie „DQ 9-16"** jak w dokumencie.
+  Przyjąłem płytkę.
