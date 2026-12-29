@@ -18,11 +18,12 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 |---|---|---|---|
 | A — dokończenie sprzątania | **zrobione** (A3 jako PROPOSED) | `4e08d52` | płótno bierze węzły z tej samej `Topology` co drzewko; lista urządzeń budowana z projektu, status nigdy z literału; A3 opisane, nie wdrożone |
 | B — katalog modułów | **zrobione** | `965890e` | `ADA-SEC` typ 3 w katalogu, nastawy i obraz SEC, deklaracje karty w formacie projektu (schemat 4), trzy kontrole magistrali w Studiu, mapa rejestrów SEC i EPM jako BLOCKED |
-| C — alarm: moduł rządzi | nietknięte | — | autorytet w module, żądania przez `CommandManager`, brak zapisu uzbrojenia i blokad w `runtime_state.json` |
-| D — EPW Studio | nietknięte | — | skład urządzenia, ustawienia modułu, linie SEC, wykrywanie modułów, kontrola projektu |
+| C — alarm: moduł rządzi | **zrobione** | (w następnym commicie) | autorytet w module, żądania przez `CommandManager`, zero zapisu uzbrojenia i blokad w `runtime_state.json`, lista blokad i stan modułu widoczne stale, rozbieżność = alarm |
+| D — EPW Studio | nietknięte | — | **zakres zmieniony przez rozszerzenie (niżej)**: „Konfiguracja zespołu urządzeń" z zakładkami per model i widokiem frontów, ustawienia modułu, linie SEC, wykrywanie modułów, kontrola projektu |
 | E — przyciski w synoptyce | nietknięte | — | uzbrój / rozbrój / zablokuj / odblokuj / test jako żądania |
 | F — próba na symulatorze | nietknięte | — | symulator `ADA-SEC`, pełna próba od projektu do panelu |
 | G — czarna skrzynka i odtwarzanie | nietknięte | — | stan w chwili T, bufor kołowy, suwak czasu na synoptyce |
+| H — widok frontów urządzeń | nietknięte | — | opis frontu w katalogu, jedna implementacja rysowania, zakładka „Device network" zamiast Topologii, widok frontów w Studiu |
 
 ## Etap B — co dokładnie powstało
 
@@ -84,6 +85,110 @@ znaku**: `ADA`, `ADA01`, `ELA01` i `EPM` nadal nie są w katalogu. Dołożyłem
 - Deklaracje zworek 12 V / 24 V nie mają rejestru, bo moduł ich nie odczytuje.
   Pola istnieją w projekcie; **ostrzeżenie o czujce 12 V na szynie 24 V to
   etap D**, nie ten.
+
+## Etap C — co dokładnie powstało
+
+**IMPLEMENTED — REQUIRES VALIDATION.** Sprawdzone na oprogramowaniu, nie na
+sprzęcie: płytki SEC01 rev. A ani firmware nie ma.
+
+- `shared/module_catalog.py` — blok poleceń SEC, FC16, **400–403**: kod
+  polecenia, argument (strefa albo linia), **numer sekwencji** i wynik.
+  Sekwencja jest tym, co czyni powtórzone identyczne żądanie NOWYM żądaniem
+  — „rozbrój strefę 2" wysłane dwa razy to dwie prośby, a moduł porównujący
+  tylko 400/401 po cichu zgubiłby drugą. `sec_command_words()` odrzuca kod,
+  którego katalog nie zna, i argument spoza zakresu danego polecenia.
+  `sec_bypassed_lines()` czyta blokady z dwóch słów obrazu.
+- `runtime/epw_os/core/sec_module_authority.py` — nowy. Wykrywa `ADA-SEC`
+  w projekcie (z `config["devices"]`, tego samego źródła co drzewko i płótno
+  etapu A — nie trzecia lista), czyta obraz modułu do tagów, wysyła żądania
+  przez `CommandManager` i ocenia rozbieżność.
+- `runtime/epw_os/core/intrusion_manager.py` — `module_is_authority()`.
+  Przy obecnym `ADA-SEC`: `_persist_operation_state()` nie zapisuje nic,
+  `_restore_operation_state()` nie przywraca nic, a `arm_zone`,
+  `disarm_zone` i `bypass_line` zamieniają się w żądania. **Gdy modułu nie
+  ma, wszystko działa dokładnie jak dotąd** — i to też jest sprawdzone testem.
+- `runtime/epw_os/gui/pages/page_intrusion.py` — dwa paski widoczne **stale**:
+  stan modułu (z czasem rozruchu czujek i rozbieżnością) oraz lista blokad.
+- `pl` + `en` dla nowych napisów.
+
+### Czym udowodnione
+
+`runtime/epw_os/tests/test_sec_module_authority.py` — **23 testy**, w tym
+cztery wymagane wprost:
+
+1. przy obecnym `ADA-SEC` nic nie idzie do `runtime_state.json` — ani przy
+   uzbrojeniu, ani przy rozbrojeniu, ani przy blokadzie; sterownik nawet nie
+   **pyta** dysku o uzbrojenie przy starcie;
+2. żądanie rozbrojenia idzie przez `CommandManager` i **nie zmienia żadnego
+   taga** — test nasłuchuje `tag_changed` i wymaga pustej listy, więc łapie
+   też drogę na skróty przez inny tag, nie tylko przez wyjście;
+3. utrata łączności daje **złą jakość** wszystkich tagów modułu, wartości
+   zostają (ostatnie, co wiemy, to `ARMED`), żadna z 24 linii nie przechodzi
+   w `SECURE`;
+4. blokada ustawiona z runtime jest widoczna dopiero wtedy, gdy **moduł** ją
+   zgłosi — do tego czasu `bypassed_lines()` jest puste i nie ma lokalnego
+   zapisu, z którego dałoby się ją wziąć.
+
+`runtime/gui_smoke/test_intrusion_module_strip.py` — **7 testów** ekranu
+operatorskiego, w tym ten, że utrata łączności **nie wygasza** paska (ukrycie
+zamieniłoby „nie widzę systemu" w puste miejsce) i że ostatnio znane blokady
+są jawnie opisane jako nieaktualne.
+
+### Co zostało otwarte
+
+- **Zapis Modbus do rejestrów 400–403 nie istnieje.** Definicje komend są
+  prawdziwe i przechodzą przez Safety Kernel, blokadę logiki, LOCAL/REMOTE
+  i tryb szkoleniowy jak każda inna komenda, ale sterownik nie ma jeszcze
+  drogi, którą zapis trafia na magistralę — to **etap F** razem z symulatorem
+  SEC. Komenda zakończona `SUCCESS` znaczy dziś „żądanie wyszło", nigdy
+  „alarm jest uzbrojony"; stan bierze się wyłącznie z raportu modułu.
+- **`apply_module_image()` nikt jeszcze nie woła cyklicznie** — pętla
+  odpytywania SEC to też etap F.
+- **Okres karencji rozbieżności: 120 s**, dobrany tak, żeby uzbrojenie zdążyło
+  przejść przez czas na wyjście. Fałszywy alarm rozbieżności uczy operatorów
+  ignorować prawdziwy, więc wolę za długo niż za krótko — **do potwierdzenia**
+  przy prawdziwym firmware.
+- **Kilka modułów `ADA-SEC` w jednym projekcie:** żądanie bez wskazanego
+  modułu idzie do pierwszego, z ostrzeżeniem w logu. Który moduł obsługuje
+  którą strefę, to pytanie do Studia — zapisane, nie zgadnięte.
+- Przyciski uzbrój / rozbrój / zablokuj / test w **synoptyce** to etap E.
+
+## Rozszerzenie celu — widok frontów urządzeń (2026-12-29)
+
+Waldek dorzucił do celu dokument „Widok frontów urządzeń — runtime i Studio".
+Nie jest to osobne zadanie ani osobna gałąź: **zmienia etap D i dokłada etap H**,
+na tej samej gałęzi i w tym samym rejestrze. Powód, dla którego nie dzielimy
+gałęzi: etap D przebudowuje dokładnie tę stronę Studia, której dotyczy widok
+frontów — dwie gałęzie przepisywałyby ten sam ekran.
+
+Co z tego wynika dla kolejności: **etap H idzie razem z D albo tuż po nim**,
+nie przed, bo dzielą jedną stronę Studia.
+
+### BLOCKED — MISSING SOURCE: podglądy frontów z KiCada
+
+16 plików `podglad/L-FRONT0*-*.png` **nie ma w repozytorium ani w historii
+gita** — sprawdziłem po nazwie i po historii dodawania plików. Dokument mówi,
+że Waldek je wrzuci. Renderów z Blendera nie ma i nie trzeba ich szukać.
+
+Co to blokuje, a czego nie:
+
+- **Nie blokuje:** inwentarz diod każdego frontu — dokument wymienia je
+  wprost, co do nazwy (CORE: `24V`, `5V`, `RUN`, `ALARM`, `NET`, `STUDIO`,
+  `TEMP`, `BUS A/TX A/RX A`, `BUS B/TX B/RX B`, zła polaryzacja 24 V, przycisk
+  `TEST`, 4 RGB; ADA-16: grupy `DI 1-8`, `DI 9-16`, `DO 1-8`, `DQ 9-16` plus
+  `24V`, `RUN`, `TX`, `RX`, `ERR`, zła polaryzacja, 4 RGB; KARIS-8: 8 + 4;
+  ADA-SEC: 24 + 4). Trójstanowość diody, źródła, kolejność modułów, podział na
+  magistrale, zastępczy prostokąt dla modelu spoza katalogu i jedna wspólna
+  implementacja rysowania — to wszystko da się zrobić i sprawdzić bez PNG.
+- **Blokuje:** **dokładne pozycje diod na froncie i dokładne napisy sitodruku.**
+  Tego nie dorysowuję z głowy. Układ wyjdzie z grup podanych w dokumencie,
+  a pozycja i lettering dostaną w katalogu znacznik **do potwierdzenia**,
+  do porównania z podglądami, gdy się pojawią.
+
+Podglądy są materiałem odniesienia przy pisaniu opisu, nie zasobem programu —
+żadnego PNG nie wstawiam do programu. Powód jest w dokumencie i zgadza się
+z etapem A: obrazek frontu nie potrafi powiedzieć, że jest nieaktualny,
+a opis w katalogu da się sprawdzić testem przeciwko liczbie kanałów.
 
 ## Środowisko
 

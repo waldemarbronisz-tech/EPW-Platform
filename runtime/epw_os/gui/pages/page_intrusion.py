@@ -861,11 +861,16 @@ class PageIntrusionOverview(QWidget):
     two System Alarmowy pages (constructed once in main_window.py, not
     per-page)."""
 
-    def __init__(self, intrusion_manager, access_manager, audit_logger=None, parent=None):
+    def __init__(self, intrusion_manager, access_manager, audit_logger=None, parent=None,
+                 sec_authority=None):
         super().__init__(parent)
         self.intrusion_manager = intrusion_manager
         self.access_manager = access_manager
         self.audit_logger = audit_logger
+        # Etap C: core/sec_module_authority.SecModuleAuthority when an
+        # ADA-SEC module owns the alarm, None when this software does.
+        # May also be read off the manager, which is how EPWCore sets it.
+        self.sec_authority = sec_authority
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -874,6 +879,22 @@ class PageIntrusionOverview(QWidget):
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setObjectName("PageHeader")
         layout.addWidget(title)
+
+        # Etap C, "pięć płytek": with an ADA-SEC module the alarm belongs
+        # to the module, and two things must be on screen AT ALL TIMES
+        # rather than behind a subpage:
+        #   - what is bypassed right now (a forgotten bypass is the
+        #     classic failure of alarm systems),
+        #   - whether we are even talking to the module. No answer means
+        #     "I do not know", never "calm".
+        self.lbl_module = QLabel("")
+        self.lbl_module.setWordWrap(True)
+        self.lbl_module.setVisible(False)
+        layout.addWidget(self.lbl_module)
+        self.lbl_bypass = QLabel("")
+        self.lbl_bypass.setWordWrap(True)
+        self.lbl_bypass.setVisible(False)
+        layout.addWidget(self.lbl_bypass)
 
         toolbar = QHBoxLayout()
         self.lbl_gate = QLabel("")
@@ -1000,6 +1021,66 @@ class PageIntrusionOverview(QWidget):
             return QColor(colors["state_warning_dark"]), QColor(colors["accent_text"])
         return QColor(colors["field_bg"]), QColor(colors["text"])
 
+    def _authority(self):
+        return self.sec_authority or getattr(self.intrusion_manager, "sec_authority", None)
+
+    def _refresh_module_strip(self):
+        """Etap C: the module's own word, and the bypass list, both shown
+        unconditionally while an ADA-SEC module owns the alarm.
+
+        A lost link does NOT blank these - it says so. Hiding the strip
+        on link loss would turn "I cannot see the alarm system" into an
+        empty space, which reads as calm."""
+        authority = self._authority()
+        if authority is None:
+            self.lbl_module.setVisible(False)
+            self.lbl_bypass.setVisible(False)
+            return
+        state = authority.module_state()
+        colors = get_theme_manager().current_colors()
+        alarm_style = (f"background-color: {colors['state_alarm_dark']}; "
+                       f"color: {colors['accent_text']}; padding: 6px; font-weight: bold;")
+        # "I do not know" gets its own colour - deliberately neither the
+        # calm one nor the alarm one, so a stale reading can never be
+        # mistaken for either.
+        unknown_style = (f"background-color: {colors['state_unknown']}; "
+                         f"color: {colors['accent_text']}; padding: 6px; font-weight: bold;")
+        warning_style = (f"background-color: {colors['state_warning_dark']}; "
+                         f"color: {colors['accent_text']}; padding: 6px; font-weight: bold;")
+        if not state.get("link_ok"):
+            self.lbl_module.setText(tr("pages.intrusion.module_no_link"))
+            self.lbl_module.setStyleSheet(unknown_style)
+            self.lbl_module.setVisible(True)
+            # The last list we were told, explicitly marked as stale -
+            # not dropped, and not presented as current either.
+            lines = state.get("bypassed_lines") or []
+            self.lbl_bypass.setText(
+                tr("pages.intrusion.bypass_list_stale", lines=", ".join(str(n) for n in lines))
+                if lines else tr("pages.intrusion.bypass_unknown"))
+            self.lbl_bypass.setStyleSheet(unknown_style)
+            self.lbl_bypass.setVisible(True)
+            return
+
+        parts = [tr("pages.intrusion.module_state", state=state.get("system_state", "UNKNOWN"))]
+        warmup = int(state.get("warmup_remaining") or 0)
+        if warmup > 0:
+            # A warm-up is a visible state, not silence.
+            parts.append(tr("pages.intrusion.module_warmup", seconds=warmup))
+        if state.get("discrepancy"):
+            parts.append(state["discrepancy"])
+        self.lbl_module.setText("  |  ".join(parts))
+        self.lbl_module.setStyleSheet(
+            alarm_style if state.get("discrepancy") else neutral_text_style("padding: 6px;"))
+        self.lbl_module.setVisible(True)
+
+        lines = state.get("bypassed_lines") or []
+        self.lbl_bypass.setText(
+            tr("pages.intrusion.bypass_list", lines=", ".join(str(n) for n in lines)) if lines
+            else tr("pages.intrusion.bypass_none"))
+        self.lbl_bypass.setStyleSheet(
+            warning_style if lines else neutral_text_style("padding: 6px;"))
+        self.lbl_bypass.setVisible(True)
+
     def _line_row_display(self, line_id: str, colors: dict):
         """Returns (violated_text, bypassed, bg, fg) - everything
         refresh()/refresh_live() need to paint one line row, built in
@@ -1028,6 +1109,9 @@ class PageIntrusionOverview(QWidget):
         return text, bypassed, bg, fg
 
     def refresh(self, *_):
+        # Etap C: before anything else, because this strip has to be
+        # right even when the rest of the page has nothing to show.
+        self._refresh_module_strip()
         can_arm = self.access_manager.has_access(AccessLevel.OPERATOR)
         can_configure = self.access_manager.has_access(AccessLevel.ENGINEER)
         self.btn_walk_test.setEnabled(can_configure)

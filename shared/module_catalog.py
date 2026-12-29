@@ -265,6 +265,98 @@ RGB_SEC_LINE_BASE = 1100                   # 1100-1219, same 5-register stride
 RGB_SEC_LINE_COUNT = SEC_LINE_COUNT
 
 
+# --- SEC commands, FC16, 400-403 ------------------------------------------------------------
+# The module is the AUTHORITY over the alarm (etap C): arming, bypass and
+# the walk test live in its Flash and survive a restart of the controller
+# or its loss entirely. EPW OS is ONE of the askers, never the only road -
+# the same line can be armed, bypassed and UNBYPASSED from a keypad on the
+# alarm bus with EPW OS dead. So these are REQUESTS, written to the module,
+# not state held here.
+#
+# Four registers, written as one FC16 so a command can never be half-sent:
+COMMAND_SEC_CODE = 400                     # what to do (SEC_CMD_* below)
+COMMAND_SEC_ARGUMENT = 401                 # zone number (364-387's numbering) or line 1-24; 0 = whole system
+COMMAND_SEC_SEQUENCE = 402                 # incrementing; the module acts on a CHANGE of this word
+COMMAND_SEC_RESULT = 403                   # read back: SEC_CMD_RESULT_* for the sequence in 402
+COMMAND_BLOCK_SEC = (COMMAND_SEC_CODE, 4)
+
+# The sequence number is what makes a repeated identical request a NEW
+# request: "disarm zone 2" sent twice in a row is two asks, and a module
+# that only compared 400/401 would silently drop the second one. The
+# module answers in 403 for the sequence it last acted on - a controller
+# that reads a result without a matching sequence has not been answered
+# yet, which is NOT the same as a refusal.
+SEC_CMD_NONE = 0
+SEC_CMD_ARM_FULL = 1
+SEC_CMD_ARM_NIGHT = 2
+SEC_CMD_DISARM = 3
+SEC_CMD_BYPASS_LINE = 4
+SEC_CMD_UNBYPASS_LINE = 5
+SEC_CMD_WALK_TEST_START = 6
+SEC_CMD_WALK_TEST_STOP = 7
+SEC_CMD_SILENCE = 8                        # stops the noise, does NOT clear the alarm
+SEC_CMD_CLEAR_ALARM_MEMORY = 9
+SEC_CMD_NAMES = {
+    SEC_CMD_ARM_FULL: "ARM_FULL", SEC_CMD_ARM_NIGHT: "ARM_NIGHT", SEC_CMD_DISARM: "DISARM",
+    SEC_CMD_BYPASS_LINE: "BYPASS_LINE", SEC_CMD_UNBYPASS_LINE: "UNBYPASS_LINE",
+    SEC_CMD_WALK_TEST_START: "WALK_TEST_START", SEC_CMD_WALK_TEST_STOP: "WALK_TEST_STOP",
+    SEC_CMD_SILENCE: "SILENCE", SEC_CMD_CLEAR_ALARM_MEMORY: "CLEAR_ALARM_MEMORY",
+}
+SEC_CMD_CODES = {name: code for code, name in SEC_CMD_NAMES.items()}
+
+# Commands that name a LINE in 401 rather than a zone - a bypass is per
+# line, an arm is per zone, and sending one with the other's argument is
+# the kind of mistake that silently bypasses the wrong circuit.
+SEC_CMD_LINE_SCOPED = frozenset({SEC_CMD_BYPASS_LINE, SEC_CMD_UNBYPASS_LINE})
+SEC_CMD_ZONE_SCOPED = frozenset({SEC_CMD_ARM_FULL, SEC_CMD_ARM_NIGHT, SEC_CMD_DISARM,
+                                 SEC_CMD_WALK_TEST_START, SEC_CMD_WALK_TEST_STOP})
+
+SEC_CMD_RESULT_PENDING = 0
+SEC_CMD_RESULT_ACCEPTED = 1
+SEC_CMD_RESULT_REFUSED_NOT_READY = 2       # an open line on arming, a warm-up still running
+SEC_CMD_RESULT_REFUSED_UNKNOWN = 3         # no such zone/line, or a code the firmware does not know
+SEC_CMD_RESULT_REFUSED_LOCAL = 4           # the keypad holds the system; the module decided, not EPW OS
+SEC_CMD_RESULT_NAMES = {
+    SEC_CMD_RESULT_PENDING: "PENDING", SEC_CMD_RESULT_ACCEPTED: "ACCEPTED",
+    SEC_CMD_RESULT_REFUSED_NOT_READY: "REFUSED_NOT_READY",
+    SEC_CMD_RESULT_REFUSED_UNKNOWN: "REFUSED_UNKNOWN",
+    SEC_CMD_RESULT_REFUSED_LOCAL: "REFUSED_LOCAL",
+}
+SEC_CMD_REFUSALS = frozenset({SEC_CMD_RESULT_REFUSED_NOT_READY, SEC_CMD_RESULT_REFUSED_UNKNOWN,
+                              SEC_CMD_RESULT_REFUSED_LOCAL})
+
+
+def sec_command_words(code: int, argument: int = 0, sequence: int = 1) -> list:
+    """The three writable registers of one request, in address order, for
+    a single FC16 to COMMAND_SEC_CODE. 403 is read-only and not included.
+
+    Raises for a code the catalogue does not know, and for an argument
+    outside the scope that code uses - a bypass needs a line 1-24, an arm
+    needs a zone (0 = the whole system). Refusing here, loudly, beats
+    sending a word that bypasses a circuit nobody meant."""
+    if code not in SEC_CMD_NAMES:
+        raise ValueError(f"unknown ADA Secure command code {code!r}")
+    argument = int(argument)
+    if code in SEC_CMD_LINE_SCOPED and not 1 <= argument <= SEC_LINE_COUNT:
+        raise ValueError(f"{SEC_CMD_NAMES[code]} names a line 1..{SEC_LINE_COUNT}, got {argument}")
+    if code in SEC_CMD_ZONE_SCOPED and not 0 <= argument <= SEC_LINE_COUNT:
+        raise ValueError(f"{SEC_CMD_NAMES[code]} names a zone 0..{SEC_LINE_COUNT}, got {argument}")
+    return [code, argument, int(sequence) & 0xFFFF]
+
+
+def sec_bypassed_lines(low_word: int, high_word: int) -> set:
+    """{line numbers} from the module's two bypass words (1005/1006).
+    Line 1 is bit 0 of the low word, line 17 bit 0 of the high word."""
+    bypassed = set()
+    for index in range(16):
+        if int(low_word or 0) & (1 << index):
+            bypassed.add(index + 1)
+    for index in range(SEC_LINE_COUNT - 16):
+        if int(high_word or 0) & (1 << index):
+            bypassed.add(17 + index)
+    return bypassed
+
+
 def valid_sec_unit_id(unit) -> bool:
     """SEC answers 1-7 only - S301 is a 3-bit binary address and 8 means
     factory settings. A project check that used valid_unit_id() would

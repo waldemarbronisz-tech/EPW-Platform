@@ -491,6 +491,9 @@ class MainWindow(QMainWindow):
         self.page_intrusion_history = None
         self.page_intrusion_config = None
         if is_feature_enabled(self.enabled_features, "intrusion"):
+            # Etap C: the page reads the ADA Secure module's own state off
+            # the manager (EPWCore sets it there); passing None here keeps
+            # the lookup in one place rather than two.
             self.page_intrusion_overview = PageIntrusionOverview(
                 self.intrusion_manager, self.access_manager, audit_logger=self.audit_logger)
             _add_page("intrusion_overview", self.page_intrusion_overview)
