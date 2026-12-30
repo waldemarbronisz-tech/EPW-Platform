@@ -1939,7 +1939,19 @@ przepnij albo usuń jej linie.
 ## Nadzór zasilania
 
 Dwa niezależne, opcjonalne sprawdzenia: **Sieć (230 V)** i **Akumulator**,
-każde wskazujące punkt i to, czy stan „w porządku" jest wysoki.
+każde wskazujące **źródło logiczne** i to, czy stan „w porządku" jest wysoki.
+
+Sterownik czyta stan logiczny tagu, więc lista podaje tylko takie źródła:
+
+| Źródło | Co to jest |
+|---|---|
+| **DI** | wejście cyfrowe dowolnej karty — ADA-16, linia ADA-SEC (styk przekaźnika sieci na linii techn.), stara karta ELA/ADA |
+| **CORE** | tagi płyty CORE, gdy projekt ma płytę: `Cabinet.Core.PowerOk` (24 V obecne, OK = wysoki) i `Cabinet.Core.OnBattery` (praca z akumulatora, OK = **niski**) |
+| **bit** | bit wewnętrzny logiki (BOOL, IN albo OUT) — tak trafia tu sygnał rejestru `PWR.*` z EPM albo z roli punktu: przepisz go w [Logice](help://logic) na bit i wskaż bit |
+| **inny tag** | dowolny tag wpisany ręcznie; sterownik czyta nieznany tag jako sprawny, dopóki taki tag się nie pojawi |
+
+Wejścia analogowe nie są na liście: „Sprawdź projekt" zgłasza je jako błąd,
+a tag spoza projektu jako ostrzeżenie.
 
 Konwencja platformy: **sprawny sygnał czyta się jako wysoki**, żeby
 przerwany przewód albo martwy moduł spadał w dół i wyglądał jak awaria,
@@ -1982,7 +1994,19 @@ remove its lines first.
 ## Power supervision
 
 Two independent, optional checks: **Mains (230 V)** and **Battery**,
-each naming a point and whether the "OK" state is high.
+each naming a **logical source** and whether the "OK" state is high.
+
+The controller reads the tag's logical state, so the list offers only such sources:
+
+| Source | What it is |
+|---|---|
+| **DI** | a digital input of any card — ADA-16, an ADA-SEC line (the mains relay contact on a technical line), an old ELA/ADA card |
+| **CORE** | the CORE board's tags, when the project has a board: `Cabinet.Core.PowerOk` (24 V present, OK = high) and `Cabinet.Core.OnBattery` (running from the battery, OK = **low**) |
+| **bit** | an internal bit of the logic (BOOL, IN or OUT) — this is how a `PWR.*` register signal from an EPM or from a point role gets here: copy it to a bit in [Logic](help://logic) and pick the bit |
+| **other tag** | any tag typed by hand; the controller reads an unknown tag as healthy until such a tag appears |
+
+Analog inputs are not on the list: "Check project" reports one as an error,
+and a tag the project does not know as a warning.
 
 The platform's convention: **a healthy signal reads high**, so a severed
 cable or a dead module fails low and looks like a fault rather than like

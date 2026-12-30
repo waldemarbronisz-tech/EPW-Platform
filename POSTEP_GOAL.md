@@ -22,7 +22,7 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 | D — EPW Studio | **zrobione** (profile Connect prawdziwych urządzeń: BLOCKED — MISSING SOURCE) | `2b827d6` | „Konfiguracja zespołu urządzeń" z frontami na żywo i zakładkami ADA-16 / KARIS-8 / ADA-SEC, nastawy modułu, wartości z aparatów jako wyliczone, linie SEC, dwie magistrale, wykrywanie modułów z rozjazdem, gałęzie „Płyta CORE", „EPW Connect", „Energia" z podglądem na żywo, sześć nowych kontroli projektu, pomoc i tłumaczenia; dwa małe dodatki REST w runtime (`/core-board`, pole `front` w `/modules`) |
 | E — przyciski w synoptyce | **zrobione** | `7ef59b1` | przycisk synoptyki z działaniem alarmowym (uzbrój / uzbrój nocą / rozbrój / zablokuj / odblokuj / test start / test stop / wycisz) na strefie lub linii; kliknięcie = pytanie + żądanie przez `IntrusionManager.request_action()` → z `ADA-SEC` przez `CommandManager`; każda odmowa z powodem; edytor synoptyki i kontrola projektu w Studiu; słownik wspólny `shared/alarm_buttons.py` |
 | F — próba na symulatorze | **zrobione** | `c20ab94` | zapis żądań 400–402 jednym FC16 i odczyt odpowiedzi 403 w sterowniku Modbus; obraz i linie `ADA-SEC` jako tagi co obieg; `SecEmulator` w `tools/device_emulation.py`, `modbus_sim.py --emulate 3:ADA-SEC` z `contact` i `local`; pełna próba projekt → EPWCore → przycisk synoptyki → moduł → tagi, z odmowami modułu i restartem sterownika |
-| G — czarna skrzynka i odtwarzanie | **zrobione** | *(numer w następnym commicie)* | `core/black_box.py`: linia bazowa + bufor kołowy 100 000 zmian z `tag_changed`, `state_at(T)` → `TagSnapshot` (jeden mechanizm), zrzut JSON atomowo (ręcznie, z API, sam przy alarmie), 20 plików; suwak czasu na synoptyce przez ten sam `TagReader`, sterowanie nieaktywne, żółty pasek; REST `/api/v1/blackbox`, `/state`, `/dump` |
+| G — czarna skrzynka i odtwarzanie | **zrobione** | `766b033` | `core/black_box.py`: linia bazowa + bufor kołowy 100 000 zmian z `tag_changed`, `state_at(T)` → `TagSnapshot` (jeden mechanizm), zrzut JSON atomowo (ręcznie, z API, sam przy alarmie), 20 plików; suwak czasu na synoptyce przez ten sam `TagReader`, sterowanie nieaktywne, żółty pasek; REST `/api/v1/blackbox`, `/state`, `/dump` |
 | H — widok frontów urządzeń | **runtime zrobiony, Studio czeka na D** | `8feecc0` + `bf9446a` | opis frontów w katalogu prosto z plików KiCada, jedna implementacja rysowania (`shared/front_view.py`), zakładka „Device network" zastąpiła Topologię w EPW OS. **Punkt 2 dokumentu — widok frontów w Studiu — robię w etapie D**, bo to ta sama strona |
 | H+ — diody świecą naprawdę (rozszerzenie, 2026-12-30) | **zrobione** (runtime; Studio w D) | `051618f` | kolor diody RGB ODCZYTANY z modułu (nowy blok OBRAZ DIOD 1300+, PROPOSED — NOT IMPLEMENTED), nigdy z reguły; kolor bez odczytu = „nie wiadomo"; front CORE z odczytu pinów i LP5012 z powrotem; TX/RX, 24V, zła polaryzacja jako stany wnioskowane i tak rysowane; opis frontów sprawdzony z renderami; gałąź sprzętowa scalona |
 
@@ -997,6 +997,38 @@ stanu, przycisk „Na żywo”).
   nie rósł bez potrzeby. Jeśli mają być nastawami, to w sekcji `core`.
 - Nic na sprzęcie.
 
+## Poprawka po zgłoszeniu (2026-12-30): źródła nadzoru zasilania
+
+Zgłoszenie: lista „Nadzór zasilania” w Strefach podawała wejścia KARIS-8
+(punkty AI). Sterownik (`intrusion_manager._recompute_power_state`) czyta
+`bool(wartość) == stan OK` z **tagu**, więc źródłem jest stan logiczny.
+Teraz `project_panels.power_source_candidates()` podaje: wejścia DI każdej
+karty (ADA-16, linie ADA-SEC, stare ELA/ADA), tagi płyty CORE
+(`Cabinet.Core.PowerOk`, `Cabinet.Core.OnBattery` — nazwy sprawdzane
+testem z plikiem `hardware/core_board.py`), bity wewnętrzne BOOL (IN i
+OUT) i dowolny tag wpisany ręcznie (pole edytowalne, tekst zachowany jak
+wpisano). Sygnały rejestru `PWR.*` (EPM, rola punktu) nie są tagami —
+podpowiedź i pomoc mówią: przepisz na bit w Logic Studio. Kontrola
+projektu 21a: punkt AI = błąd, tag spoza projektu = ostrzeżenie.
+Podpowiedź pod tabelą „Rejestr kart”, co przyjmuje pole Model (EPM).
+Pomoc `zones.md` pl/en z tabelą źródeł (z generatora).
+
+Testy: `studio/shell/tests/test_power_supervision_sources.py` (6) —
+kandydaci bez AI i DO, z linią SEC, tagami CORE tylko z płytą, bitami
+BOOL; nazwy CORE wobec runtime; panel zapisuje linię SEC, tag CORE i bit;
+tag ręczny zachowany i pokazany jako „inny tag”; komunikaty kontroli
+słowo w słowo pl/en; teksty. `runtime/epw_os/tests/
+test_power_supervision_sources.py` (2) — linia ADA-SEC i `OnBattery`
+(OK = niski) sterują alarmem technicznym; bit M.* też; nieznany tag =
+OK bez fałszywego alarmu. Zrzuty (obejrzane):
+`docs/screenshots/stage_d/zones_power_sources.png`, `…_list.png`.
+
+Pełne zestawy po poprawce (korzeń repo, Python 3.12.10): runtime
+`epw_os/tests` 2042 passed, 334 skipped, 3 failed (`pty`, `comm_signals`,
+`safety_kernel` — Windows, „Znane tło”); `gui_smoke` + przypięcia 164 passed;
+`shared` + `studio/logic` 2576 passed, 1 skipped; `studio/shell` 384 passed
+(378 + 6), powtórzony po regeneracji pomocy.
+
 ## Środowisko
 
 Druga maszyna (2026-12-30): Python **3.12.10** zainstalowany przez
@@ -1074,6 +1106,22 @@ wykracza poza etap A. Wykracza.
 
 ## Otwarte pytania do właściciela
 
+- **EPM w Studiu (zgłoszenie 2026-12-30: „brak możliwości dodania EPM”).**
+  Katalog modułów wyklucza EPM świadomie (`module_catalog.EPM_BLOCKED`:
+  „schematics only, no PCB, no register schema”) — ta przesłanka jest
+  **nieaktualna**: w `hardware/05_EPM/` jest EPM01 rev. C z płytką,
+  BOM-em, `MAPA_REJESTROW.md` (PROPOZYCJA) i gotowym zadaniem
+  `PROMPT_CLAUDE_CODE.md` (analizator sieci, oscyloskop, emulator, CORE
+  rev. E, 16 dowodów). Nie zrobiłem go w ramach zgłoszenia, bo to osobne,
+  duże zadanie, a proponowana mapa **koliduje z rodziną modułów**: napięcia
+  U1/U2 leżą pod 1000–1040, czyli w bloku OBRAZ (`IMAGE_BASE = 1000`)
+  wspólnym dla ADA-16 / KARIS-8 / ADA-SEC, nastawy pod 2000+ zamiast
+  300+, i nie ma kodu typu dla bloku IDENT (900+). Do rozstrzygnięcia
+  przed wpisaniem EPM do katalogu: czy EPM rev. C ma wspólne bloki
+  rodziny (IDENT, nastawy z CRC, OBRAZ, diody) i gdzie wtedy leżą jego
+  pomiary. Dziś: EPM starej generacji (blok POWER 0–10,
+  `EPM_REGISTER_MAP.md`) dodaje się w zakładce „Rejestr kart” wpisując
+  model `EPM` — podpowiedź pod tabelą mówi to wprost.
 - **Bity flag alarmu ADA Secure (rejestr 1004), bity 2–6 — sprzeczność**
   (etap F, 2026-12-30). `MODULE_REGISTER_MAP.md`: 2 napad, 3 usterka linii,
   4 usterka zasilania, 5 usterka sygnalizatora, 6 utracone nastawy.

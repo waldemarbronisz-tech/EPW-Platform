@@ -815,6 +815,59 @@ def screen_push_buttons(project) -> list:
     return found
 
 
+# The CORE board's own BOOL tags a power supervision may read
+# (runtime/epw_os/hardware/core_board.py TAGS, prefix "Cabinet.Core."):
+# PowerOk - 24 V present (TRUE = healthy); OnBattery - the controller runs
+# from its battery (TRUE = NOT healthy, so "OK state = high" is off for it).
+# Mirrored here by name because Studio does not import the controller;
+# test_power_supervision_sources.py checks the names against that file.
+CORE_TAG_PREFIX = "Cabinet.Core."
+CORE_POWER_TAGS = (("PowerOk", True), ("OnBattery", False))
+POWER_SOURCE_DI, POWER_SOURCE_CORE, POWER_SOURCE_BIT, POWER_SOURCE_OTHER = "di", "core", "bit", "other"
+
+
+def power_source_candidates(project, studio_window=None) -> list:
+    """[(kind, tag, label, ok_state_hint)] - every LOGICAL source the
+    controller can read for the mains / battery supervision
+    (intrusion_manager._recompute_power_state: `bool(value) == ok_state`
+    on a TAG). User report 2026-12-30: the picker offered KARIS-8 analog
+    inputs, which no supervision contact ever sits on. What a contact
+    can sit on: a digital input of ANY card (ADA-16, an ADA-SEC line, an
+    old ELA/ADA card), the CORE board's own supply tags, a bit of the
+    logic (so a PWR.* register signal from an EPM or a point role
+    reaches here through Logic Studio) - and, typed by hand, any tag."""
+    out = []
+    for point in points_of_kind(project, "DI"):
+        label = point.address if not point.description else f"{point.address} - {point.description}"
+        out.append((POWER_SOURCE_DI, point.address, label, None))
+    core = getattr(project, "core", None)
+    if core is not None and (getattr(core, "board", "") or ""):
+        for suffix, ok_high in CORE_POWER_TAGS:
+            out.append((POWER_SOURCE_CORE, CORE_TAG_PREFIX + suffix, f"{CORE_TAG_PREFIX}{suffix} - {core.board}", ok_high))
+    for entry in internal_bit_entries(studio_window) if studio_window is not None else internal_bit_registry(project):
+        if entry.get("type", "BOOL") != "BOOL":
+            continue
+        bit_id = internal_bit_id(entry)
+        description = entry.get("description", "") or ""
+        out.append((POWER_SOURCE_BIT, bit_id, f"{bit_id} - {description}" if description else bit_id, None))
+    return out
+
+
+def power_source_kind(project, tag, studio_window=None):
+    """The kind of source `tag` is for this project: "di" / "core" / "bit",
+    "analog" for an AI point (a mistake the old picker allowed), None when
+    the project knows no such tag (the controller then reads it as OK
+    until it appears)."""
+    if not tag:
+        return None
+    for kind, candidate, _label, _hint in power_source_candidates(project, studio_window):
+        if candidate == tag:
+            return kind
+    if any(p.address == tag for p in points_of_kind(project, "AI")):
+        return "analog"
+    return None
+
+
 def permission_bit_candidates(studio_window) -> list:
     """[{id, description}] - the OUT BOOL bits an apparatus may name as
     its permission."""
@@ -1055,6 +1108,11 @@ class CardsPanel(QWidget):
         # draggable like every other column.
         _make_column_resizable(self.cards_table, 2, 470)
         layout.addWidget(self.cards_table)
+        # User report 2026-12-30 ("brak możliwości dodania EPM"): the model
+        # cell is free text and nothing said what it accepts.
+        self.model_hint = QLabel(tr("cards.model_hint"))
+        self.model_hint.setWordWrap(True)
+        layout.addWidget(self.model_hint)
 
         self.cards_table.itemChanged.connect(self._on_card_item_changed)
 
@@ -2564,10 +2622,13 @@ class ZonesPanel(QWidget):
         self.table.itemChanged.connect(self._on_item_changed)
 
         layout.addWidget(_section_label(tr("zones.power_heading")))
+        power_hint = QLabel(tr("zones.power_hint"))
+        power_hint.setWordWrap(True)
+        layout.addWidget(power_hint)
         power_form = QFormLayout()
-        self.mains_tag_combo = QComboBox()
+        self.mains_tag_combo = self._power_source_combo()
         self.mains_ok_check = QCheckBox(tr("zones.ok_state_high"))
-        self.battery_tag_combo = QComboBox()
+        self.battery_tag_combo = self._power_source_combo()
         self.battery_ok_check = QCheckBox(tr("zones.ok_state_high"))
         mains_row = QHBoxLayout()
         mains_row.addWidget(self.mains_tag_combo, 1)
@@ -2606,11 +2667,32 @@ class ZonesPanel(QWidget):
         self.panic_silent_check.toggled.connect(self._on_sounder_changed)
 
         self.mains_tag_combo.currentIndexChanged.connect(self._on_power_changed)
+        self.mains_tag_combo.lineEdit().editingFinished.connect(self._on_power_changed)
         self.mains_ok_check.toggled.connect(self._on_power_changed)
         self.battery_tag_combo.currentIndexChanged.connect(self._on_power_changed)
+        self.battery_tag_combo.lineEdit().editingFinished.connect(self._on_power_changed)
         self.battery_ok_check.toggled.connect(self._on_power_changed)
 
         self.refresh()
+
+    @staticmethod
+    def _power_source_combo() -> QComboBox:
+        """Editable: the list is what the project knows, the text is any
+        tag the controller may have (typed by hand, kept as typed)."""
+        combo = QComboBox()
+        combo.setEditable(True)
+        combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        return combo
+
+    @staticmethod
+    def power_source_tag(combo: QComboBox):
+        """The tag a source combo stands for: the chosen item's data, or
+        the typed text when it matches no item; None = not supervised."""
+        text = combo.currentText().strip()
+        index = combo.findText(text)
+        if index >= 0 and combo.itemText(index) == text:
+            return combo.itemData(index)
+        return text or None
 
     def refresh(self):
         self._loading = True
@@ -2619,17 +2701,25 @@ class ZonesPanel(QWidget):
         for zone in project.zones:
             self._append_row(zone)
 
-        ai_points = points_of_kind(project, "AI")
+        # Logical sources only (user report 2026-12-30: KARIS-8 analog
+        # inputs were offered - a supervision contact never sits on one).
+        candidates = power_source_candidates(project, self._studio_window)
         ps = project.power_supervision
         for combo, tag in ((self.mains_tag_combo, ps.mains_tag), (self.battery_tag_combo, ps.battery_tag)):
             combo.blockSignals(True)
+            combo.lineEdit().blockSignals(True)
             combo.clear()
             combo.addItem(tr("zones.not_supervised"), None)
-            for point in ai_points:
-                label = point.address if not point.description else f"{point.address} — {point.description}"
-                combo.addItem(label, point.address)
+            for kind, candidate, label, _hint in candidates:
+                combo.addItem(f"{tr('zones.src_' + kind)}: {label}", candidate)
             idx = combo.findData(tag)
+            if tag and idx < 0:
+                # a tag the project does not list (typed by hand, or a
+                # point that is gone): shown as it is, never dropped
+                combo.addItem(f"{tr('zones.src_other')}: {tag}", tag)
+                idx = combo.count() - 1
             combo.setCurrentIndex(idx if idx >= 0 else 0)
+            combo.lineEdit().blockSignals(False)
             combo.blockSignals(False)
         self.mains_ok_check.blockSignals(True)
         self.mains_ok_check.setChecked(ps.mains_ok_state)
@@ -2707,12 +2797,16 @@ class ZonesPanel(QWidget):
         if self._loading:
             return
         project = self._studio_window._project
-        project.power_supervision = PowerSupervision(
-            mains_tag=self.mains_tag_combo.currentData(),
+        before = project.power_supervision
+        after = PowerSupervision(
+            mains_tag=self.power_source_tag(self.mains_tag_combo),
             mains_ok_state=self.mains_ok_check.isChecked(),
-            battery_tag=self.battery_tag_combo.currentData(),
+            battery_tag=self.power_source_tag(self.battery_tag_combo),
             battery_ok_state=self.battery_ok_check.isChecked(),
         )
+        if after == before:
+            return                                  # editingFinished after a pick: nothing new
+        project.power_supervision = after
         project.touch()
         self._studio_window._on_project_changed()
 
@@ -5818,6 +5912,26 @@ def validate_project(project) -> list:
                     tr("validation.msg_connect_unknown_profile", device=device.id, profile=device.profile),
                     "connect", "select_device", device.id,
                 ))
+
+    # 21a) User report 2026-12-30 - the power supervision reads a LOGICAL
+    # state (intrusion_manager: bool(value) == ok_state on a tag). An
+    # analog point there is the old picker's mistake; a tag the project
+    # does not know is read as "OK" by the controller until it appears -
+    # said out loud, not refused, because CORE and bit tags live in the
+    # controller, not in the file.
+    ps = project.power_supervision
+    for which, tag in (("mains", ps.mains_tag), ("battery", ps.battery_tag)):
+        if not tag:
+            continue
+        kind = power_source_kind(project, tag)
+        if kind == "analog":
+            issues.append(ValidationIssue(
+                "error", tr("validation.msg_power_tag_analog", tag=tag, which=tr(f"zones.{which}_tag").rstrip(":")),
+                "zones", None, None))
+        elif kind is None:
+            issues.append(ValidationIssue(
+                "warning", tr("validation.msg_power_tag_unknown", tag=tag, which=tr(f"zones.{which}_tag").rstrip(":")),
+                "zones", None, None))
 
     # 21) Etap D - the Energy section as the controller would read it.
     # runtime/epw_os/energy/config.py's normalize() is THE rule; what it
