@@ -20,7 +20,7 @@
 
 **2. Wentylator w CORE rev. E stanie, gdy będzie gorąco.** Program jest napisany pod rev. D, gdzie 0 oznacza pełne obroty. W rev. E 0 oznacza postój. To samo dzieje się przy błędzie czujnika i po zatrzymaniu programu. Stwierdzone z kodu i schematu, bez próby na płytce.
 
-**3. Wyścig w odczycie ADA Secure. To on zapalił czerwone CI na `main`.** Pada `test_the_controller_asks_the_module_and_reads_what_it_decided`. Nie ma go na liście trzech niestabilnych testów Claude Code i nie jest to wolna maszyna CI. Obraz centrali pojawia się, zanim program uzna ją za podłączoną, i polecenie dostaje odmowę. Opóźnienie 0,4 s w odczycie diod daje ten błąd za każdym razem.
+**3. Wyścig w odczycie ADA Secure. To on zapalił czerwone CI na `main`.** Pada `test_the_controller_asks_the_module_and_reads_what_it_decided`. Nie ma go na liście trzech niestabilnych testów Claude Code i nie jest to wolna maszyna CI. Obraz centrali pojawia się, zanim program uzna ją za podłączoną, i polecenie dostaje odmowę. Opóźnienie 0,4 s w odczycie diod daje ten błąd za każdym razem. Na gałęzi z PR #32, gdzie kod programów się nie zmienił, padł w jednym z dwóch przebiegów CI.
 
 ## Pozostałe
 
