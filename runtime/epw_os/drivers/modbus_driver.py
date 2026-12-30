@@ -591,6 +591,11 @@ class ModbusDriver(BaseDriver):
             "settings_state": SETTINGS_UNKNOWN, "settings_retry_at": 0.0, "settings_retry_s": 2.0,
             "module_crc": None, "status_word": None, "diag_at": 0.0, "voltages": None,
             "rgb_sent": {}, "last_ai": {}, "ai_status": {},
+            # Etap H (rozszerzenie): the LED image the module reports (what
+            # its LEDs show NOW), and when we last sent it a frame / got
+            # one back - the TX/RX indicator on the screen is inferred
+            # from these two stamps and says so.
+            "image": None, "leds": None, "sent_at": 0.0, "answered_at": 0.0,
         }
 
     def polled_card_ids(self) -> list:
@@ -653,9 +658,9 @@ class ModbusDriver(BaseDriver):
         requests = 0
         for card in cards:
             if card.get("spec") is not None:
-                # IDENT, IMAGE, settings blocks + commit + read-back, voltages, the configured LEDs
+                # IDENT, IMAGE, LED image, settings blocks + commit + read-back, voltages, the configured LEDs
                 blocks = len(card["spec"].settings_blocks)
-                requests += 2 + 2 * blocks + 1 + 1 + min(MC.RGB_COUNT, len(rgb_rules.get(card["id"]) or []))
+                requests += 3 + 2 * blocks + 1 + 1 + min(MC.RGB_COUNT, len(rgb_rules.get(card["id"]) or []))
             else:
                 from epw_os.drivers import device_blocks as B
                 requests += len([k for k in card["kinds"] if k in ("DI", "DO", "AI")]) + len(B.blocks_for_model(card["model"]))
@@ -745,6 +750,7 @@ class ModbusDriver(BaseDriver):
         from epw_os.core.addressing import format_address
         updates, blocks = [], []
         self._comm_diagnostics.record_frame_sent(card_id)
+        state["sent_at"] = time.monotonic()
         t0 = time.perf_counter()
         try:
             handled = False
@@ -873,6 +879,8 @@ class ModbusDriver(BaseDriver):
         status = image[MC.IMAGE_STATUS - MC.IMAGE_BASE]
         state["status_word"] = status
         state["module_crc"] = image[MC.IMAGE_SETTINGS_CRC - MC.IMAGE_BASE]
+        state["image"] = {MC.IMAGE_BASE + i: int(w) for i, w in enumerate(image)}
+        state["answered_at"] = time.monotonic()
         kinds = card["kinds"]
         if kinds.get("DI"):
             bits = word_bits(image[MC.IMAGE_DI - MC.IMAGE_BASE], min(16, kinds["DI"]))
@@ -920,7 +928,49 @@ class ModbusDriver(BaseDriver):
         updates.append((module_tag(card_id, "SettingsOk"), state["settings_state"] == SETTINGS_OK, "GOOD"))
         updates.extend(self._read_voltages(card, state, client))
         self._update_rgb(card, state, client)
+        self._read_leds(card, state, client)
         return updates
+
+    def _read_leds(self, card: dict, state: dict, client):
+        """The LED IMAGE block (module_catalog LEDS_BASE, etap H): what the
+        module's LEDs SHOW at this moment, as the module itself drives
+        them - colour, level, blink phase included. Read every cycle,
+        AFTER the rules were sent, so the screen can show the colour that
+        is actually lit and never the one we asked for. A module without
+        the block (a firmware older than the contract) is asked again
+        after UNSUPPORTED_BLOCK_RETRY_S; meanwhile its colour LEDs are
+        "unknown" on screen, not the rule's colour."""
+        card_id, unit, spec = card["id"], card["unit"], card["spec"]
+        now = time.monotonic()
+        if self._unsupported_blocks.get((card_id, "LEDS"), 0.0) > now:
+            state["leds"] = None
+            return
+        try:
+            words = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *spec.leds_block)
+        except ModbusError as e:
+            if not e.is_missing_block:
+                raise
+            self._unsupported_blocks[(card_id, "LEDS")] = now + UNSUPPORTED_BLOCK_RETRY_S
+            state["leds"] = None
+            log.info(f"{self.name}: card {card_id} has no LED image block ({e}) - its colour LEDs stay unknown.")
+            return
+        decoded = MC.decode_led_image(words, spec)
+        if decoded is not None and decoded["count"] != spec.colour_led_count:
+            log.warning(f"{self.name}: card {card_id} reports {decoded['count']} colour LEDs, the catalogue says "
+                        f"{spec.colour_led_count} - showing the catalogue's slots as read.")
+        state["leds"] = decoded
+
+    def _traffic(self, state: dict, now: float = None) -> dict:
+        """{"tx": bool|None, "rx": bool|None}: did we send this module a
+        frame, and did one come back, within the last cycle or so. This
+        is NOT the TX/RX lamp - that flickers with every frame - it is
+        what the controller can honestly say from its own polling, and
+        the screen marks it as inferred."""
+        now = time.monotonic() if now is None else now
+        window = max(1.0, 3.0 * self._poll_interval + self._request_time_s())
+        if not state["sent_at"]:
+            return {"tx": None, "rx": None}
+        return {"tx": now - state["sent_at"] <= window, "rx": now - state["answered_at"] <= window}
 
     def _reconcile_settings(self, card: dict, state: dict, client, accepted: bool):
         """The settings cycle: the module's checksum (and its ACCEPTED bit)
@@ -1036,7 +1086,41 @@ class ModbusDriver(BaseDriver):
             "settings_crc_project": MC.settings_crc(words) if words else None,
             "settings_crc_module": state["module_crc"], "status_word": state["status_word"],
             "voltages": state["voltages"], "ai_status": dict(state["ai_status"]),
+            "leds": state["leds"], "traffic": self._traffic(state),
         }
+
+    def led_image(self, card_id: str):
+        """What the device-network page (and Studio, through /modules)
+        needs to draw one module's front from READINGS: the module's
+        image words, its voltage words, the decoded LED image and the
+        traffic stamps. None for a card this bus does not poll or one
+        that has not answered yet. Nothing in here comes from the rules
+        the controller sent."""
+        with self._lock:
+            state = self._state.get(card_id)
+            if state is None or not state["online"] or state["image"] is None:
+                return None
+            voltages = state["voltages"] or {}
+            return {
+                "id": card_id, "bus": self.bus_name, "online": True,
+                "image": dict(state["image"]),
+                "voltages": {MC.VOLTAGE_24V: int(voltages["v24"] * 1000), MC.VOLTAGE_5V: int(voltages["v5"] * 1000),
+                             MC.VOLTAGE_3V3: int(voltages["v3v3"] * 1000), MC.VOLTAGE_FAULTS: voltages["faults"]}
+                if voltages else {},
+                "leds": state["leds"], "traffic": self._traffic(state),
+            }
+
+    def bus_traffic(self) -> dict:
+        """{"tx": bool|None, "rx": bool|None} for the whole bus - the CORE
+        front's TX A / RX A lamps, inferred the same way."""
+        with self._lock:
+            states = list(self._state.values())
+        if not self.is_running or self._client is None or not states:
+            return {"tx": None, "rx": None}
+        now = time.monotonic()
+        parts = [self._traffic(s, now) for s in states]
+        return {"tx": any(p["tx"] for p in parts if p["tx"] is not None) if any(p["tx"] is not None for p in parts) else None,
+                "rx": any(p["rx"] for p in parts if p["rx"] is not None) if any(p["rx"] is not None for p in parts) else None}
 
     def module_status(self) -> list:
         """Every card of this bus as the API shows it (GET /api/v1/modules)."""

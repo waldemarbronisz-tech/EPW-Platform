@@ -113,6 +113,35 @@ RGB_STATE_OFFSET = 4          # read-only
 RGB_MODES = ("OFF", "ON", "BLINK", "PULSE", "PATTERN", "HEARTBEAT")   # index = register value
 RGB_MODE_CODES = {name: code for code, name in enumerate(RGB_MODES)}
 
+# LED IMAGE, FC4, 1300+ (etap H, rozszerzenie): what every LED on the front
+# is SHOWING RIGHT NOW, as the module drives it - PROPOSED, NOT IMPLEMENTED
+# (no firmware exists). The controller sends a RULE (710+); the colour of
+# the moment - rule, tag state, the module's own blink phase - is computed
+# in the module. Recomputing it here would drift out of phase with the
+# board within seconds and the screen would blink in its own rhythm: a
+# convincing fake. So the module publishes the colour and the screen shows
+# the reading, never the rule it sent (the same send / read back / compare
+# pattern as the settings). A module without this block: every colour LED
+# is "unknown", not the rule's colour.
+LEDS_BASE = 1300
+LEDS_STATUS = 1300                # bits: LED_BIT_* below - the firmware-driven single-colour LEDs
+LEDS_COUNT_REGISTER = 1301        # how many colour LEDs follow (sanity check against the catalogue)
+LEDS_COLOUR_BASE = 1302           # 2 words per colour LED: R << 8 | G, then B << 8 | level
+LEDS_WORDS_PER_LED = 2
+LED_BIT_RUN = 1 << 0
+LED_BIT_ERR = 1 << 1
+# Colour LED slots, in this order: the four general RGB LEDs (slots 1-4),
+# then the channel LEDs of the model (KARIS-8: AI1-8 = slots 5-12; ADA
+# Secure: lines 1-24 = slots 5-28). ADA-16 has only the four.
+LEDS_GENERAL_SLOTS = RGB_COUNT
+# `level` is the brightness the LED is driven with at this instant (0 =
+# dark, whatever the colour words say) - so a blinking LED reads as dark
+# in its off half, and the screen shows exactly that.
+# NOT in this word, by design: 24V and the reverse-polarity lamps are
+# wired to the supply itself and the firmware cannot see them; TX / RX
+# flicker with every frame, far below the polling rate - the controller
+# INFERS those from its own polling and says so on screen.
+
 # SETTINGS, FC3/FC16, 300+
 SETTINGS_BASE = 300
 SETTINGS_VERSION = 300        # = SETTINGS_LAYOUT_VERSION
@@ -390,25 +419,46 @@ def valid_sec_unit_id(unit) -> bool:
 # komunikat "wszystko w porządku"; nie wolno go wypowiedzieć bez danych.
 #
 # `source` mówi, co napędza diodę, i jest JEDYNYM miejscem, gdzie napis
-# z płytki spotyka się z rejestrem modułu:
-#   "STATUS:<bit>"        bit słowa stanu (rejestr 1000)
-#   "VOLTAGE:<adres>"     wartość z bloku NAPIĘCIA (700-704)
-#   "VOLTAGE_FAULT:<bit>" bit usterek napięć (rejestr 703)
-#   "DI:<n>" / "DO:<n>"   kanał dwustanowy z obrazu modułu
-#   "AI:<n>"              stan wejścia analogowego
-#   "LINE:<n>"            stan linii dozorowej SEC
-#   "RGB:<n>"             dioda RGB, sterowana regułą z projektu
-#   ""                    BRAK ŹRÓDŁA - dioda jest zawsze "nie wiadomo"
+# z płytki spotyka się z rejestrem modułu. Dwie rodziny:
 #
-# Pusty `source` nie jest niedoróbką do uzupełnienia byle czym. TX i RX
-# na modułach są puste, bo moduł NIE RAPORTUJE własnego ruchu na
-# magistrali - ruch widzi sterownik, nie moduł. Cały front CORE jest
-# pusty, bo CORE nie jest urządzeniem Modbus i nie ma bloku IDENT ani
-# NAPIĘĆ, którym mógłby cokolwiek o sobie powiedzieć (patrz
-# POSTEP_GOAL.md, pytania otwarte).
+# ODCZYTANE z modułu (dioda na ekranie = odczyt z obrazu modułu):
+#   "DI:<n>" / "DO:<n>"   kanał dwustanowy z obrazu modułu (1003 / 1004)
+#   "LEDBIT:<bit>"        bit słowa diod (rejestr 1300): RUN, ERR
+#   "RGB:<n>"             dioda RGB n - KOLOR z obrazu diod (1302+),
+#                         nigdy z reguły wysłanej do modułu
+#   "AI:<n>"              dioda kanału analogowego KARIS - kolor z obrazu diod
+#   "LINE:<n>"            dioda linii SEC - kolor z obrazu diod
+#   "CORELED:<i>"         dioda CORE sterowana z EPW OS, ODCZYTANA z powrotem
+#                         z pinu (GPIO) albo z układu LP5012, nie z zamiaru
+#
+# WNIOSKOWANE (dioda świeci sprzętowo albo w rytmie, którego odpytywanie
+# nie widzi; stan jest wyliczony z czegoś innego i ekran mówi to wprost
+# przerywaną obwódką - nigdy nie wygląda jak odczyt):
+#   "TRAFFIC:<i>"         TX / RX: ruch na magistrali według odpytywania
+#                         (0 = TX, 1 = RX; na CORE 0-3 = TX A, RX A, TX B, RX B).
+#                         Prawdziwe mruganie jest w milisekundach - nie da
+#                         się go odwzorować i nie udajemy, że się da.
+#   "WIRED:<i>"           dioda zasilana wprost z szyny, firmware jej nie
+#                         widzi: 0 = 24V (z bloku NAPIĘCIA), 1 = zła
+#                         polaryzacja 24 V (moduł odpowiada = polaryzacja
+#                         dobra), 2 = zła polaryzacja COM (bity 4-5 słowa
+#                         stanu)
+#   "COREWIRED:<i>"       to samo na CORE: 0 = RUN (wyjście watchdoga,
+#                         z faktu kopania), 1 = 24V, 2 = 5V (z pomiarów
+#                         płyty), 3 = zła polaryzacja 24 V (z PWR_OK)
+#
+# Dioda bez źródła byłaby zawsze "nie wiadomo". Od rozszerzenia etapu H
+# każda dioda na każdym froncie ma źródło - odczytane albo wnioskowane -
+# i test_module_fronts.py pilnuje, żeby żadna nie została bez.
 #
 # EPM nie ma tu wpisu i mieć nie będzie, dopóki nie ma płytki - patrz
 # rozdział EPM wyżej.
+
+LED_SOURCES_READ = ("DI", "DO", "LEDBIT", "RGB", "AI", "LINE", "CORELED")
+LED_SOURCES_INFERRED = ("TRAFFIC", "WIRED", "COREWIRED")
+LED_SOURCES = LED_SOURCES_READ + LED_SOURCES_INFERRED
+# CORELED index -> the name the board service knows (hardware/backend.py STATUS_LEDS)
+CORE_LED_NAMES = ("NET", "ALARM", "STUDIO", "TEMP", "BUS_A", "BUS_B")
 
 
 @dataclass(frozen=True)
@@ -419,7 +469,8 @@ class FrontLed:
     przy zmianie nazwy, i to, czym posługuje się ktoś z płytką w ręku.
     `channel` jest numerem kanału dla diod kanałowych, None dla reszty.
     `color` to kolor obudowy diody z BOM-u: GREEN / YELLOW / RED / RGB,
-    a UNKNOWN znaczy "w BOM-ie nie podano", nie "szara"."""
+    a UNKNOWN znaczy "w BOM-ie nie podano", nie "szara". Dioda RGB nie
+    ma koloru własnego - świeci tym, co moduł zgłosi w obrazie diod."""
 
     ref: str
     label: str
@@ -433,6 +484,16 @@ class FrontLed:
     @property
     def has_source(self) -> bool:
         return bool(self.source)
+
+    @property
+    def is_inferred(self) -> bool:
+        """Stan tej diody jest WYLICZONY, nie odczytany - ekran ma to
+        pokazać inaczej niż odczyt."""
+        return self.source.split(":", 1)[0] in LED_SOURCES_INFERRED
+
+    @property
+    def is_rgb(self) -> bool:
+        return self.color == "RGB"
 
 
 @dataclass(frozen=True)
@@ -460,36 +521,37 @@ class FrontPanel:
 
 FRONTS = {
     # --- FRONT01 rev. A (CORE) ---
+    # Rewizje płytek frontowych: hardware/README.md (B.2, C.2, A.2, A.2).
     "CORE": FrontPanel(
-        model="CORE", board="FRONT01", revision="A",
+        model="CORE", board="FRONT01", revision="B.2",
         width_mm=154.8, height_mm=46.0,
         leds=(
-            FrontLed("D201", "24V", "STATUS", None, "", "GREEN", 32.7, 12.0),
-            FrontLed("D210", "NET", "STATUS", None, "", "GREEN", 47.7, 12.0),
-            FrontLed("D204", "BUS A", "STATUS", None, "", "GREEN", 97.7, 12.0),
-            FrontLed("D207", "BUS B", "STATUS", None, "", "GREEN", 112.7, 12.0),
+            FrontLed("D201", "24V", "STATUS", None, "COREWIRED:1", "GREEN", 32.7, 12.0),
+            FrontLed("D210", "NET", "STATUS", None, "CORELED:0", "GREEN", 47.7, 12.0),
+            FrontLed("D204", "BUS A", "STATUS", None, "CORELED:4", "GREEN", 97.7, 12.0),
+            FrontLed("D207", "BUS B", "STATUS", None, "CORELED:5", "GREEN", 112.7, 12.0),
             FrontLed("D231", "RGB1", "RGB", 1, "RGB:1", "RGB", 136.7, 18.2),
             FrontLed("D232", "RGB2", "RGB", 2, "RGB:2", "RGB", 144.7, 18.2),
-            FrontLed("D202", "5V", "STATUS", None, "", "GREEN", 32.7, 19.0),
-            FrontLed("D211", "STUDIO", "STATUS", None, "", "GREEN", 47.7, 19.0),
-            FrontLed("D205", "TX A", "STATUS", None, "", "YELLOW", 97.7, 19.0),
-            FrontLed("D208", "TX B", "STATUS", None, "", "YELLOW", 112.7, 19.0),
-            FrontLed("D203", "RUN", "STATUS", None, "", "GREEN", 32.7, 26.0),
-            FrontLed("D212", "TEMP", "STATUS", None, "", "YELLOW", 47.7, 26.0),
-            FrontLed("D206", "RX A", "STATUS", None, "", "GREEN", 97.7, 26.0),
-            FrontLed("D209", "RX B", "STATUS", None, "", "GREEN", 112.7, 26.0),
+            FrontLed("D202", "5V", "STATUS", None, "COREWIRED:2", "GREEN", 32.7, 19.0),
+            FrontLed("D211", "STUDIO", "STATUS", None, "CORELED:2", "GREEN", 47.7, 19.0),
+            FrontLed("D205", "TX A", "STATUS", None, "TRAFFIC:0", "YELLOW", 97.7, 19.0),
+            FrontLed("D208", "TX B", "STATUS", None, "TRAFFIC:2", "YELLOW", 112.7, 19.0),
+            FrontLed("D203", "RUN", "STATUS", None, "COREWIRED:0", "GREEN", 32.7, 26.0),
+            FrontLed("D212", "TEMP", "STATUS", None, "CORELED:3", "YELLOW", 47.7, 26.0),
+            FrontLed("D206", "RX A", "STATUS", None, "TRAFFIC:1", "GREEN", 97.7, 26.0),
+            FrontLed("D209", "RX B", "STATUS", None, "TRAFFIC:3", "GREEN", 112.7, 26.0),
             FrontLed("D233", "RGB3", "RGB", 3, "RGB:3", "RGB", 136.7, 26.2),
             FrontLed("D234", "RGB4", "RGB", 4, "RGB:4", "RGB", 144.7, 26.2),
-            FrontLed("D213", "ALARM", "STATUS", None, "", "RED", 32.7, 33.0),
-            FrontLed("D235", "ZŁA POLARYZACJA 24 V", "STATUS", None, "", "UNKNOWN", 14.7, 36.0),
+            FrontLed("D213", "ALARM", "STATUS", None, "CORELED:1", "RED", 32.7, 33.0),
+            FrontLed("D235", "ZŁA POLARYZACJA 24 V", "STATUS", None, "COREWIRED:3", "RED", 14.7, 36.0),
         ),
     ),
     # --- FRONT02 rev. C (ADA-16) ---
     "ADA-16": FrontPanel(
-        model="ADA-16", board="FRONT02", revision="C",
+        model="ADA-16", board="FRONT02", revision="C.2",
         width_mm=154.8, height_mm=46.0,
         leds=(
-            FrontLed("D233", "24V", "STATUS", None, "VOLTAGE:700", "GREEN", 71.7, 11.0),
+            FrontLed("D233", "24V", "STATUS", None, "WIRED:0", "GREEN", 71.7, 11.0),
             FrontLed("D201", "DI1", "CHANNEL", 1, "DI:1", "GREEN", 31.6, 12.0),
             FrontLed("D202", "DI2", "CHANNEL", 2, "DI:2", "GREEN", 35.4, 12.0),
             FrontLed("D203", "DI3", "CHANNEL", 3, "DI:3", "GREEN", 39.2, 12.0),
@@ -506,14 +568,14 @@ FRONTS = {
             FrontLed("D222", "DO6", "CHANNEL", 6, "DO:6", "YELLOW", 116.1, 12.0),
             FrontLed("D223", "DO7", "CHANNEL", 7, "DO:7", "YELLOW", 119.9, 12.0),
             FrontLed("D224", "DO8", "CHANNEL", 8, "DO:8", "YELLOW", 123.7, 12.0),
-            FrontLed("D234", "RUN", "STATUS", None, "STATUS:0", "GREEN", 71.7, 16.2),
+            FrontLed("D234", "RUN", "STATUS", None, "LEDBIT:0", "GREEN", 71.7, 16.2),
             FrontLed("D238", "RGB1", "RGB", 1, "RGB:1", "RGB", 136.7, 18.2),
             FrontLed("D239", "RGB2", "RGB", 2, "RGB:2", "RGB", 144.7, 18.2),
-            FrontLed("D235", "TX", "STATUS", None, "", "YELLOW", 71.7, 21.4),
+            FrontLed("D235", "TX", "STATUS", None, "TRAFFIC:0", "YELLOW", 71.7, 21.4),
             FrontLed("D240", "RGB3", "RGB", 3, "RGB:3", "RGB", 136.7, 26.2),
             FrontLed("D241", "RGB4", "RGB", 4, "RGB:4", "RGB", 144.7, 26.2),
-            FrontLed("D236", "RX", "STATUS", None, "", "GREEN", 71.7, 26.6),
-            FrontLed("D237", "ERR", "STATUS", None, "STATUS:7", "RED", 71.7, 31.8),
+            FrontLed("D236", "RX", "STATUS", None, "TRAFFIC:1", "GREEN", 71.7, 26.6),
+            FrontLed("D237", "ERR", "STATUS", None, "LEDBIT:1", "RED", 71.7, 31.8),
             FrontLed("D209", "DI9", "CHANNEL", 9, "DI:9", "GREEN", 31.6, 34.0),
             FrontLed("D210", "DI10", "CHANNEL", 10, "DI:10", "GREEN", 35.4, 34.0),
             FrontLed("D211", "DI11", "CHANNEL", 11, "DI:11", "GREEN", 39.2, 34.0),
@@ -530,74 +592,79 @@ FRONTS = {
             FrontLed("D230", "DO14", "CHANNEL", 14, "DO:14", "YELLOW", 116.1, 34.0),
             FrontLed("D231", "DO15", "CHANNEL", 15, "DO:15", "YELLOW", 119.9, 34.0),
             FrontLed("D232", "DO16", "CHANNEL", 16, "DO:16", "YELLOW", 123.7, 34.0),
-            FrontLed("D242", "ZŁA POLARYZACJA 24 V", "STATUS", None, "VOLTAGE_FAULT:0", "UNKNOWN", 8.7, 36.0),
-            FrontLed("D243", "ZŁA POLARYZACJA COM", "STATUS", None, "VOLTAGE_FAULT:3", "UNKNOWN", 16.7, 36.0),
+            FrontLed("D242", "ZŁA POLARYZACJA 24 V", "STATUS", None, "WIRED:1", "RED", 8.7, 36.0),
+            FrontLed("D243", "ZŁA POLARYZACJA COM", "STATUS", None, "WIRED:2", "RED", 16.7, 36.0),
         ),
     ),
     # --- FRONT03 rev. A (KARIS-8) ---
     "KARIS-8": FrontPanel(
-        model="KARIS-8", board="FRONT03", revision="A",
+        model="KARIS-8", board="FRONT03", revision="A.2",
         width_mm=101.4, height_mm=46.0,
         leds=(
-            FrontLed("D233", "24V", "STATUS", None, "VOLTAGE:700", "GREEN", 44.5, 9.5),
-            FrontLed("D201", "AI1", "CHANNEL", 1, "AI:1", "UNKNOWN", 8.3, 11.5),
-            FrontLed("D202", "AI2", "CHANNEL", 2, "AI:2", "UNKNOWN", 16.0, 11.5),
-            FrontLed("D203", "AI3", "CHANNEL", 3, "AI:3", "UNKNOWN", 23.7, 11.5),
-            FrontLed("D204", "AI4", "CHANNEL", 4, "AI:4", "UNKNOWN", 31.4, 11.5),
-            FrontLed("D234", "RUN", "STATUS", None, "STATUS:0", "GREEN", 44.5, 14.7),
+            FrontLed("D233", "24V", "STATUS", None, "WIRED:0", "GREEN", 44.5, 9.5),
+            # AI1-AI8 are RGB parts (hardware/PODGLAD/FRONTY/diody.json,
+            # rodzaj "RGB"): the module colours them by channel state and
+            # reports the colour in the LED image - the screen reads it.
+            FrontLed("D201", "AI1", "CHANNEL", 1, "AI:1", "RGB", 8.3, 11.5),
+            FrontLed("D202", "AI2", "CHANNEL", 2, "AI:2", "RGB", 16.0, 11.5),
+            FrontLed("D203", "AI3", "CHANNEL", 3, "AI:3", "RGB", 23.7, 11.5),
+            FrontLed("D204", "AI4", "CHANNEL", 4, "AI:4", "RGB", 31.4, 11.5),
+            FrontLed("D234", "RUN", "STATUS", None, "LEDBIT:0", "GREEN", 44.5, 14.7),
             FrontLed("D209", "RGB1", "RGB", 1, "RGB:1", "RGB", 77.3, 18.2),
             FrontLed("D210", "RGB2", "RGB", 2, "RGB:2", "RGB", 85.3, 18.2),
-            FrontLed("D235", "TX", "STATUS", None, "", "YELLOW", 44.5, 19.9),
-            FrontLed("D236", "RX", "STATUS", None, "", "GREEN", 44.5, 25.1),
+            FrontLed("D235", "TX", "STATUS", None, "TRAFFIC:0", "YELLOW", 44.5, 19.9),
+            FrontLed("D236", "RX", "STATUS", None, "TRAFFIC:1", "GREEN", 44.5, 25.1),
             FrontLed("D211", "RGB3", "RGB", 3, "RGB:3", "RGB", 77.3, 26.2),
             FrontLed("D212", "RGB4", "RGB", 4, "RGB:4", "RGB", 85.3, 26.2),
-            FrontLed("D237", "ERR", "STATUS", None, "STATUS:7", "RED", 44.5, 30.3),
-            FrontLed("D205", "AI5", "CHANNEL", 5, "AI:5", "UNKNOWN", 8.3, 35.5),
-            FrontLed("D206", "AI6", "CHANNEL", 6, "AI:6", "UNKNOWN", 16.0, 35.5),
-            FrontLed("D207", "AI7", "CHANNEL", 7, "AI:7", "UNKNOWN", 23.7, 35.5),
-            FrontLed("D208", "AI8", "CHANNEL", 8, "AI:8", "UNKNOWN", 31.4, 35.5),
-            FrontLed("D221", "ZŁA POLARYZACJA 24 V", "STATUS", None, "VOLTAGE_FAULT:0", "UNKNOWN", 68.8, 36.0),
+            FrontLed("D237", "ERR", "STATUS", None, "LEDBIT:1", "RED", 44.5, 30.3),
+            FrontLed("D205", "AI5", "CHANNEL", 5, "AI:5", "RGB", 8.3, 35.5),
+            FrontLed("D206", "AI6", "CHANNEL", 6, "AI:6", "RGB", 16.0, 35.5),
+            FrontLed("D207", "AI7", "CHANNEL", 7, "AI:7", "RGB", 23.7, 35.5),
+            FrontLed("D208", "AI8", "CHANNEL", 8, "AI:8", "RGB", 31.4, 35.5),
+            FrontLed("D221", "ZŁA POLARYZACJA 24 V", "STATUS", None, "WIRED:1", "RED", 68.8, 36.0),
         ),
     ),
     # --- FRONT04 rev. A (ADA-SEC) ---
     "ADA-SEC": FrontPanel(
-        model="ADA-SEC", board="FRONT04", revision="A",
+        model="ADA-SEC", board="FRONT04", revision="A.2",
         width_mm=154.8, height_mm=46.0,
+        # The 24 line lamps are RGB parts (diody.json, rodzaj "RGB"):
+        # colour from the LED image, like KARIS-8's inputs.
         leds=(
-            FrontLed("D201", "LINIA 1", "CHANNEL", 1, "LINE:1", "UNKNOWN", 33.35, 8.4),
-            FrontLed("D202", "LINIA 2", "CHANNEL", 2, "LINE:2", "UNKNOWN", 41.05, 8.4),
-            FrontLed("D203", "LINIA 3", "CHANNEL", 3, "LINE:3", "UNKNOWN", 48.75, 8.4),
-            FrontLed("D204", "LINIA 4", "CHANNEL", 4, "LINE:4", "UNKNOWN", 56.45, 8.4),
-            FrontLed("D213", "LINIA 13", "CHANNEL", 13, "LINE:13", "UNKNOWN", 98.85, 8.4),
-            FrontLed("D214", "LINIA 14", "CHANNEL", 14, "LINE:14", "UNKNOWN", 106.55, 8.4),
-            FrontLed("D215", "LINIA 15", "CHANNEL", 15, "LINE:15", "UNKNOWN", 114.25, 8.4),
-            FrontLed("D216", "LINIA 16", "CHANNEL", 16, "LINE:16", "UNKNOWN", 121.95, 8.4),
-            FrontLed("D233", "24V", "STATUS", None, "VOLTAGE:700", "GREEN", 71.7, 11.0),
-            FrontLed("D234", "RUN", "STATUS", None, "STATUS:0", "GREEN", 71.7, 16.2),
-            FrontLed("D205", "LINIA 5", "CHANNEL", 5, "LINE:5", "UNKNOWN", 33.35, 17.6),
-            FrontLed("D206", "LINIA 6", "CHANNEL", 6, "LINE:6", "UNKNOWN", 41.05, 17.6),
-            FrontLed("D207", "LINIA 7", "CHANNEL", 7, "LINE:7", "UNKNOWN", 48.75, 17.6),
-            FrontLed("D208", "LINIA 8", "CHANNEL", 8, "LINE:8", "UNKNOWN", 56.45, 17.6),
-            FrontLed("D217", "LINIA 17", "CHANNEL", 17, "LINE:17", "UNKNOWN", 98.85, 17.6),
-            FrontLed("D218", "LINIA 18", "CHANNEL", 18, "LINE:18", "UNKNOWN", 106.55, 17.6),
-            FrontLed("D219", "LINIA 19", "CHANNEL", 19, "LINE:19", "UNKNOWN", 114.25, 17.6),
-            FrontLed("D220", "LINIA 20", "CHANNEL", 20, "LINE:20", "UNKNOWN", 121.95, 17.6),
+            FrontLed("D201", "LINIA 1", "CHANNEL", 1, "LINE:1", "RGB", 33.35, 8.4),
+            FrontLed("D202", "LINIA 2", "CHANNEL", 2, "LINE:2", "RGB", 41.05, 8.4),
+            FrontLed("D203", "LINIA 3", "CHANNEL", 3, "LINE:3", "RGB", 48.75, 8.4),
+            FrontLed("D204", "LINIA 4", "CHANNEL", 4, "LINE:4", "RGB", 56.45, 8.4),
+            FrontLed("D213", "LINIA 13", "CHANNEL", 13, "LINE:13", "RGB", 98.85, 8.4),
+            FrontLed("D214", "LINIA 14", "CHANNEL", 14, "LINE:14", "RGB", 106.55, 8.4),
+            FrontLed("D215", "LINIA 15", "CHANNEL", 15, "LINE:15", "RGB", 114.25, 8.4),
+            FrontLed("D216", "LINIA 16", "CHANNEL", 16, "LINE:16", "RGB", 121.95, 8.4),
+            FrontLed("D233", "24V", "STATUS", None, "WIRED:0", "GREEN", 71.7, 11.0),
+            FrontLed("D234", "RUN", "STATUS", None, "LEDBIT:0", "GREEN", 71.7, 16.2),
+            FrontLed("D205", "LINIA 5", "CHANNEL", 5, "LINE:5", "RGB", 33.35, 17.6),
+            FrontLed("D206", "LINIA 6", "CHANNEL", 6, "LINE:6", "RGB", 41.05, 17.6),
+            FrontLed("D207", "LINIA 7", "CHANNEL", 7, "LINE:7", "RGB", 48.75, 17.6),
+            FrontLed("D208", "LINIA 8", "CHANNEL", 8, "LINE:8", "RGB", 56.45, 17.6),
+            FrontLed("D217", "LINIA 17", "CHANNEL", 17, "LINE:17", "RGB", 98.85, 17.6),
+            FrontLed("D218", "LINIA 18", "CHANNEL", 18, "LINE:18", "RGB", 106.55, 17.6),
+            FrontLed("D219", "LINIA 19", "CHANNEL", 19, "LINE:19", "RGB", 114.25, 17.6),
+            FrontLed("D220", "LINIA 20", "CHANNEL", 20, "LINE:20", "RGB", 121.95, 17.6),
             FrontLed("D225", "RGB1", "RGB", 1, "RGB:1", "RGB", 136.7, 18.2),
             FrontLed("D226", "RGB2", "RGB", 2, "RGB:2", "RGB", 144.7, 18.2),
-            FrontLed("D235", "TX", "STATUS", None, "", "YELLOW", 71.7, 21.4),
+            FrontLed("D235", "TX", "STATUS", None, "TRAFFIC:0", "YELLOW", 71.7, 21.4),
             FrontLed("D227", "RGB3", "RGB", 3, "RGB:3", "RGB", 136.7, 26.2),
             FrontLed("D228", "RGB4", "RGB", 4, "RGB:4", "RGB", 144.7, 26.2),
-            FrontLed("D236", "RX", "STATUS", None, "", "GREEN", 71.7, 26.6),
-            FrontLed("D209", "LINIA 9", "CHANNEL", 9, "LINE:9", "UNKNOWN", 33.35, 26.799999),
-            FrontLed("D210", "LINIA 10", "CHANNEL", 10, "LINE:10", "UNKNOWN", 41.05, 26.799999),
-            FrontLed("D211", "LINIA 11", "CHANNEL", 11, "LINE:11", "UNKNOWN", 48.75, 26.799999),
-            FrontLed("D212", "LINIA 12", "CHANNEL", 12, "LINE:12", "UNKNOWN", 56.45, 26.799999),
-            FrontLed("D221", "LINIA 21", "CHANNEL", 21, "LINE:21", "UNKNOWN", 98.85, 26.799999),
-            FrontLed("D222", "LINIA 22", "CHANNEL", 22, "LINE:22", "UNKNOWN", 106.55, 26.799999),
-            FrontLed("D223", "LINIA 23", "CHANNEL", 23, "LINE:23", "UNKNOWN", 114.25, 26.799999),
-            FrontLed("D224", "LINIA 24", "CHANNEL", 24, "LINE:24", "UNKNOWN", 121.95, 26.799999),
-            FrontLed("D237", "ERR", "STATUS", None, "STATUS:7", "RED", 71.7, 31.8),
-            FrontLed("D241", "ZŁA POLARYZACJA 24 V", "STATUS", None, "VOLTAGE_FAULT:0", "UNKNOWN", 14.7, 36.0),
+            FrontLed("D236", "RX", "STATUS", None, "TRAFFIC:1", "GREEN", 71.7, 26.6),
+            FrontLed("D209", "LINIA 9", "CHANNEL", 9, "LINE:9", "RGB", 33.35, 26.799999),
+            FrontLed("D210", "LINIA 10", "CHANNEL", 10, "LINE:10", "RGB", 41.05, 26.799999),
+            FrontLed("D211", "LINIA 11", "CHANNEL", 11, "LINE:11", "RGB", 48.75, 26.799999),
+            FrontLed("D212", "LINIA 12", "CHANNEL", 12, "LINE:12", "RGB", 56.45, 26.799999),
+            FrontLed("D221", "LINIA 21", "CHANNEL", 21, "LINE:21", "RGB", 98.85, 26.799999),
+            FrontLed("D222", "LINIA 22", "CHANNEL", 22, "LINE:22", "RGB", 106.55, 26.799999),
+            FrontLed("D223", "LINIA 23", "CHANNEL", 23, "LINE:23", "RGB", 114.25, 26.799999),
+            FrontLed("D224", "LINIA 24", "CHANNEL", 24, "LINE:24", "RGB", 121.95, 26.799999),
+            FrontLed("D237", "ERR", "STATUS", None, "LEDBIT:1", "RED", 71.7, 31.8),
+            FrontLed("D241", "ZŁA POLARYZACJA 24 V", "STATUS", None, "WIRED:1", "RED", 14.7, 36.0),
         ),
     ),
 }
@@ -636,6 +703,48 @@ def led_source_index(led):
         return None
 
 
+def led_image_slot(led) -> Optional[int]:
+    """Which colour slot of the LED IMAGE block (1302 + 2*(slot-1)) this
+    LED's colour is read from: RGB n -> n, AI n / LINE n -> 4 + n. None
+    for a LED that has no colour in the block."""
+    kind, index = led_source_kind(led), led_source_index(led)
+    if index is None:
+        return None
+    if kind == "RGB":
+        return index
+    if kind in ("AI", "LINE"):
+        return LEDS_GENERAL_SLOTS + index
+    return None
+
+
+def decode_led_colour(rg_word: int, bl_word: int) -> tuple:
+    """(red, green, blue, level) out of the two LED IMAGE words."""
+    rg, bl = int(rg_word) & 0xFFFF, int(bl_word) & 0xFFFF
+    return (rg >> 8, rg & 0xFF, bl >> 8, bl & 0xFF)
+
+
+def encode_led_colour(red: int, green: int, blue: int, level: int) -> list:
+    """The two LED IMAGE words for one colour LED (what a module - or the
+    emulator - publishes)."""
+    return [(_byte(red) << 8) | _byte(green), (_byte(blue) << 8) | _byte(level)]
+
+
+def decode_led_image(words, spec) -> Optional[dict]:
+    """The LED IMAGE block as read (FC4, spec.leds_block) -> {"status":
+    int, "count": int, "colours": {slot: (r, g, b, level)}}; None when the
+    block is shorter than the catalogue says (half a block is not a
+    reading). A count word that disagrees with the catalogue is kept as
+    read - the caller decides what to do with the difference."""
+    words = list(words or [])
+    if len(words) < spec.leds_block[1]:
+        return None
+    colours = {}
+    for slot in range(1, spec.colour_led_count + 1):
+        at = 2 + LEDS_WORDS_PER_LED * (slot - 1)
+        colours[slot] = decode_led_colour(words[at], words[at + 1])
+    return {"status": int(words[0]) & 0xFFFF, "count": int(words[1]) & 0xFFFF, "colours": colours}
+
+
 # --- EPM ------------------------------------------------------------------------------------
 # BLOCKED - MISSING SOURCE. Known module, no register schema, deliberately
 # not in CATALOG: module_spec("EPM") is None and is meant to be. See the
@@ -671,6 +780,24 @@ class ModuleSpec:
     di_count: int = 0
     rgb_count: int = RGB_COUNT
     has_sensor_supply: bool = False
+
+    @property
+    def colour_led_count(self) -> int:
+        """Slots in the LED IMAGE block (1300+): the general RGB LEDs,
+        then one per channel LED that is an RGB part (KARIS-8 inputs,
+        SEC lines; ADA-16's DI/DO lamps are single-colour, driven by the
+        channel state and read from the image block)."""
+        if self.model == MODEL_KARIS8:
+            return self.rgb_count + self.ai_count
+        if self.model == MODEL_SEC:
+            return self.rgb_count + self.di_count
+        return self.rgb_count
+
+    @property
+    def leds_block(self) -> tuple:
+        """(start, count) of the LED IMAGE block: status word, count word,
+        two words per colour LED."""
+        return (LEDS_BASE, 2 + LEDS_WORDS_PER_LED * self.colour_led_count)
 
 
 CATALOG = {

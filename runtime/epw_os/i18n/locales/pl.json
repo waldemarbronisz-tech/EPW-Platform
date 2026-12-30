@@ -1045,7 +1045,8 @@
       "no_link": "BRAK POŁĄCZENIA",
       "bus": "MAGISTRALA {bus}",
       "no_modules": "Projekt nie ma żadnych modułów.",
-      "front_unknown": "nieznany front"
+      "front_unknown": "nieznany front",
+      "inferred": "wnioskowane, nie odczytane"
     }
   },
   "feature_config": {

@@ -1045,7 +1045,8 @@
       "no_link": "NO LINK",
       "bus": "BUS {bus}",
       "no_modules": "This project has no modules.",
-      "front_unknown": "front unknown"
+      "front_unknown": "front unknown",
+      "inferred": "inferred, not read"
     }
   },
   "feature_config": {

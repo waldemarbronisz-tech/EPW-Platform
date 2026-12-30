@@ -487,7 +487,8 @@
       "no_link": "SIN ENLACE",
       "bus": "BUS {bus}",
       "no_modules": "Este proyecto no tiene módulos.",
-      "front_unknown": "frontal desconocido"
+      "front_unknown": "frontal desconocido",
+      "inferred": "inferido, no leído"
     }
   },
   "modes": {

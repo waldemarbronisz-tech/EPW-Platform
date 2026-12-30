@@ -13,8 +13,15 @@ diod — kliknięcie modułu prowadzi do jego diagnostyki i tyle.
 
 Źródłem listy urządzeń jest PROJEKT — to samo źródło co drzewko
 i płótno z etapu A, nie trzecia lista.
+
+Rozszerzenie etapu H: diody świecą TYM, CO MODUŁ ZGŁOSIŁ. Strona bierze
+od sterownika odczyty (`module_images(card_id)`: obraz modułu, napięcia,
+obraz diod z kolorami, ruch na magistrali) i od usługi płyty CORE
+odczyt pinów i układu LP5012 (`core_image()`), a `shared.front_view`
+zamienia je na stany diod. Reguła wysłana do modułu nie jest tu nigdzie
+argumentem - kolor na ekranie pochodzi z odczytu albo go nie ma.
 """
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
@@ -26,9 +33,11 @@ from epw_os.i18n import tr
 from shared import module_catalog as MC
 from shared.front_view import (
     LED_OFF, LED_ON, LedState, ModuleFrontWidget, device_rows,
+    led_states_for_core, led_states_from_module,
 )
 
 CORE_CARD_ID = "CORE"
+REFRESH_PERIOD_MS = 1000     # odpytywanie idzie 2-3 razy na sekundę; raz na sekundę nadąża za tym, co widać
 
 
 class PageDeviceNetwork(QWidget):
@@ -38,12 +47,21 @@ class PageDeviceNetwork(QWidget):
 
     module_selected = Signal(str)
 
-    def __init__(self, project_manager=None, tag_manager=None, device_manager=None, parent=None):
+    def __init__(self, project_manager=None, tag_manager=None, device_manager=None, parent=None,
+                 module_images=None, core_image=None, refresh_period_ms=REFRESH_PERIOD_MS):
         super().__init__(parent)
         self.project_manager = project_manager
         self.tag_manager = tag_manager
         self.device_manager = device_manager
+        # `module_images(card_id)` -> odczyty modułu (EPWCore.module_led_image),
+        # `core_image()` -> odczyt diod płyty CORE (EPWCore.core_led_image).
+        # Bez nich: moduły tylko z tagów DI/DO, CORE cały "nie wiadomo".
+        self._module_images = module_images if callable(module_images) else None
+        self._core_image = core_image if callable(core_image) else None
         self._fronts = {}          # card id -> ModuleFrontWidget
+        self._timer = QTimer(self)
+        self._timer.setInterval(int(refresh_period_ms))
+        self._timer.timeout.connect(self.refresh)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(10, 10, 10, 10)
@@ -67,6 +85,8 @@ class PageDeviceNetwork(QWidget):
         outer.addWidget(scroll, 1)
 
         self.rebuild()
+        if refresh_period_ms and refresh_period_ms > 0:
+            self._timer.start()
 
     # --- dane ---------------------------------------------------------------
 
@@ -176,26 +196,47 @@ class PageDeviceNetwork(QWidget):
         widget = ModuleFrontWidget(model, card_id=card_id, unit_id=unit_id, bus=bus)
         widget.set_no_link_text(tr("pages.device_network.no_link"))
         widget.set_placeholder_text(tr("pages.device_network.front_unknown"))
+        widget.set_inferred_text(tr("pages.device_network.inferred"))
         widget.clicked.connect(self.module_selected)
         self._fronts[card_id] = widget
         return widget
 
     # --- odświeżanie ---------------------------------------------------------
 
+    def _states_from_readings(self, front) -> dict:
+        """Stany diod z ODCZYTÓW sterownika: obraz modułu, napięcia,
+        obraz diod (kolor, jaki moduł w tej chwili wyświetla) i ruch na
+        magistrali. Pusty słownik, gdy sterownik nie ma odczytu - wtedy
+        zostają tagi DI/DO i reszta jest "nie wiadomo"."""
+        if self._module_images is None or front.panel is None:
+            return {}
+        report = self._module_images(front.card_id)
+        if not isinstance(report, dict):
+            return {}
+        return led_states_from_module(front.model, image=report.get("image"), voltages=report.get("voltages"),
+                                      leds=report.get("leds"), traffic=report.get("traffic"))
+
     def refresh(self, *_):
         for card_id, widget in self._fronts.items():
             if card_id == CORE_CARD_ID:
-                # CORE nie jest urządzeniem Modbus: nie ma bloku IDENT
-                # ani NAPIĘĆ, więc nie ma czym powiedzieć o sobie
-                # niczego. Cały jego front zostaje "nie wiadomo" - i to
-                # jest prawda, nie usterka programu.
-                widget.set_link(False)
+                # Front CORE z ODCZYTU usługi płyty: piny diod i układ
+                # LP5012 czytane z powrotem, nie to, co usługa chciała
+                # ustawić. Bez płyty (None) cały front zostaje "nie
+                # wiadomo" - prawda o sterowniku bez CORE01 pod spodem.
+                image = self._core_image() if self._core_image is not None else None
+                if not isinstance(image, dict):
+                    widget.set_link(False)
+                    continue
+                widget.set_link(True)
+                widget.set_states(led_states_for_core(image))
                 continue
             online = self._module_is_online(card_id)
             widget.set_link(online)
             if not online or widget.is_placeholder():
                 continue
-            widget.set_states(self._states_from_tags(widget))
+            states = self._states_from_tags(widget)
+            states.update(self._states_from_readings(widget))
+            widget.set_states(states)
 
     # --- to, czego pytają testy ----------------------------------------------
 

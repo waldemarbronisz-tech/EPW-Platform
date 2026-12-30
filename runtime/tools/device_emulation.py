@@ -324,15 +324,52 @@ class EpmEmulator(_UnitEmulator):
 
 from epw_os.drivers.modbus_driver import MC  # noqa: E402 - shared.module_catalog via the driver's path shim
 
-_MODULE_INPUT_REGISTERS = MC.IMAGE_BASE + 24
+# The LED image (1300+) is the highest input block: the status word, the
+# count and two words per colour LED, up to the SEC's 28.
+_MODULE_INPUT_REGISTERS = MC.LEDS_COLOUR_BASE + MC.LEDS_WORDS_PER_LED * (MC.LEDS_GENERAL_SLOTS + MC.SEC_LINE_COUNT)
 _MODULE_HOLDING_REGISTERS = MC.SETTINGS_AI_FILTER_BASE + 8
 _TICK_S = 0.02
 
 
+def effect_level(mode: int, period_ms: int, brightness: int, now: float) -> int:
+    """The brightness an RGB rule drives its LED with at time `now` - the
+    MODULE's own computation of its blink phase (the register map's six
+    modes). The controller never computes this for the screen: it reads
+    the result back from the LED image. The same curves as the CORE LEDs
+    use in hardware/core_board.rgb_effect_output, kept separate on
+    purpose - a bench tool must not import the controller."""
+    period = max(0.1, float(period_ms or 1000) / 1000.0)
+    phase = (now % period) / period
+    if mode == MC.RGB_MODE_CODES["ON"]:
+        level = 1.0
+    elif mode == MC.RGB_MODE_CODES["BLINK"]:
+        level = 1.0 if phase < 0.5 else 0.0
+    elif mode == MC.RGB_MODE_CODES["PULSE"]:
+        level = 1.0 - abs(2.0 * phase - 1.0)
+    elif mode == MC.RGB_MODE_CODES["PATTERN"]:
+        level = 1.0 if phase < 0.15 else 0.0
+    elif mode == MC.RGB_MODE_CODES["HEARTBEAT"]:
+        level = 1.0 if (phase < 0.1 or 0.2 <= phase < 0.3) else 0.0
+    else:
+        level = 0.0
+    return int(round(max(0, min(255, int(brightness))) * level))
+
+
 class _ModuleEmulator(_UnitEmulator):
-    """Common part of Ada16Emulator / Karis8Emulator."""
+    """Common part of Ada16Emulator / Karis8Emulator.
+
+    LED image (etap H): every tick the emulator publishes what its LEDs
+    show - the general RGB LEDs from the rules the controller wrote
+    (mode, colour, period) at the emulator's OWN blink phase, the
+    channel LEDs by the channel's state. These colours are the
+    emulator's assumption about a firmware that does not exist yet; what
+    matters for the controller is that it READS them rather than
+    guessing."""
 
     MODEL = None
+    LED_FAULT_COLOUR = (255, 0, 0)        # a channel in fault: red (emulator's choice)
+    LED_WARNING_COLOUR = (255, 180, 0)    # a channel with a warning (uncalibrated): amber
+    LED_OK_COLOUR = (0, 255, 0)           # a working channel: green
 
     def __init__(self, bus, unit: int, firmware=(1, 0), serial: int = 1001, board_revision=None):
         super().__init__(bus, unit)
@@ -471,6 +508,44 @@ class _ModuleEmulator(_UnitEmulator):
                 self.link_lost = True
                 self._on_link_lost()
                 self._publish()
+            self._publish_leds()
+
+    # -- the LED image -----------------------------------------------------------------------------
+
+    def led_status_word(self) -> int:
+        word = MC.LED_BIT_RUN
+        if self.io_fault or self.supply_faults or not self.watchdog_ok:
+            word |= MC.LED_BIT_ERR
+        return word
+
+    def general_led_colour(self, n: int, now: float = None) -> tuple:
+        """(r, g, b, level) of general RGB LED n from its rule registers,
+        at this instant of the module's own blink phase."""
+        now = time.monotonic() if now is None else now
+        mode, rg, bb, period = self.rgb[n]
+        red, green, blue, brightness = rg >> 8, rg & 0xFF, bb >> 8, bb & 0xFF
+        return (red, green, blue, effect_level(mode, period, brightness, now))
+
+    def channel_led_colours(self) -> list:
+        """(r, g, b, level) per channel LED slot, in slot order; empty
+        for a model whose channel lamps are not colour LEDs."""
+        return []
+
+    def led_colours(self, now: float = None) -> dict:
+        colours = {n: self.general_led_colour(n, now) for n in range(1, MC.RGB_COUNT + 1)}
+        for i, colour in enumerate(self.channel_led_colours(), MC.LEDS_GENERAL_SLOTS + 1):
+            colours[i] = colour
+        return colours
+
+    def _publish_leds(self):
+        colours = self.led_colours()
+        self._set(MC.LEDS_STATUS, self.led_status_word())
+        self._set(MC.LEDS_COUNT_REGISTER, len(colours))
+        for slot, (red, green, blue, level) in colours.items():
+            words = MC.encode_led_colour(red, green, blue, level)
+            base = MC.LEDS_COLOUR_BASE + MC.LEDS_WORDS_PER_LED * (slot - 1)
+            self._set(base, words[0])
+            self._set(base + 1, words[1])
 
     def _on_link_lost(self):
         pass
@@ -522,6 +597,7 @@ class _ModuleEmulator(_UnitEmulator):
         for n, words in self.rgb.items():
             self._set(MC.rgb_registers(n) + MC.RGB_STATE_OFFSET, words[0])
         self._publish_image()
+        self._publish_leds()
 
     def _publish_image(self):
         pass
@@ -683,6 +759,24 @@ class Karis8Emulator(_ModuleEmulator):
 
     def _on_settings_applied(self):
         self._publish_image()
+
+    def channel_led_colours(self) -> list:
+        """AI1-AI8 are RGB parts on FRONT03: dark while the input is OFF
+        in the settings, green while it works, amber for "uncalibrated",
+        red for an open loop / over range / overload / converter fault."""
+        out = []
+        for n in range(1, 9):
+            if self.mode(n) == MC.AI_MODE_OFF:
+                out.append((0, 0, 0, 0))
+                continue
+            status = self.ai_status(n)
+            if status == MC.AI_STATUS_OK:
+                out.append(self.LED_OK_COLOUR + (255,))
+            elif status == MC.AI_STATUS_UNCALIBRATED:
+                out.append(self.LED_WARNING_COLOUR + (255,))
+            else:
+                out.append(self.LED_FAULT_COLOUR + (255,))
+        return out
 
     def _publish_image(self):
         self._set(MC.IMAGE_DI, 0)

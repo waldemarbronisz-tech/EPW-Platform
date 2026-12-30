@@ -67,52 +67,55 @@ def test_every_board_has_its_four_rgb_leds():
         assert sorted(led.channel for led in rgb) == [1, 2, 3, 4]
 
 
-def test_a_led_without_a_source_is_declared_rather_than_left_half_written():
-    """Pusty `source` to nie niedoróbka — to twierdzenie „tego naprawdę
-    nie da się odczytać". Ten test pilnuje, żeby lista takich diod była
-    DOKŁADNIE ta, a nie rosła po cichu, gdy ktoś doda diodę i nie
-    przypisze jej źródła."""
-    without = {model: sorted(led.label for led in mc.front_panel(model).leds
-                             if not led.has_source)
-               for model in FRONT_MODELS}
-    # Moduł nie raportuje własnego ruchu na magistrali - ruch widzi
-    # sterownik, nie moduł.
-    for model in ("ADA-16", "KARIS-8", "ADA-SEC"):
-        assert without[model] == ["RX", "TX"], f"{model}: {without[model]}"
-    # CORE nie jest urządzeniem Modbus: nie ma bloku IDENT ani NAPIĘĆ,
-    # więc nie ma czym powiedzieć o sobie czegokolwiek.
-    assert len(without["CORE"]) == 14
-    assert "RUN" in without["CORE"] and "ALARM" in without["CORE"]
+def test_every_led_has_a_source_and_the_inferred_ones_are_exactly_the_declared_set():
+    """Rozszerzenie etapu H: każda dioda na każdym froncie ma źródło —
+    odczytane z obrazu modułu albo WNIOSKOWANE i tak oznaczone. Lista
+    wnioskowanych ma być DOKŁADNIE ta (diody zasilane wprost z szyny,
+    których firmware nie widzi, i TX/RX migające w milisekundach), a nie
+    rosnąć po cichu, gdy ktoś doda diodę i da jej "wnioskowane", bo tak
+    było najprościej."""
+    for model in FRONT_MODELS:
+        without = [led.label for led in mc.front_panel(model).leds if not led.has_source]
+        assert without == [], f"{model}: diody bez źródła: {without}"
+    inferred = {model: sorted(led.label for led in mc.front_panel(model).leds if led.is_inferred)
+                for model in FRONT_MODELS}
+    assert inferred["ADA-16"] == ["24V", "RX", "TX", "ZŁA POLARYZACJA 24 V", "ZŁA POLARYZACJA COM"]
+    assert inferred["KARIS-8"] == ["24V", "RX", "TX", "ZŁA POLARYZACJA 24 V"]
+    assert inferred["ADA-SEC"] == ["24V", "RX", "TX", "ZŁA POLARYZACJA 24 V"]
+    assert inferred["CORE"] == ["24V", "5V", "RUN", "RX A", "RX B", "TX A", "TX B", "ZŁA POLARYZACJA 24 V"]
 
 
 def test_every_source_is_one_the_renderer_knows_how_to_read():
-    known = {"STATUS", "VOLTAGE", "VOLTAGE_FAULT", "DI", "DO", "AI", "LINE", "RGB"}
     for model in FRONT_MODELS:
         for led in mc.front_panel(model).leds:
             if not led.has_source:
                 continue
             kind = mc.led_source_kind(led)
-            assert kind in known, f"{model}/{led.ref}: nieznane źródło {led.source!r}"
+            assert kind in mc.LED_SOURCES, f"{model}/{led.ref}: nieznane źródło {led.source!r}"
             assert mc.led_source_index(led) is not None, (
                 f"{model}/{led.ref}: źródło {led.source!r} bez liczby")
 
 
-def test_a_status_bit_source_points_inside_the_status_word():
+def test_a_led_word_bit_source_points_inside_the_led_word():
     for model in FRONT_MODELS:
         for led in mc.front_panel(model).leds:
-            if mc.led_source_kind(led) == "STATUS":
+            if mc.led_source_kind(led) == "LEDBIT":
                 bit = mc.led_source_index(led)
-                assert 0 <= bit <= 15, f"{model}/{led.ref}: bit {bit} poza słowem stanu"
+                assert 0 <= bit <= 15, f"{model}/{led.ref}: bit {bit} poza słowem diod"
 
 
-def test_a_voltage_source_points_inside_the_voltage_block():
-    start, count = mc.VOLTAGES_BLOCK
-    for model in FRONT_MODELS:
-        for led in mc.front_panel(model).leds:
-            if mc.led_source_kind(led) == "VOLTAGE":
-                address = mc.led_source_index(led)
-                assert start <= address < start + count, (
-                    f"{model}/{led.ref}: adres {address} poza blokiem NAPIĘCIA")
+def test_every_colour_led_has_a_slot_in_the_led_image_and_the_slots_are_the_block():
+    """Każda dioda RGB (ogólna, kanał KARIS, linia SEC) ma miejsce w bloku
+    obrazu diod 1300+, sloty są kolejne od 1 i jest ich tyle, ile mówi
+    katalog — żeby moduł i sterownik liczyli ten sam blok."""
+    for model in ("ADA-16", "KARIS-8", "ADA-SEC"):
+        spec = mc.module_spec(model)
+        slots = sorted(mc.led_image_slot(led) for led in mc.front_panel(model).leds if led.is_rgb)
+        assert slots == list(range(1, spec.colour_led_count + 1)), f"{model}: {slots}"
+        assert spec.leds_block == (mc.LEDS_BASE, 2 + 2 * spec.colour_led_count)
+    assert mc.module_spec("ADA-16").colour_led_count == 4
+    assert mc.module_spec("KARIS-8").colour_led_count == 12
+    assert mc.module_spec("ADA-SEC").colour_led_count == 28
 
 
 def test_board_designators_are_unique_and_look_like_designators():
@@ -134,12 +137,15 @@ def test_no_led_sits_outside_its_own_board():
 
 
 def test_the_boards_are_named_and_revisioned_the_way_the_hardware_is():
-    assert mc.front_panel("CORE").board == "FRONT01"
-    assert mc.front_panel("ADA-16").board == "FRONT02"
-    assert mc.front_panel("KARIS-8").board == "FRONT03"
-    assert mc.front_panel(mc.MODEL_SEC).board == "FRONT04"
+    """Rewizje z hardware/README.md (gałąź sprzętowa scalona do tej):
+    FRONT01 B.2, FRONT02 C.2, FRONT03 A.2, FRONT04 A.2. Opis miał A/C/A/A
+    — poprawiony opis, nie render."""
+    assert (mc.front_panel("CORE").board, mc.front_panel("CORE").revision) == ("FRONT01", "B.2")
+    assert (mc.front_panel("ADA-16").board, mc.front_panel("ADA-16").revision) == ("FRONT02", "C.2")
+    assert (mc.front_panel("KARIS-8").board, mc.front_panel("KARIS-8").revision) == ("FRONT03", "A.2")
+    assert (mc.front_panel(mc.MODEL_SEC).board, mc.front_panel(mc.MODEL_SEC).revision) == ("FRONT04", "A.2")
     for model in FRONT_MODELS:
-        assert re.fullmatch(r"[A-Z]", mc.front_panel(model).revision)
+        assert re.fullmatch(r"[A-Z](\.\d+)?", mc.front_panel(model).revision)
 
 
 def test_a_channel_led_always_names_its_channel_and_a_status_led_never_does():

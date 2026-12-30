@@ -355,6 +355,31 @@ class EPWCore:
         """The bus drivers this controller runs (bus A, bus B), in order."""
         return [d for d in (self.modbus_driver, self.modbus_driver_b) if d is not None]
 
+    # --- etap H (rozszerzenie): fronts drawn from readings ---------------------
+
+    def module_led_image(self, card_id: str):
+        """The readings the device-network page draws a module's front
+        from (ModbusDriver.led_image): image words, voltages, the LED
+        image the module reports, the traffic stamps. None when no bus
+        polls the card or it has not answered - the front stays unknown."""
+        for driver in self.modbus_drivers:
+            reader = getattr(driver, "led_image", None)
+            if not callable(reader):
+                continue
+            image = reader(card_id)
+            if image is not None:
+                return image
+        return None
+
+    def core_led_image(self):
+        """What the CORE front is drawn from: the board service's read-back
+        of its own LED pins and LED driver (CoreBoardService.led_image).
+        None without a board - every CORE lamp is then unknown, which is
+        the truth about a controller that has no CORE01 under it."""
+        board = self.core_board
+        reader = getattr(board, "led_image", None)
+        return reader() if callable(reader) else None
+
     def _add_module_tags(self, devices):
         """The tags of the CORE01-generation modules beyond their channels
         (shared/module_catalog.py; the Modbus driver fills them): supply

@@ -530,9 +530,15 @@ class MainWindow(QMainWindow):
         if is_feature_enabled(self.enabled_features, "system_topology"):
             # Etap H: fronty urządzeń zamiast rysunku topologii. Ta sama
             # lista kart co drzewko i jak dotąd - z projektu.
+            # Rozszerzenie H: diody z odczytów sterownika (obraz diod
+            # modułu, odczyt pinów CORE), nie z reguł. Rdzeń jest tu
+            # tylko źródłem dwóch czytników - strona nie dostaje go całego.
+            core = getattr(self, "_controller_backup_core", None)
             self.page_topology = PageDeviceNetwork(
                 project_manager=project_manager, tag_manager=self.tag_manager,
-                device_manager=self.device_manager)
+                device_manager=self.device_manager,
+                module_images=getattr(core, "module_led_image", None),
+                core_image=getattr(core, "core_led_image", None))
             _add_page("system_topology", self.page_topology)
 
         self.page_energy = PageEnergy(connect_manager, energy_manager, self.access_manager)

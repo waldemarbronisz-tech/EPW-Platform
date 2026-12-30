@@ -25,6 +25,21 @@ na ON ani OFF — `set_states()` to odrzuca, głośno. To nie jest wygoda
 interfejsu, to jedyny sposób, żeby „nie wiadomo" nie zgubiło się po
 drodze przez czyjeś `.get(ref, False)`.
 
+KOLOR (rozszerzenie etapu H). To, co widać w szafie, ma być na ekranie
+w tym samym czasie i w tym samym kolorze. Kolor diody RGB w danej chwili
+wylicza MODUŁ — z reguły, ze stanu taga i z własnej fazy migania — więc
+ekran pokazuje kolor ODCZYTANY z obrazu diod modułu (rejestry 1300+),
+nigdy kolor z reguły, którą sterownik wysłał. Dioda RGB bez odczytanego
+koloru jest „nie wiadomo", nie w kolorze domyślnym; `set_states()`
+odrzuca ON dla diody RGB bez koloru.
+
+WNIOSKOWANE. TX i RX migają w rytmie ramek (milisekundy), a odpytywanie
+idzie kilka razy na sekundę — wiernego mrugania nie da się odwzorować
+i widok tego nie udaje. Takie diody (i te zasilane wprost z szyny, których
+firmware nie widzi) mają `LedState.inferred = True`, są rysowane
+z przerywaną obwódką i opisane w legendzie jako wnioskowane. Nigdy nie
+wyglądają jak odczyt.
+
 Widok jest TYLKO DO OGLĄDANIA. Nie ma tu kliknięcia w diodę, nie ma
 sterowania i nie ma skrótu do wyjścia.
 """
@@ -52,14 +67,27 @@ class LedState:
 
     `detail` jest obowiązkowy dla UNKNOWN i ma mówić DLACZEGO nie wiadomo
     („moduł nie odpowiada", „ta dioda nie ma źródła w katalogu"), bo
-    „nie wiadomo" bez powodu wygląda jak usterka programu."""
+    „nie wiadomo" bez powodu wygląda jak usterka programu.
+
+    `colour` to (R, G, B) 0-255, które dioda POKAZUJE - odczytane
+    z modułu. Dioda jednokolorowa go nie ma (świeci kolorem obudowy
+    z BOM-u); dioda RGB w stanie ON musi go mieć.
+
+    `inferred` mówi, że stan jest WYLICZONY przez sterownik, nie odczytany
+    z modułu - rysowany z przerywaną obwódką, żeby nie wyglądał jak odczyt."""
 
     state: str
     detail: str = ""
+    colour: Optional[tuple] = None
+    inferred: bool = False
 
     def __post_init__(self):
         if self.state not in LED_STATES:
             raise ValueError(f"stan diody to jeden z {LED_STATES}, nie {self.state!r}")
+        if self.colour is not None:
+            if len(self.colour) != 3 or not all(isinstance(c, int) and 0 <= c <= 255 for c in self.colour):
+                raise ValueError(f"kolor diody to trzy liczby 0-255, nie {self.colour!r}")
+            object.__setattr__(self, "colour", tuple(self.colour))
 
 
 UNKNOWN = LedState(LED_UNKNOWN)
@@ -70,17 +98,21 @@ UNKNOWN = LedState(LED_UNKNOWN)
 # jest ciemnym śladem tego samego koloru, a "nie wiadomo" ma własny,
 # trzeci wygląd - celowo nie ciemniejszą wersją koloru, bo wtedy
 # odróżnienie jej od zgaszonej zależałoby od jasności monitora.
+# Dioda RGB NIE MA tu koloru: świeci tym, co moduł zgłosił (LedState.colour).
+# Zgaszona dioda RGB jest ciemnoszara - "kolor domyślny" diody RGB nie
+# istnieje, bo oznaczałby kolor, którego nikt nie odczytał.
 _LIT = {
     "GREEN": QColor(60, 220, 90),
     "YELLOW": QColor(240, 210, 60),
     "RED": QColor(240, 70, 60),
-    "RGB": QColor(150, 190, 255),
     "UNKNOWN": QColor(200, 200, 200),
 }
 _DARK = {name: QColor(color.red() // 5, color.green() // 5, color.blue() // 5)
          for name, color in _LIT.items()}
+_RGB_DARK = QColor(44, 44, 48)
 _UNKNOWN_FILL = QColor(95, 95, 105)
 _UNKNOWN_MARK = QColor(225, 225, 235)
+_INFERRED_RING = QColor(235, 235, 245)
 
 LED_RADIUS_MM = 1.6
 _LABEL_POINT_SIZE = 7
@@ -138,7 +170,12 @@ class ModuleFrontWidget(QWidget):
         return int(w * self._SCALE), int(h * self._SCALE) + 18 + self._legend_height()
 
     def _legend_height(self) -> int:
-        return self._LEGEND_HEIGHT if self._overflow_leds() else 0
+        return self._LEGEND_HEIGHT if (self._overflow_leds() or self._inferred_leds()) else 0
+
+    def _inferred_leds(self) -> list:
+        if self.panel is None:
+            return []
+        return [led for led in self.panel.leds if led.is_inferred]
 
     def _overflow_leds(self) -> list:
         """Diody stanu, których napisu nie da się zmieścić obok nich.
@@ -203,6 +240,19 @@ class ModuleFrontWidget(QWidget):
                 raise ValueError(
                     f"{self.model}/{ref} ({led.label}): ta dioda nie ma źródła w katalogu, "
                     f"więc nie wolno twierdzić, że {state.state}")
+            if state.state == LED_ON and led.is_rgb and state.colour is None:
+                # Kolor diody RGB pochodzi z odczytu. ON bez koloru to
+                # "świeci, nie wiem czym" - a kolor domyślny wyglądałby
+                # jak odczyt, którego nie było.
+                raise ValueError(
+                    f"{self.model}/{ref} ({led.label}): dioda RGB w stanie ON musi mieć kolor "
+                    f"odczytany z modułu")
+            if state.state != LED_UNKNOWN and led.is_inferred and not state.inferred:
+                # Dioda, której stan jest z natury wyliczany (TX/RX,
+                # zasilane z szyny), nie może dostać stanu udającego odczyt.
+                raise ValueError(
+                    f"{self.model}/{ref} ({led.label}): stan tej diody jest wnioskowany - "
+                    f"LedState musi mieć inferred=True")
         self._states = dict(states or {})
         self.update()
 
@@ -236,7 +286,7 @@ class ModuleFrontWidget(QWidget):
 
     def _caption(self) -> str:
         parts = [self.card_id or self.model]
-        if self.card_id and self.model:
+        if self.card_id and self.model and self.model != self.card_id:
             parts.append(self.model)
         if self.unit_id is not None:
             parts.append(f"#{self.unit_id}")
@@ -306,13 +356,30 @@ class ModuleFrontWidget(QWidget):
 
     def legend_text(self) -> str:
         """Napisy, które nie zmieściły się przy diodach, ponumerowane
-        tak samo jak znaczki na płytce."""
-        return "   ".join(f"{number}\u2009{led.label}"
-                          for number, led in enumerate(self._overflow_leds(), 1))
+        tak samo jak znaczki na płytce - i dopisek o diodach
+        wnioskowanych, z ich nazwami, żeby nikt nie wziął ich za odczyt."""
+        overflow = self._overflow_leds()
+        parts = [f"{number}\u2009{led.label}" for number, led in enumerate(overflow, 1)]
+        inferred = self._inferred_leds()
+        if inferred:
+            # Dioda z legendy numerowanej jest tu swoim numerem, żeby nie
+            # powtarzać długiego napisu dwa razy w jednej linii.
+            names = ", ".join(f"({overflow.index(led) + 1})" if led in overflow else led.label
+                              for led in inferred)
+            parts.append(f"\u25cc {self.inferred_text()}: {names}")
+        return "   ".join(parts)
 
     # Napis podmieniany przez program, który ma własne tłumaczenia -
     # shared/ nie ma dostępu do katalogu napisów ani runtime, ani Studia.
     _no_link_text = "NO LINK"
+    _inferred_text = "inferred, not read"
+
+    def inferred_text(self) -> str:
+        return self._inferred_text
+
+    def set_inferred_text(self, text):
+        self._inferred_text = str(text)
+        self.update()
 
     def no_link_text(self) -> str:
         return self._no_link_text
@@ -438,10 +505,24 @@ class ModuleFrontWidget(QWidget):
             painter.drawText(QRectF(centre.x() - radius, centre.y() - radius, radius * 2, radius * 2),
                              Qt.AlignmentFlag.AlignCenter, "?")
         else:
-            palette = _LIT if state.state == LED_ON else _DARK
-            painter.setBrush(palette.get(led.color, palette["UNKNOWN"]))
+            if state.state == LED_ON and state.colour is not None:
+                # Kolor ODCZYTANY z modułu - jedyna droga, którą dioda
+                # RGB dostaje kolor na ekranie.
+                fill = QColor(*state.colour)
+            elif led.is_rgb:
+                fill = _RGB_DARK
+            else:
+                palette = _LIT if state.state == LED_ON else _DARK
+                fill = palette.get(led.color, palette["UNKNOWN"])
+            painter.setBrush(fill)
             painter.setPen(QPen(QColor(20, 20, 20), 1))
             painter.drawEllipse(centre, radius, radius)
+            if state.inferred:
+                # Wnioskowane: przerywana obwódka. Ma być widać, że to
+                # wyliczenie sterownika, nie odczyt z modułu.
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(_INFERRED_RING, 1, Qt.PenStyle.DashLine))
+                painter.drawEllipse(centre, radius + 1.5, radius + 1.5)
 
         painter.setPen(QColor(190, 190, 200) if self._link_ok is True else QColor(130, 130, 140))
         if led.channel:
@@ -529,94 +610,191 @@ def _get(card, name, default=None):
     return getattr(card, name, default)
 
 
-def led_states_from_module(model, image=None, voltages=None, rgb_on=None) -> dict:
+def _word(source, address):
+    for key in (address, str(address)):
+        if key in source:
+            try:
+                return int(source[key])
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def _colour_state(label, colours, slot, detail="") -> LedState:
+    """ON w odczytanym kolorze, OFF gdy moduł zgłasza poziom 0, „nie
+    wiadomo" gdy tego slotu w odczycie nie ma."""
+    entry = colours.get(slot) if colours else None
+    if entry is None:
+        return LedState(LED_UNKNOWN, f"{label}: moduł nie zgłosił koloru tej diody")
+    red, green, blue, level = (int(v) for v in entry)
+    if level <= 0:
+        return LedState(LED_OFF, detail)
+    note = f"poziom {level}/255"
+    return LedState(LED_ON, f"{detail}; {note}" if detail else f"{label}: {note}",
+                    colour=(red, green, blue))
+
+
+def led_states_from_module(model, image=None, voltages=None, leds=None, traffic=None) -> dict:
     """`{oznaczenie: LedState}` z tego, co moduł NAPRAWDĘ zgłosił.
 
     `image` to `{adres: wartość}` z bloku OBRAZ, `voltages` to samo
-    z bloku NAPIĘCIA (700-704), `rgb_on` to `{numer diody: bool}` ze
-    sterownika, bo diody RGB napędza reguła z projektu, nie moduł.
+    z bloku NAPIĘCIA (700-704), `leds` to zdekodowany OBRAZ DIOD
+    (`module_catalog.decode_led_image`: słowo stanu diod i kolor każdej
+    diody kolorowej, tak jak moduł ją w tej chwili wysterował), `traffic`
+    to `{"tx": bool|None, "rx": bool|None}` - czy sterownik w ostatnim
+    obiegu wysłał ramkę do tego modułu i czy dostał odpowiedź.
 
     Rejestru, którego W SŁOWNIKU NIE MA, nie zgadujemy - odpowiednia
     dioda zostaje „nie wiadomo". To jest różnica między „moduł odpowiedział,
     że wejście jest zgaszone" a „nie dostaliśmy tego rejestru", i cały
     etap stoi na tym, żeby jej nie zgubić: `dict.get(address, 0)`
     zamieniłoby brak odpowiedzi w spokojny front.
+
+    Kolor diody RGB pochodzi WYŁĄCZNIE z `leds` - reguła, którą sterownik
+    wysłał do modułu, nie jest tu nawet argumentem. Gdy moduł nie zgłasza
+    obrazu diod, każda dioda kolorowa jest „nie wiadomo".
     """
     panel = MC.front_panel(model)
     if panel is None:
         return {}
     image = image or {}
     voltages = voltages or {}
-    rgb_on = rgb_on or {}
-    spec = MC.module_spec(model)
+    traffic = traffic or {}
+    colours = (leds or {}).get("colours") if isinstance(leds, dict) else None
+    led_word = (leds or {}).get("status") if isinstance(leds, dict) else None
     states = {}
 
-    def word(source, address):
-        for key in (address, str(address)):
-            if key in source:
-                try:
-                    return int(source[key])
-                except (TypeError, ValueError):
-                    return None
-        return None
-
-    status = word(image, MC.IMAGE_STATUS)
+    status = _word(image, MC.IMAGE_STATUS)
     for led in panel.leds:
         kind, index = MC.led_source_kind(led), MC.led_source_index(led)
         if not led.has_source:
             states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: ta dioda nie ma źródła")
             continue
-        if kind == "STATUS":
-            if status is None:
-                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: brak słowa stanu")
+        if kind == "LEDBIT":
+            if led_word is None:
+                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: moduł nie zgłasza obrazu diod")
             else:
-                states[led.ref] = LedState(LED_ON if status & (1 << index) else LED_OFF)
-        elif kind == "VOLTAGE":
-            value = word(voltages, index)
-            # Napięcie w normie zapala diodę; sam fakt, że moduł podał
-            # LICZBĘ, nie wystarcza - 0 mV to brak zasilania, nie "jest".
-            states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: brak odczytu napięcia")
-                               if value is None else LedState(LED_ON if value > 0 else LED_OFF))
-        elif kind == "VOLTAGE_FAULT":
-            faults = word(voltages, MC.VOLTAGE_FAULTS)
-            states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: brak bitów usterek")
-                               if faults is None else
-                               LedState(LED_ON if faults & (1 << index) else LED_OFF))
+                states[led.ref] = LedState(LED_ON if int(led_word) & (1 << index) else LED_OFF)
         elif kind in ("DI", "DO"):
             address = MC.IMAGE_DI if kind == "DI" else MC.IMAGE_DO_MEASURED
-            value = word(image, address)
+            value = _word(image, address)
             states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: brak obrazu {kind}")
                                if value is None else
                                LedState(LED_ON if value & (1 << (index - 1)) else LED_OFF))
         elif kind == "AI":
-            value = word(image, MC.IMAGE_AI_STATUS_BASE + index - 1)
-            # Dioda kanału analogowego świeci, gdy kanał PRACUJE - czyli
-            # moduł zgłasza stan 0 (w porządku). Stan usterki nie jest
-            # "zgaszona", bo to inna wiadomość niż "wyłączony".
-            if value is None:
-                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: brak stanu wejścia")
-            elif value == MC.AI_STATUS_OK:
-                states[led.ref] = LedState(LED_ON)
-            else:
-                states[led.ref] = LedState(LED_OFF, f"{led.label}: stan {value}")
+            # Kolor z obrazu diod; stan wejścia z obrazu modułu idzie
+            # tylko do podpowiedzi, żeby było wiadomo, CZEMU dioda
+            # świeci tak, a nie inaczej.
+            value = _word(image, MC.IMAGE_AI_STATUS_BASE + index - 1)
+            detail = "" if value in (None, MC.AI_STATUS_OK) else (
+                f"{led.label}: stan {MC.AI_STATUS_NAMES.get(value, value)}")
+            states[led.ref] = _colour_state(led.label, colours, MC.led_image_slot(led), detail)
         elif kind == "LINE":
-            value = word(image, MC.IMAGE_SEC_LINE_STATE_BASE + index - 1)
-            if value is None or value not in MC.SEC_STATE_NAMES:
-                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: brak stanu linii")
-            else:
-                # Dozorowana linia świeci; naruszona, sabotaż i usterka
-                # gasną - tak jak na płytce, gdzie zielone światło znaczy
-                # "ta linia jest w porządku".
-                states[led.ref] = LedState(
-                    LED_ON if value == MC.SEC_STATE_SECURE else LED_OFF,
-                    "" if value == MC.SEC_STATE_SECURE
-                    else f"{led.label}: {MC.SEC_STATE_NAMES[value]}")
+            value = _word(image, MC.IMAGE_SEC_LINE_STATE_BASE + index - 1)
+            detail = "" if value in (None, MC.SEC_STATE_SECURE) else (
+                f"{led.label}: {MC.SEC_STATE_NAMES.get(value, value)}")
+            states[led.ref] = _colour_state(led.label, colours, MC.led_image_slot(led), detail)
         elif kind == "RGB":
-            if index not in rgb_on:
-                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: sterownik nie podał efektu")
+            states[led.ref] = _colour_state(led.label, colours, MC.led_image_slot(led))
+        elif kind == "TRAFFIC":
+            # Ruch na magistrali WEDŁUG ODPYTYWANIA. Prawdziwa dioda miga
+            # z każdą ramką; tu jest "był ruch w ostatnim obiegu" i tak
+            # jest to opisane - wnioskowane, nie odczytane.
+            value = traffic.get("tx" if index == 0 else "rx")
+            states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: sterownik nie podał ruchu na magistrali")
+                               if value is None else
+                               LedState(LED_ON if value else LED_OFF,
+                                        f"{led.label}: ruch na magistrali wg odpytywania", inferred=True))
+        elif kind == "WIRED":
+            if index == 0:
+                value = _word(voltages, MC.VOLTAGE_24V)
+                states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: brak odczytu napięcia")
+                                   if value is None else
+                                   LedState(LED_ON if value > 0 else LED_OFF,
+                                            f"{led.label}: z pomiaru 24 V w module ({value} mV)", inferred=True))
+            elif index == 1:
+                # Moduł z odwróconym 24 V nie ma zasilania i nie odpowiada;
+                # odpowiedział - więc polaryzacja jest dobra.
+                states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: brak obrazu modułu")
+                                   if status is None else
+                                   LedState(LED_OFF, f"{led.label}: moduł odpowiada, więc zasilanie jest podłączone dobrze",
+                                            inferred=True))
             else:
-                states[led.ref] = LedState(LED_ON if rgb_on[index] else LED_OFF)
+                states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: brak słowa stanu")
+                                   if status is None else
+                                   LedState(LED_ON if status & (MC.STATUS_COM_A_REVERSED | MC.STATUS_COM_B_REVERSED)
+                                            else LED_OFF,
+                                            f"{led.label}: z bitów odwróconego COM w słowie stanu", inferred=True))
         else:
             states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: nieznane źródło {led.source}")
-    _ = spec
+    return states
+
+
+def led_states_for_core(image) -> dict:
+    """`{oznaczenie: LedState}` frontu CORE z tego, co usługa płyty
+    ODCZYTAŁA z powrotem (`CoreBoardService.led_image()`):
+
+      kicking   czy WD_KICK pracuje; gdy nie, płytka przejmuje diody
+                (gasi systemowe, zapala ALARM) i EPW OS nie wie, co świeci
+      leds      {NET, ALARM, STUDIO, TEMP, BUS_A, BUS_B: bool} ODCZYTANE
+                z pinów, albo None, gdy odczyt się nie udał
+      rgb       {1..4: (r, g, b, jasność)} ODCZYTANE z LP5012, albo None
+      v24_ok / v5_ok   pomiary szyn w normie (None = brak pomiaru)
+      power_ok  PWR_OK (None = nie wiadomo)
+      traffic   {"A": {"tx", "rx"}, "B": {...}} z odpytywania magistral
+
+    Diody CORE sterowane z EPW OS pokazują to, co ODCZYTANO z pinu i z
+    układu, nie to, co usługa chciała ustawić - rozjazd jest informacją."""
+    panel = MC.front_panel(MC.FRONT_CORE)
+    image = image or {}
+    kicking = image.get("kicking")
+    leds = image.get("leds") if isinstance(image.get("leds"), dict) else None
+    rgb = image.get("rgb") if isinstance(image.get("rgb"), dict) else None
+    traffic = image.get("traffic") or {}
+    states = {}
+    for led in panel.leds:
+        kind, index = MC.led_source_kind(led), MC.led_source_index(led)
+        if kind == "CORELED":
+            name = MC.CORE_LED_NAMES[index]
+            if kicking is not True:
+                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: watchdog nie kopie - diody przejęła płytka")
+            elif leds is None or leds.get(name) is None:
+                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: odczyt pinu się nie udał")
+            else:
+                states[led.ref] = LedState(LED_ON if leds[name] else LED_OFF)
+        elif kind == "RGB":
+            if kicking is not True:
+                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: watchdog nie kopie - LP5012 bez zasilania")
+            elif rgb is None or rgb.get(index) is None:
+                states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: odczyt z LP5012 się nie udał")
+            else:
+                states[led.ref] = _colour_state(led.label, {index: rgb[index]}, index)
+        elif kind == "TRAFFIC":
+            bus, which = ("A", "B")[index // 2], ("tx", "rx")[index % 2]
+            value = (traffic.get(bus) or {}).get(which)
+            states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: magistrala {bus} nie pracuje")
+                               if value is None else
+                               LedState(LED_ON if value else LED_OFF,
+                                        f"{led.label}: ruch na magistrali {bus} wg odpytywania", inferred=True))
+        elif kind == "COREWIRED":
+            if index == 0:
+                states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: stan watchdoga nieznany")
+                                   if kicking is None else
+                                   LedState(LED_ON if kicking else LED_OFF,
+                                            f"{led.label}: z faktu, że WD_KICK {'pracuje' if kicking else 'ustał'}",
+                                            inferred=True))
+            elif index in (1, 2):
+                ok = image.get("v24_ok" if index == 1 else "v5_ok")
+                states[led.ref] = (LedState(LED_UNKNOWN, f"{led.label}: brak pomiaru szyny")
+                                   if ok is None else
+                                   LedState(LED_ON if ok else LED_OFF, f"{led.label}: z pomiaru szyny na płycie",
+                                            inferred=True))
+            else:
+                power_ok = image.get("power_ok")
+                states[led.ref] = (LedState(LED_OFF, f"{led.label}: 24 V obecne (PWR_OK), więc podłączone dobrze",
+                                            inferred=True)
+                                   if power_ok is True else
+                                   LedState(LED_UNKNOWN, f"{led.label}: brak 24 V albo brak odczytu PWR_OK"))
+        else:
+            states[led.ref] = LedState(LED_UNKNOWN, f"{led.label}: nieznane źródło {led.source}")
     return states

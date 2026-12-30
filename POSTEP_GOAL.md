@@ -24,6 +24,7 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 | F — próba na symulatorze | nietknięte | — | symulator `ADA-SEC`, pełna próba od projektu do panelu |
 | G — czarna skrzynka i odtwarzanie | nietknięte | — | stan w chwili T, bufor kołowy, suwak czasu na synoptyce |
 | H — widok frontów urządzeń | **runtime zrobiony, Studio czeka na D** | `8feecc0` + `bf9446a` | opis frontów w katalogu prosto z plików KiCada, jedna implementacja rysowania (`shared/front_view.py`), zakładka „Device network" zastąpiła Topologię w EPW OS. **Punkt 2 dokumentu — widok frontów w Studiu — robię w etapie D**, bo to ta sama strona |
+| H+ — diody świecą naprawdę (rozszerzenie, 2026-12-30) | **zrobione** (runtime; Studio z D) | *(numer w następnym commicie)* | kolor diody RGB ODCZYTANY z modułu (nowy blok OBRAZ DIOD 1300+, PROPOSED — NOT IMPLEMENTED), nigdy z reguły; kolor bez odczytu = „nie wiadomo"; front CORE z odczytu pinów i LP5012 z powrotem; TX/RX, 24V, zła polaryzacja jako stany wnioskowane i tak rysowane; opis frontów sprawdzony z renderami; gałąź sprzętowa scalona |
 
 ## Etap B — co dokładnie powstało
 
@@ -276,11 +277,132 @@ który odpowiada. Poprawione i obejrzane ponownie:
 - BRAK POŁĄCZENIA to plakietka w prawym górnym rogu, moduł bez łączności ma
   przerywaną obwódkę i ciemniejsze tło.
 
+## Rozszerzenie H — diody świecą naprawdę (2026-12-30, druga maszyna)
+
+Wymaganie: *to, co widzę fizycznie w szafie, ma być na monitorze w tym
+samym czasie i w tym samym kolorze.* Dotąd `front_view.py` rysował każdą
+diodę RGB jednym stałym kolorem (`_LIT["RGB"]`) — trzy stany były dobre,
+koloru nie było.
+
+**Dlaczego kolor nie jest liczony u nas.** Rejestry diod (710+, 1100+) niosą
+*regułę*; kolor w danej chwili wylicza moduł z reguły, stanu taga i własnej
+fazy migania. Odtwarzanie tego po naszej stronie rozjechałoby fazę w kilka
+sekund i ekran mrugałby w swoim rytmie — podróbka. Dlatego:
+
+- **Kontrakt dla firmware** (`shared/docs/MODULE_REGISTER_MAP.md`, rozdział
+  „OBRAZ DIOD, FC4, 1300+", **PROPOSED — NOT IMPLEMENTED**): słowo diod
+  RUN/ERR, liczba diod, po dwa słowa koloru i poziomu na każdą diodę
+  kolorową (4 ogólne, potem AI1–8 KARIS / linie 1–24 SEC). Czytany co
+  obieg, po wysłaniu reguł. Kod: `LEDS_*`, `ModuleSpec.leds_block`,
+  `decode_led_image()`, `led_image_slot()`.
+- **Sterownik** (`ModbusDriver._read_leds()`) czyta blok i raportuje go
+  (`led_image()`, `GET /api/v1/modules`: `leds`, `traffic`); moduł bez
+  bloku → `leds = None` i ponowne pytanie po 30 s.
+- **Ekran** (`front_view.led_states_from_module()`): `LedState.colour`
+  z odczytu; reguła **nie jest argumentem** tej funkcji (test sprawdza
+  sygnaturę). Poziom 0 = zgaszona. Dioda RGB w stanie ON bez koloru jest
+  odrzucana przez `set_states()`. `_LIT["RGB"]` nie istnieje.
+- **CORE**: usługa płyty czyta co sekundę piny diod i rejestry LP5012
+  **z powrotem** (`HardwareBackend.read_leds()/read_rgb()`,
+  `CoreBoardService.led_image()`), ekran rysuje odczyt, nie zamiar; pin
+  mówiący co innego niż zamiar jest widoczny. Nieudany odczyt = cały
+  front „nie wiadomo" (poprawka znaleziona testem: pierwszy szkic zostawiał
+  stary kolor LP5012 po nieudanym odczycie pinów). Bez kopania WD_KICK —
+  „nie wiadomo", bo płytka przejmuje diody. To zamyka pytanie
+  „cały front CORE jest nie wiadomo" z listy niżej.
+- **Wnioskowane, nie odczytane** (`LedState.inferred`, przerywana obwódka,
+  dopisek w legendzie, tłumaczenia w 7 językach): TX/RX jako „ruch na
+  magistrali według odpytywania" (prawdziwe mruganie w milisekundach jest
+  nie do odwzorowania i nie jest udawane); 24V / zła polaryzacja — świecą
+  wprost z szyny (README renderów), więc z pomiaru napięcia, z faktu
+  odpowiedzi modułu i z bitów COM; na CORE RUN z faktu kopania, 24V/5V
+  z pomiarów szyn. Każda dioda na każdym froncie ma teraz źródło —
+  test pilnuje, żeby lista wnioskowanych była dokładnie ta i nie rosła.
+- **Emulatory** (`tools/device_emulation.py`) publikują obraz diod
+  z własną fazą migania (`effect_level()`); kolory diod kanałowych
+  (zielony/bursztyn/czerwony/ciemny) są **założeniem atrapy**, nie
+  kontraktem.
+
+### Opis frontów przeciwko renderom
+
+Gałąź `origin/feature/sprzet-i-mapa-rejestrow` **scalona do tej**
+(`git merge`, bez konfliktów; poza `hardware/` dokłada tylko
+`shared/docs/generate_register_table.py`, `MAPA_REJESTROW_EPW.xlsx`,
+wiersz README i wpis CHANGELOG — żadnego kodu programów). Rendery:
+`hardware/PODGLAD/FRONTY/`. Różnice między opisem a renderami —
+**poprawiony opis, nie render**:
+
+| co | opis mówił | render / płytka mówi | zrobione |
+|---|---|---|---|
+| rewizje frontów | A / C / A / A | FRONT01 **B.2**, FRONT02 **C.2**, FRONT03 **A.2**, FRONT04 **A.2** (`hardware/README.md`) | poprawione; test wymaga dokładnie tych |
+| diody AI1–AI8 KARIS-8 | kolor „UNKNOWN", stan z rejestru stanu AI | **diody RGB** (`diody.json`, rodzaj „RGB") | kolor z obrazu diod, stan AI tylko w podpowiedzi |
+| diody linii 1–24 SEC | kolor „UNKNOWN", ON = linia dozorowana | **diody RGB** | jak wyżej |
+| 24V, ZŁA POLARYZACJA | odczyt z bloku NAPIĘCIA (jak zmierzone) | świecą sprzętowo, firmware ich nie widzi (README renderów) | wnioskowane, tak rysowane |
+| RUN / ERR | bity 0 i 7 słowa stanu | dioda sterowana przez firmware — co ją zapala, wie moduł | słowo diod 1300 w kontrakcie |
+| CORE: 18 diod bez źródła | „nie wiadomo na zawsze" | diody sterowane z EPW OS (NET, STUDIO, TEMP, ALARM, BUS A/B, RGB) | odczyt z powrotem |
+
+Zgodne z renderami (sprawdzone testem przeciwko `diody.json`): oznaczenia
+D2xx, liczby diod (18 / 43 / 18 / 34), kolory diod jednokolorowych,
+kolejność lewo-prawo w rzędach i góra-dół rzędów, numery płytek. Napisy
+grup (`DI 1-8`, `DO 9-16`, `LINIE 1-12`) są liczone z płytki, jak dotąd.
+EPM: bez wpisu, zgodnie z decyzją; na renderze ma 8 diod RGB + 5 stanu +
+polaryzację — zapisane tu na później.
+
+### Czym udowodnione
+
+- `shared/tests/test_led_colours_from_module.py` — 17 testów: dioda bez
+  odczytanego koloru jest „nie wiadomo", nie w kolorze domyślnym; kolor
+  na ekranie pochodzi z odczytu, nie z reguły (sygnatura + wartość);
+  poziom 0 = zgaszona; ON bez koloru odrzucone; TX/RX i diody zasilane
+  z szyny wnioskowane i tak oznaczone; CORE z odczytu, nie zamiaru; bez
+  kopania i po nieudanym odczycie — nie wiadomo; opis frontu = render
+  (oznaczenia, rodzaje, kolejność) dla czterech modułów; liczba diod
+  kanałowych = liczba kanałów.
+- `runtime/epw_os/tests/test_led_colours_runtime.py` — 8 testów na
+  wirtualnej magistrali i atrapie płyty: sterownik raportuje kolor, który
+  moduł pokazuje, także gdy moduł pokazuje CO INNEGO niż reguła; dioda
+  BLINK czytana w obu połowach okresu modułu; moduł bez bloku 1300+ →
+  „nie wiadomo", nie kolor reguły; wskaźnik ruchu gaśnie dla milczącego
+  modułu; strona rysuje z odczytów; CORE z pinów czytanych z powrotem
+  (pin ≠ zamiar → ekran = pin); bez kopania / po nieudanym odczycie —
+  nie wiadomo; bez usługi płyty — cały front nie wiadomo.
+- Zrzuty, obejrzane: `docs/screenshots/stage_h/device_network_readings.png`
+  (ADA1 z czterema różnymi kolorami z modułu, K1 z zielonym i bursztynowym
+  AI, ADA2 bez bloku diod — RGB/RUN/ERR ze znakiem zapytania, CORE
+  z odczytu, obwódki wnioskowanych) i `device_network_silent_and_mismatch.png`
+  (K1 milczy — BRAK POŁĄCZENIA i wszystko „nie wiadomo"; na CORE pin BUS A
+  czyta się jako zgaszony, a ALARM jako zapalony wbrew zamiarowi — ekran
+  pokazuje pin). Widok w Studiu — etap D, z tej samej implementacji.
+
+### Zmienione istniejące testy i dlaczego
+
+- `test_front_view.py`: „dioda bez źródła" — w katalogu nie ma już takiej,
+  więc test buduje ją ręcznie (reguła obowiązuje); dochodzi „wnioskowanej
+  nie da się ustawić jak odczytu"; lampy stanu z słowa diod, nie słowa
+  stanu; linie SEC z koloru; 24V jako wnioskowane; nowa sygnatura
+  `led_states_from_module(model, image, voltages, leds, traffic)`.
+- `test_module_fronts.py`: zbiór diod bez źródła = pusty, zbiór
+  wnioskowanych dokładnie wyliczony; źródła z `LED_SOURCES`; sloty obrazu
+  diod; rewizje B.2/C.2/A.2/A.2.
+- `test_device_network_page.py`: TX/RX bez odczytu „nie wiadomo", z odczytem
+  wnioskowane; CORE „bez usługi płyty" zamiast „na zawsze".
+- `test_core_board.py` bez zmian (12 zielonych) — atrapa zwraca to, co
+  zapisano, dopóki test nie każe inaczej.
+
 ## Środowisko
 
-Python **3.12.10**, zainstalowany obok 3.13/3.14, z **przypiętymi** wersjami
-z `runtime/requirements.txt` (SQLAlchemy 2.0.30, FastAPI 0.111.0). Wszystkie
-liczby w raportach pochodzą stamtąd. `requirements.txt` nietknięty.
+Druga maszyna (2026-12-30): Python **3.12.10** zainstalowany przez
+`winget` (było 3.11 i 3.14), `.venv312` z **przypiętymi** wersjami
+z `runtime/requirements.txt` (SQLAlchemy 2.0.30, FastAPI 0.111.0, PySide6
+6.11.2); `test_pinned_versions_are_what_is_installed.py` **6 zielonych**
+jako pierwszy przebieg. `requirements.txt` nietknięty. Na tej maszynie
+zrzuty w trybie `offscreen` potrzebują `QT_QPA_FONTDIR=C:/Windows/Fonts`
+i jawnej czcionki, inaczej napisy są kwadratami (sprawa narzędzia do
+zrzutów, nie programu).
+
+Pierwsza maszyna: Python **3.12.10**, zainstalowany obok 3.13/3.14, z
+przypiętymi wersjami z `runtime/requirements.txt`. Wszystkie liczby
+w raportach pochodzą z przypiętego zestawu.
 
 ## Znane tło tej maszyny (nie moje zmiany)
 
@@ -344,14 +466,15 @@ wykracza poza etap A. Wykracza.
   nigdzie w repo ani na gałęziach zdalnych. Fakty o SEC pochodzą z treści
   zadania i na etap B wystarczają. O FRONT04 zadanie nie podaje żadnego faktu —
   jeśli front ma coś znaczyć w katalogu albo w Studio, potrzebny jest jego opis.
-- **Cały front CORE jest „nie wiadomo" i taki zostanie.** 18 diod, w tym `RUN`,
-  `ALARM`, `NET` i `TEMP`, nie ma dziś żadnego źródła: CORE nie jest
-  urządzeniem Modbus, nie ma bloku IDENT ani NAPIĘĆ, więc nie zgłasza o sobie
-  niczego. Rysuję je jako „nie wiadomo", bo to prawda — ale front sterownika,
-  na którym każda dioda ma znak zapytania, wygląda jak usterka programu.
-  Jeśli EPW OS ma te diody napędzać (zna swój stan RUN, stan sieci,
-  temperaturę rdzenia), to jest osobna decyzja i osobna robota. Pytam, zamiast
-  zgadywać.
+- ~~**Cały front CORE jest „nie wiadomo" i taki zostanie.**~~ **Zamknięte
+  rozszerzeniem H** (2026-12-30): diody CORE sterowane z EPW OS są czytane
+  z powrotem z pinów i z LP5012, reszta wnioskowana i tak oznaczona.
+  Otwarte zostaje tylko to, co wymaga sprzętu: czy `gpiod` zwraca poziom
+  pinu także przy zwarciu diody i czy LP5012 oddaje rejestry koloru po
+  zapisie z auto-increment (`CORE01_BOARD.md`).
+- **Obraz diod (1300+) to kontrakt bez firmware.** Układ bloku, bity
+  RUN/ERR i kolory diod kanałowych (założenie emulatora: zielony /
+  bursztyn / czerwony / ciemny) wymagają decyzji przy pisaniu firmware.
 - **Dwie diody złej polaryzacji na ADA-16.** Płytka ma `ZŁA POLARYZACJA 24 V`
   i `ZŁA POLARYZACJA COM`; dokument wymieniał jedną. Przyjąłem to, co mówi
   płytka.

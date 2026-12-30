@@ -279,11 +279,11 @@ def test_a_project_on_one_bus_does_not_show_the_other(app):
         page.deleteLater()
 
 
-def test_core_has_no_modbus_answer_so_its_whole_front_is_unknown(app):
-    """CORE nie jest urządzeniem Modbus: nie ma bloku IDENT ani NAPIĘĆ,
-    więc nie ma czym powiedzieć o sobie niczego. Cały jego front zostaje
-    „nie wiadomo" - i to jest prawda o dzisiejszym firmware, nie usterka
-    programu."""
+def test_core_without_a_board_service_has_its_whole_front_unknown(app):
+    """CORE nie jest urządzeniem Modbus. Jego diody pochodzą z ODCZYTU
+    usługi płyty CORE01 (piny i LP5012 czytane z powrotem); bez tej
+    usługi - w testach, w Studiu, na sterowniku bez płyty - cały front
+    zostaje „nie wiadomo" - i to jest prawda, nie usterka programu."""
     page = _page(_devices(), online=("ADA1", "KARIS1", "SEC1"))
     try:
         states = page.front_for(CORE_CARD_ID).led_states()
@@ -319,21 +319,37 @@ def test_a_module_that_does_not_answer_is_marked_and_every_led_is_unknown(app):
         page.deleteLater()
 
 
-def test_a_led_without_a_source_is_never_drawn_dark(app):
-    """TX i RX nie mają źródła: moduł nie raportuje własnego ruchu na
-    magistrali. Odpowiada, wszystko inne świeci - a te dwie i tak
-    zostają „nie wiadomo"."""
+def test_tx_rx_and_the_wired_lamps_stay_unknown_without_a_reading_and_are_inferred_with_one(app):
+    """TX i RX migają w rytmie ramek - moduł nie raportuje własnego ruchu
+    na magistrali, a odpytywanie go nie widzi. Bez odczytów sterownika
+    zostają „nie wiadomo" - a z odczytami są WNIOSKOWANE z odpytywania
+    i tak oznaczone, nigdy jak odczyt."""
     tags = {f"ADA1.DI.{n}": _Tag(False) for n in range(1, 17)}
     tags.update({f"ADA1.DO.{n}": _Tag(False) for n in range(1, 17)})
     page = _page(_devices(), online=("ADA1",), tags=tags)
     try:
         page.refresh()
         front = page.front_for("ADA1")
-        sourceless = [led.ref for led in front.panel.leds if not led.has_source]
+        inferred = [led.ref for led in front.panel.leds if led.is_inferred]
 
-        assert sourceless, "ten test nie sprawdza niczego, jeśli front nie ma takiej diody"
-        for ref in sourceless:
+        assert inferred, "ten test nie sprawdza niczego, jeśli front nie ma takiej diody"
+        for ref in inferred:
             assert front.led_state(ref).state == LED_UNKNOWN, ref
+    finally:
+        page.deleteLater()
+    readings = {"ADA1": {"image": {1000: 1, 1003: 0, 1004: 0}, "voltages": {700: 24000},
+                         "leds": {"status": 1, "count": 4, "colours": {}}, "traffic": {"tx": True, "rx": True}}}
+    page = PageDeviceNetwork(project_manager=_Project(_devices()), tag_manager=_Tags(tags),
+                             device_manager=_Devices(online=("ADA1",)), module_images=readings.get,
+                             refresh_period_ms=0)
+    try:
+        page.refresh()
+        front = page.front_for("ADA1")
+        tx = next(led for led in front.panel.leds if led.label == "TX")
+        state = front.led_state(tx.ref)
+        assert state.state == LED_ON and state.inferred is True
+        assert "odpytywania" in state.detail
+        assert front.inferred_text() and front.inferred_text() in front.legend_text()
     finally:
         page.deleteLater()
 

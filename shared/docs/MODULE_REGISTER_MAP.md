@@ -270,6 +270,69 @@ Przy zbyt niskim napięciu moduł wyłącza odbiory w kolejności
 1100, a nie 710 + 5·24, bo tamten zakres wchodziłby na filtry AI KARIS-8
 (830–837).
 
+## OBRAZ DIOD, FC4, 1300+ — **PROPOSED — NOT IMPLEMENTED** (rozszerzenie etapu H, 2026-12-30)
+
+**Nowy dodatek do kontraktu.** Firmware nie istnieje; żaden moduł tego dziś
+nie publikuje. Wszystko sprawdzone wyłącznie na emulatorach
+(`runtime/tools/device_emulation.py`), które ten blok wystawiają.
+
+Po co: to, co widać fizycznie w szafie, ma być na ekranie **w tym samym
+czasie i w tym samym kolorze**. Sterownik wysyła do modułu *regułę* efektu
+(710+, 1100+), a kolor w danej chwili wylicza **moduł** — z reguły, ze stanu
+taga i z **własnej fazy migania**. Gdyby EPW OS odtwarzał kolor po swojej
+stronie, faza rozjechałaby się z modułem w kilka sekund i ekran mrugałby
+w swoim rytmie: podróbka, która wygląda przekonująco. Dlatego moduł
+**publikuje kolor, który w tej chwili wyświetla**, a ekran pokazuje
+**wyłącznie odczyt** — ten sam wzorzec co przy nastawach: wyślij, odczytaj
+z powrotem, porównaj. Rozjazd między regułą a raportowanym kolorem jest
+informacją, nie rzeczą do wygładzenia.
+
+| adres | zawartość |
+|---:|---|
+| 1300 | słowo diod jednokolorowych sterowanych przez firmware: bit 0 = RUN świeci, bit 1 = ERR świeci |
+| 1301 | liczba diod kolorowych w bloku (N; sprawdzenie zgodności z katalogiem) |
+| 1302 + 2·(k−1) | dioda kolorowa k: `R << 8 \| G` |
+| 1303 + 2·(k−1) | dioda kolorowa k: `B << 8 \| poziom` — poziom 0–255, z jakim dioda jest **w tej chwili** wysterowana; 0 = ciemna, niezależnie od słów koloru |
+
+Sloty k: najpierw cztery diody ogólne RGB (k = 1–4, te same co 710+),
+potem diody kanałowe, które są diodami RGB: KARIS-8 AI1–AI8 (k = 5–12),
+ADA Secure linie 1–24 (k = 5–28). ADA-16 ma tylko cztery (DI/DO to diody
+jednokolorowe, ich stan jest w OBRAZIE 1003/1004).
+
+| model | blok | N |
+|---|---|---:|
+| ADA-16 | 1300–1309 | 4 |
+| KARIS-8 | 1300–1325 | 12 |
+| ADA Secure | 1300–1357 | 28 |
+
+Czytany **co obieg, po wysłaniu reguł**. Moduł bez bloku (wyjątek 2) jest
+pytany ponownie po 30 s; do tego czasu każda jego dioda kolorowa, RUN i ERR
+są na ekranie „nie wiadomo" — **nie** w kolorze reguły.
+Kod: `module_catalog.LEDS_*`, `ModuleSpec.leds_block`,
+`decode_led_image()`, `led_image_slot()`; sterownik
+`ModbusDriver._read_leds()`, raport w `GET /api/v1/modules` (`leds`,
+`traffic`).
+
+**Czego w tym bloku celowo nie ma i dlaczego:**
+
+- **24V, ZŁA POLARYZACJA 24 V, ZŁA POLARYZACJA COM** świecą wprost z szyny
+  — firmware ich nie widzi (`hardware/PODGLAD/FRONTY/README.md`). Ekran
+  **nie pokazuje ich jako zmierzonych**: są *wnioskowane* (24V z pomiaru
+  w bloku NAPIĘCIA; polaryzacja 24 V z faktu, że moduł odpowiada; COM
+  z bitów 4–5 słowa stanu), rysowane z przerywaną obwódką i opisane
+  w legendzie jako wnioskowane.
+- **TX i RX** migają w rytmie ramek, czyli w milisekundach; odpytywanie
+  idzie 2–3 razy na sekundę. **Wiernego odwzorowania tego mrugania nie da
+  się zrobić** i widok tego nie udaje: pokazuje „był ruch na magistrali
+  według odpytywania" (sterownik wysłał ramkę / dostał odpowiedź w ostatnim
+  obiegu), nazwany tak na ekranie i oznaczony jako wnioskowany. Własnego
+  mrugania nie rysuje — wyglądałoby na wierne, a nie byłoby.
+
+Kolory, jakie emulatory przyjmują dla diod kanałowych (kanał pracuje =
+zielony, bez kalibracji = bursztyn, usterka = czerwony, wyłączony = ciemny),
+są **założeniem atrapy**, nie kontraktem — firmware może przyjąć inne.
+Sterownik ich nie zna i znać nie musi: czyta wynik.
+
 ## ZATWIERDZENIE, FC6, 399
 
 Zapis `0xA55A` do rejestru 399: moduł sprawdza nastawy, zapisuje je w pamięci
@@ -347,6 +410,9 @@ polecenia `silence`, `forget` (zgubione nastawy), `loop <unit> <ch> open`
 
 ## Do potwierdzenia
 
+- **OBRAZ DIOD (1300+)**: układ bloku, znaczenie bitów RUN/ERR, czy
+  diody kanałowe KARIS-8 i SEC publikują kolor tak jak diody ogólne —
+  z firmware, którego nie ma;
 - rewizja płytki KARIS-8 (rejestr 903);
 - domyślny czas utraty łączności 5 s i zasada „impuls zawsze OFF";
 - czy nastawy modułu (czas utraty łączności, wydłużanie DI, filtr AI) mają
