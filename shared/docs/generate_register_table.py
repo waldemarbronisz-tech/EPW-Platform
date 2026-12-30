@@ -38,7 +38,7 @@ HR, HW = "FC3", "FC6 / FC16"
 def ident(d, typ, rew, di, do, ai, st, uw_typ="", uw_rew=""):
     a = M.IDENT_BASE
     o = [("ZNACZNIK", "Znacznik modułu EPW", "0x4550 („EP”)"), ("WERSJA_MAPY", "Wersja mapy rejestrów", "1"),
-         ("TYP", "Typ modułu", "1 = ADA-16, 2 = KARIS-8, 3 = EPM, 4 = ADA Secure"), ("REWIZJA", "Rewizja płytki", rew),
+         ("TYP", "Typ modułu", "1 = ADA-16, 2 = KARIS-8, 3 = ADA Secure, 4 = EPM"), ("REWIZJA", "Rewizja płytki", rew),
          ("FIRMWARE", "Wersja programu: główna << 8 | poboczna", ""), ("ILE_DI", "Liczba wejść cyfrowych", str(di)),
          ("ILE_DO", "Liczba wyjść cyfrowych", str(do)), ("ILE_AI", "Liczba wejść analogowych", str(ai)), ("ILE_AO", "Liczba wyjść analogowych", "0")]
     for i, (s, op, war) in enumerate(o):
@@ -85,6 +85,19 @@ def rgb(d, st, ile=4):
         w(d, "Diody RGB", a + 2, k + "_BJ", f"Dioda RGB {n}: niebieski << 8 | jasność", fab="0", **z)
         w(d, "Diody RGB", a + 3, k + "_OKRES", f"Dioda RGB {n}: okres efektu", jedn="ms", fab="0", **z)
         w(d, "Diody RGB", a + 4, k + "_STAN", f"Dioda RGB {n}: stan", war="0 w porządku, 1 zgaszona przez watchdog, 2 błąd", st=s, kan=n)
+    z = dict(fc_r=HR, fc_w=HW, jedn="%", war="0-100", jak="przy zmianie i po połączeniu", st=NOWY)
+    w(d, "Diody RGB", 750, "JASNOSC", "Jasność wszystkich diod modułu", fab="60", uw="Mnoży jasność ustawioną dla każdej diody RGB. Nie jest zapisywana ani objęta CRC: CORE wysyła ją po połączeniu, przyciemnianie na noc robi EPW OS. ERR nie schodzi poniżej 10 %. Bez regulacji: diody 24 V i zła polaryzacja (zasilane wprost).", **z)
+    w(d, "Diody RGB", 751, "JASNOSC_STANU", "Jasność diod stanu i kanałów (nie RGB)", fab="60", uw="Mnożona przez 750. Tylko diody sterowane przez procesor modułu.", **z)
+
+
+def diody_obraz(d, st, nazwy):
+    q = dict(jak="co obieg", st=st)
+    w(d, "Obraz diod", M.LEDS_STATUS, "DIODY_STAN", "Diody jednokolorowe sterowane programem", bits=[(0, "RUN", "Świeci RUN", ""), (1, "ERR", "Świeci ERR", "")], **q)
+    w(d, "Obraz diod", M.LEDS_COUNT_REGISTER, "DIODY_ILE", "Liczba diod kolorowych w bloku", war=str(len(nazwy)), **q)
+    for i, n in enumerate(nazwy):
+        a = M.LEDS_COLOUR_BASE + M.LEDS_WORDS_PER_LED * i
+        w(d, "Obraz diod", a, f"DIODA{i+1}_RG", f"Dioda {n}: teraz czerwony << 8 | zielony", kan=i + 1, **q)
+        w(d, "Obraz diod", a + 1, f"DIODA{i+1}_BJ", f"Dioda {n}: teraz niebieski << 8 | jasność", kan=i + 1, uw="Po uwzględnieniu 750. 0 = nie świeci." if i == 0 else "", **q)
 
 
 def zatwierdz(d, st, crc):
@@ -118,7 +131,7 @@ w(d, "Obraz", M.IMAGE_DO_COMMANDED, "DO_ZADANE", "Wyjścia DO 1-16, stan zadany"
 w(d, "Obraz", M.IMAGE_DO_FAULTS, "DO_USTERKI", "Usterki wyjść DO 1-16", bits=maska(16, "DO", "Usterka wyjścia"),
   uw="Przerwy w obciążeniu ten sprzęt nie wykrywa. Wykrywa zwarcie, przegrzanie i napięcie przy wyłączonym wyjściu.", **ob)
 w(d, "Obraz", M.IMAGE_RESERVED, "REZERWA_1007", "Rezerwa", **ob)
-napiecia(d, KOD, com=True); rgb(d, KOD)
+napiecia(d, KOD, com=True); rgb(d, KOD); diody_obraz(d, KOD, [f"RGB{n}" for n in range(1, 5)])
 z = dict(fc_r=HR, fc_w="FC16", jak="gdy CRC się różni", st=KOD)
 w(d, "Nastawy modułu", 300, "NAST_WERSJA", "Wersja układu nastaw", war="1", fab="1", **z)
 w(d, "Nastawy modułu", 301, "UTRATA_CZAS", "Czas do uznania łączności za utraconą", jedn="s", mn=0.1, war="0 = wyłączone", fab="50 (5 s)", **z)
@@ -162,7 +175,7 @@ for n in range(1, 9):
     w(d, "Odczyt pojedynczy", M.AI_VALUE_BASE + n - 1, f"AI{n}_POJ", f"Wejście analogowe {n} (kopia z obrazu)", jedn="V lub mA", mn=0.001, st=KOD, kan=n, uw=UAI)
 for n in range(1, 9):
     w(d, "Odczyt pojedynczy", M.AI_STATUS_BASE + n - 1, f"AI{n}_STAN_POJ", f"Wejście analogowe {n}: stan (kopia z obrazu)", war=AIS, st=KOD, kan=n)
-napiecia(d, KOD, czujniki=True); rgb(d, KOD)
+napiecia(d, KOD, czujniki=True); rgb(d, KOD); diody_obraz(d, KOD, [f"RGB{n}" for n in range(1, 5)] + [f"AI{n}" for n in range(1, 9)])
 w(d, "Nastawy modułu", 300, "NAST_WERSJA", "Wersja układu nastaw", war="1", fab="1", **z)
 w(d, "Nastawy modułu", 301, "UTRATA_CZAS", "Czas do uznania łączności za utraconą", jedn="s", mn=0.1, war="0 = wyłączone", fab="50 (5 s)", **z)
 for a in (302, 303):
@@ -181,7 +194,8 @@ diag(d, NOWY, UD)
 # ---------------------------------------------------------------- ADA Secure
 d = SEC
 nowe = dict(jak="co obieg")
-ident(d, 4, "2 = B", 24, 9, 0, NOWY, uw_typ="Nowy kod typu: dopisać do katalogu modułów.")
+ident(d, M.TYPE_SEC, "2 = B", 24, "0 (2 po dodaniu poleceń przekaźników)", 0, KOD, uw_rew="W kodzie jest 1 (A). Aktualna płytka to B: zmienić na 2.")
+k1 = dict(jak="co obieg", st=KOD)
 LIN = 24; STREF = 16
 WYJ = ["czujki +1", "czujki +2", "czujki +3", "czujki +4", "syrena: dźwięk", "syrena: światło", "sygnalizator wewnętrzny", "przekaźnik 1", "przekaźnik 2"]
 for n in range(1, LIN + 1):
@@ -189,80 +203,108 @@ for n in range(1, LIN + 1):
 for n in (1, 2):
     w(d, "Wyjścia", n - 1, f"PRZEKAZNIK{n}", f"Przekaźnik {n}", fc_r="FC1", fc_w="FC5", typ="bit", war="0 / 1", fab="0", tag=f"<karta>.DO.{n}", jak="zapis tylko przy zmianie", kan=n,
       uw="Zapis działa tylko, gdy funkcja wyjścia to „steruje CORE”. Inaczej moduł odmawia (wyjątek 3).")
-w(d, "Obraz", 1000, "STAN", "Słowo stanu modułu", **nowe, bits=[(0, "GOTOWY", "Gotowy", ""), (1, "NASTAWY_OK", "Nastawy przyjęte", ""), (2, "WATCHDOG_OK", "Watchdog w porządku", ""),
-    (3, "UTRATA_LACZNOSCI", "Brak łączności z CORE", ""), (6, "ZASILANIE", "Zasilanie poza normą", ""), (7, "USTERKA_WEWY", "Usterka linii lub wyjść", ""),
-    (8, "UZBROJONY", "Uzbrojona co najmniej jedna strefa", ""), (9, "ALARM", "Trwa alarm", ""), (10, "SABOTAZ", "Trwa sabotaż", ""), (11, "PAMIEC_ALARMU", "Alarm w pamięci", ""),
-    (12, "BLOKADA_KODU", "Blokada po złych kodach", ""), (13, "ROZRUCH_CZUJEK", "Trwa rozruch czujek", ""), (14, "PRZYMUS", "Użyto kodu pod przymusem", "")])
-w(d, "Obraz", 1001, "CRC_NASTAW", "CRC-16 przyjętych nastaw", **nowe)
-w(d, "Obraz", 1002, "CZAS_PRACY", "Czas od włączenia", jedn="s", uw="Przewija się przy 65535.", **nowe)
-a = 1003
-for s, o in (("NARUSZONE", "naruszona"), ("SABOTAZ", "sabotaż"), ("USTERKA", "błąd rezystora lub usterka"), ("ZABLOKOWANE", "zablokowana")):
-    for cz, ile, od in ((1, 16, 1), (2, 8, 17)):
-        w(d, "Obraz", a, f"LINIE_{s}_{cz}", f"Linie {od}-{od+ile-1}: {o}", **nowe, bits=[(i, f"L{od+i}", f"Linia {od+i}: {o}", "") for i in range(ile)])
-        a += 1
-w(d, "Obraz", 1011, "WYJSCIA", "Stan wyjść", **nowe, bits=[(i, f"WY{i+1}", "Załączone: " + o, "") for i, o in enumerate(WYJ)])
-w(d, "Obraz", 1012, "WYJSCIA_USTERKI", "Usterki wyjść: zwarcie, przeciążenie, przerwa", **nowe, bits=[(i, f"WY{i+1}", "Usterka: " + o, "") for i, o in enumerate(WYJ[:7])])
-w(d, "Obraz", 1013, "AWARIE", "Awarie", **nowe, bits=[(0, "BRAK_CORE", "Brak łączności z CORE", ""), (1, "MAGISTRALA", "Usterka magistrali alarmowej", ""), (2, "MANIPULATOR", "Brak manipulatora", ""),
-    (3, "EKSPANDER", "Brak ekspandera", ""), (4, "GSM", "Awaria lub brak modułu GSM", ""), (5, "GSM_ZAGLUSZANIE", "Zagłuszanie sieci GSM", ""), (6, "SYRENA", "Usterka syreny", ""),
-    (7, "ZASILANIE_CZUJEK", "Usterka zasilania czujek", ""), (8, "PRZECIAZENIE_12V", "Suma prądów ponad 2,5 A", ""), (9, "ZWORKA_NAPIECIA", "Napięcie niezgodne z nastawą 12 / 24 V", ""), (10, "PAMIEC", "Błąd pamięci nastaw lub dziennika", ""), (11, "CZAS", "Czas nieustawiony", "")])
-w(d, "Obraz", 1014, "PAMIEC_STREF", "Strefy z alarmem w pamięci", war="bit 0 = strefa 1", **nowe)
-w(d, "Obraz", 1015, "DZIENNIK_OSTATNI", "Numer ostatniego zdarzenia w dzienniku", uw="Zmiana numeru mówi sterownikowi, że jest nowe zdarzenie. Przewija się przy 65535.", **nowe)
+w(d, "Obraz", 1000, "STAN", "Słowo stanu modułu", **k1, bits=[(0, "GOTOWY", "Gotowy", ""), (1, "NASTAWY_OK", "Nastawy przyjęte", "Device.<karta>.SettingsOk"), (2, "WATCHDOG_OK", "Watchdog w porządku", ""),
+    (3, "UTRATA_LACZNOSCI", "Brak łączności z CORE", "Device.<karta>.LinkLossState"), (6, "ZASILANIE", "Zasilanie poza normą", ""), (7, "USTERKA_WEWY", "Usterka linii lub wyjść", "")])
+w(d, "Obraz", 1001, "CRC_NASTAW", "CRC-16 przyjętych nastaw", **k1)
+w(d, "Obraz", 1002, "CZAS_PRACY", "Czas od włączenia", jedn="s", uw="Przewija się przy 65535.", **k1)
+w(d, "Obraz", M.IMAGE_SEC_SYSTEM_STATE, "SYSTEM", "Stan całej centrali", war="0 rozbrojona, 1 uzbrojona, 2 czas na wejście, 3 czas na wyjście, 4 alarm", tag="Security.Module.<karta>.SystemState", **k1)
+w(d, "Obraz", M.IMAGE_SEC_ALARM_FLAGS, "ALARMY", "Alarmy i pamięć", **k1, uw="Bity 7-12 nowe. Alarmem jest tylko: 0, 1, 2, 7, 8, 9.", bits=[(0, "WLAMANIE", "Włamanie", ""), (1, "SABOTAZ", "Sabotaż", ""), (2, "TECHNICZNY", "Alarm techniczny", ""), (3, "PAMIEC", "Alarm w pamięci", ""),
+    (4, "USTERKA_LINII", "Usterka linii", ""), (5, "PRZECIAZENIE_12V", "Suma prądów ponad 2,5 A", ""), (6, "TEST", "Trwa test linii", ""), (7, "NAPAD", "Napad lub kod pod przymusem", ""), (8, "POZAR", "Pożar", ""), (9, "ZALANIE", "Zalanie", ""),
+    (10, "SYGNALIZATOR", "Usterka sygnalizatora", ""), (11, "ZASILANIE", "Usterka zasilania czujek lub modułu", ""), (12, "NASTAWY", "Utracone nastawy", "")])
+for cz, ile, od in ((0, 16, 1), (1, 8, 17)):
+    w(d, "Obraz", M.IMAGE_SEC_BYPASS_LOW + cz, f"LINIE_ZABLOKOWANE_{cz+1}", f"Linie {od}-{od+ile-1}: zablokowana", **k1, bits=[(i, f"L{od+i}", f"Linia {od+i}: zablokowana", "") for i in range(ile)])
+w(d, "Obraz", M.IMAGE_SEC_WARMUP_REMAINING, "ROZRUCH_ZOSTALO", "Ile jeszcze trwa rozruch czujek", jedn="s", **k1)
+for n in range(1, LIN + 1):
+    w(d, "Obraz", M.IMAGE_SEC_LINE_STATE_BASE + n - 1, f"LINIA{n}_STAN", f"Linia {n}: stan", war="0 spokój, 1 naruszenie, 2 sabotaż, 3 zwarcie, 4 przerwa, 5 nieokreślony", kan=n, **k1)
+SY = "0 w porządku, 1 przerwa, 2 zwarcie, 3 przeciążenie"
+for i, o in enumerate(WYJ[4:7]):
+    w(d, "Obraz", M.IMAGE_SEC_SOUNDER_STATUS_BASE + i, f"SYGN{i+1}_STAN", "Stan wyjścia: " + o, war=SY, kan=i + 5, **k1)
+for i, o in enumerate(WYJ[:4]):
+    w(d, "Obraz", M.IMAGE_SEC_DETECTOR_SUPPLY_BASE + i, f"ZASCZ{i+1}_STAN", "Stan wyjścia: " + o, war=SY, kan=i + 1, **k1)
+for i in range(2):
+    w(d, "Obraz", M.IMAGE_SEC_RELAY_BASE + i, f"PRZEKAZNIK{i+1}_STAN", f"Przekaźnik {i+1}: stan", war="0 / 1", kan=i + 8, **k1)
+w(d, "Stan rozszerzony", 1400, "WYJSCIA", "Które wyjścia są załączone", **nowe, bits=[(i, f"WY{i+1}", "Załączone: " + o, "") for i, o in enumerate(WYJ)])
+w(d, "Stan rozszerzony", 1401, "AWARIE", "Awarie", **nowe, bits=[(0, "BRAK_CORE", "Brak łączności z CORE", ""), (1, "MAGISTRALA", "Usterka magistrali alarmowej", ""), (2, "MANIPULATOR", "Brak manipulatora", ""),
+    (3, "EKSPANDER", "Brak ekspandera", ""), (4, "GSM", "Awaria lub brak modułu GSM", ""), (5, "GSM_ZAGLUSZANIE", "Zagłuszanie sieci GSM", ""), (6, "SYRENA", "Usterka syreny", ""), (7, "ZASILANIE_CZUJEK", "Usterka zasilania czujek", ""),
+    (8, "BLOKADA_KODU", "Blokada po złych kodach", ""), (9, "ZWORKA_NAPIECIA", "Napięcie niezgodne z nastawą 12 / 24 V", ""), (10, "PAMIEC", "Błąd pamięci nastaw lub dziennika", ""), (11, "CZAS", "Czas nieustawiony", "")])
+w(d, "Stan rozszerzony", 1402, "PAMIEC_STREF", "Strefy z alarmem w pamięci", war="bit 0 = strefa 1", **nowe)
+w(d, "Stan rozszerzony", 1403, "DZIENNIK_OSTATNI", "Numer ostatniego zdarzenia w dzienniku", uw="Zmiana numeru mówi sterownikowi, że jest nowe zdarzenie. Przewija się przy 65535.", **nowe)
 SST = "0 nieużywana, 1 rozbrojona, 2 czas na wyjście, 3 uzbrojona, 4 uzbrojona nocnie, 5 czas na wejście, 6 alarm, 7 sabotaż"
 for n in range(1, STREF + 1):
-    w(d, "Obraz", 1015 + n, f"STREFA{n}_STAN", f"Strefa {n}: stan", war=SST, kan=n, **nowe)
+    w(d, "Stan rozszerzony", 1403 + n, f"STREFA{n}_STAN", f"Strefa {n}: stan", war=SST, kan=n, **nowe)
 for n in range(1, LIN + 1):
-    w(d, "Linie szczegółowo", 1039 + n, f"LINIA{n}_STAN", f"Linia {n}: stan", war="0 spokój, 1 naruszenie, 2 sabotaż: przerwa, 3 sabotaż: zwarcie, 4 błąd rezystora, 5 zablokowana, 6 wyłączona", kan=n, jak="co kilka sekund")
-for n in range(1, LIN + 1):
-    w(d, "Linie szczegółowo", 1069 + n, f"LINIA{n}_POZIOM", f"Linia {n}: napięcie względem zasilania linii", jedn="%", mn=0.1, war="progi 17 / 42 / 75 %", kan=n, jak="na żądanie", uw="Do uruchomienia i szukania złych rezystorów.")
+    w(d, "Linie szczegółowo", 1429 + n, f"LINIA{n}_POZIOM", f"Linia {n}: napięcie względem zasilania linii", jedn="%", mn=0.1, war="progi 17 / 42 / 75 %", kan=n, jak="na żądanie", uw="Do uruchomienia i szukania złych rezystorów.")
 for i, o in enumerate(WYJ[:7]):
-    w(d, "Wyjścia", 1100 + i, f"WY{i+1}_PRAD", "Prąd: " + o, jedn="mA", war="do 500 mA" if i < 4 else "do 1000 mA", kan=i + 1, jak="co kilka sekund")
+    w(d, "Wyjścia", 1460 + i, f"WY{i+1}_PRAD", "Prąd: " + o, jedn="mA", war="do 500 mA" if i < 4 else "do 1000 mA", kan=i + 1, jak="co kilka sekund")
 for i, o in enumerate(WYJ[4:7]):
-    w(d, "Wyjścia", 1107 + i, f"WY{i+5}_NAPIECIE", "Napięcie na zacisku: " + o, jedn="V", mn=0.001, kan=i + 5, jak="co kilka sekund", uw="Przy wyłączonym wyjściu: ok. 18 % dobrze, ponad 75 % przerwa, ok. 0 zwarcie.")
-napiecia(d, NOWY)
+    w(d, "Wyjścia", 1467 + i, f"WY{i+5}_NAPIECIE", "Napięcie na zacisku: " + o, jedn="V", mn=0.001, kan=i + 5, jak="co kilka sekund", uw="Przy wyłączonym wyjściu: ok. 18 % dobrze, ponad 75 % przerwa, ok. 0 zwarcie.")
+napiecia(d, KOD)
 for a_, s, o in ((704, "V_CZUJKI", "Napięcie czujek (12 lub 24 V)"), (705, "V_SYRENY", "Napięcie syren (12 lub 24 V)"), (706, "V_LIN", "Napięcie zasilania linii")):
     w(d, "Napięcia", a_, s, o, jedn="V", mn=0.001, jak="co kilka sekund")
 w(d, "Napięcia", 707, "I_SUMA", "Suma prądów wyjść", jedn="mA", war="do 2500 mA", jak="co kilka sekund")
-rgb(d, NOWY)
-w(d, "Ostatni alarm", 1110, "ALARM_RODZAJ", "Rodzaj ostatniego alarmu", war="0 brak, 1 włamanie, 2 sabotaż, 3 pożar, 4 zalanie, 5 napad / przymus, 6 awaria")
-w(d, "Ostatni alarm", 1111, "ALARM_LINIA", "Linia, która wywołała alarm", war="0 = nie linia")
-w(d, "Ostatni alarm", 1112, "ALARM_STREFA", "Strefa ostatniego alarmu")
-w(d, "Ostatni alarm", 1113, "ALARM_CZAS", "Czas alarmu UTC", n=2, typ="uint32", jedn="s")
+rgb(d, KOD); diody_obraz(d, KOD, [f"RGB{n}" for n in range(1, 5)] + [f"linii {n}" for n in range(1, LIN + 1)])
+for n in range(1, LIN + 1):
+    a = M.RGB_SEC_LINE_BASE + M.RGB_STRIDE * (n - 1); q = dict(fc_r=HR, fc_w=HW, jak="przy zmianie", st=KOD, kan=n)
+    w(d, "Diody linii", a, f"DL{n}_TRYB", f"Dioda linii {n}: tryb", war="jak diody RGB", fab="0", **q)
+    w(d, "Diody linii", a + 1, f"DL{n}_RG", f"Dioda linii {n}: czerwony << 8 | zielony", fab="0", **q)
+    w(d, "Diody linii", a + 2, f"DL{n}_BJ", f"Dioda linii {n}: niebieski << 8 | jasność", fab="0", **q)
+    w(d, "Diody linii", a + 3, f"DL{n}_OKRES", f"Dioda linii {n}: okres efektu", jedn="ms", fab="0", **q)
+    w(d, "Diody linii", a + 4, f"DL{n}_LED_STAN", f"Dioda linii {n}: stan", war="0 w porządku, 1 zgaszona przez watchdog, 2 błąd", st=KOD, kan=n)
+w(d, "Ostatni alarm", 1480, "ALARM_RODZAJ", "Rodzaj ostatniego alarmu", war="0 brak, 1 włamanie, 2 sabotaż, 3 pożar, 4 zalanie, 5 napad / przymus, 6 awaria")
+w(d, "Ostatni alarm", 1481, "ALARM_LINIA", "Linia, która wywołała alarm", war="0 = nie linia")
+w(d, "Ostatni alarm", 1482, "ALARM_STREFA", "Strefa ostatniego alarmu")
+w(d, "Ostatni alarm", 1483, "ALARM_CZAS", "Czas alarmu UTC", n=2, typ="uint32", jedn="s")
 UM = "Protokół magistrali alarmowej i te urządzenia jeszcze nie istnieją."
-w(d, "Magistrala alarmowa", 1120, "MAG_OBECNE", "Obecne urządzenia (pozycje 1-8 z nastaw)", war="bit 0 = pozycja 1", jak="co kilka sekund", uw=UM)
-w(d, "Magistrala alarmowa", 1121, "MAG_SABOTAZ", "Sabotaż obudowy urządzeń", war="bit 0 = pozycja 1", jak="co kilka sekund", uw=UM)
-w(d, "Magistrala alarmowa", 1122, "MAG_BLEDY", "Licznik błędów magistrali", jak="co kilka sekund", uw=UM)
-w(d, "Moduł GSM", 1130, "GSM_STAN", "Stan modułu GSM", war="0 brak, 1 start, 2 szuka sieci, 3 zalogowany, 4 roaming, 5 brak karty SIM, 6 błąd PIN, 7 zagłuszanie", jak="co kilka sekund", uw=UM)
-w(d, "Moduł GSM", 1131, "GSM_SYGNAL", "Siła sygnału", typ="int16", jedn="dBm", jak="co kilka sekund", uw=UM)
-w(d, "Moduł GSM", 1132, "GSM_KOLEJKA", "Liczba wiadomości czekających na wysłanie", jak="co kilka sekund", uw=UM)
-w(d, "Moduł GSM", 1133, "GSM_WYNIK", "Wynik ostatniej wysyłki", war="0 brak, 1 wysłano, 2 błąd", jak="co kilka sekund", uw=UM)
-w(d, "Moduł GSM", 1134, "GSM_TEST_CZAS", "Czas ostatniego udanego testu UTC", n=2, typ="uint32", jedn="s", uw=UM)
-w(d, "Dziennik", 1200, "DZ_NAJSTARSZY", "Numer najstarszego zdarzenia w pamięci")
-w(d, "Dziennik", 1201, "DZ_ILE", "Liczba zdarzeń w pamięci")
-w(d, "Dziennik", 1210, "DZ_WYBOR", "Numer zdarzenia do odczytu", fc_r=HR, fc_w="FC6", uw="Najpierw zapis numeru, potem odczyt 1220-1227.")
-for a_, s, o, k_ in ((1220, "DZ_NUMER", "Wybrane zdarzenie: numer", {}), (1221, "DZ_CZAS", "Wybrane zdarzenie: czas UTC", dict(n=2, typ="uint32", jedn="s")),
-        (1223, "DZ_KOD", "Wybrane zdarzenie: rodzaj", dict(war="1 alarm, 2 koniec alarmu, 3 sabotaż, 4 uzbrojenie, 5 rozbrojenie, 6 zły kod, 7 blokada kodu, 8 blokada linii, 9 awaria, 10 koniec awarii, 11 start modułu, 12 zmiana nastaw, 13 test")),
-        (1224, "DZ_ZRODLO", "Wybrane zdarzenie: skąd", dict(war="1 linia, 2 strefa, 3 manipulator, 4 CORE, 5 stacyjka, 6 GSM, 7 moduł")),
-        (1225, "DZ_NUMER_ZRODLA", "Wybrane zdarzenie: numer linii, strefy lub urządzenia", {}), (1226, "DZ_UZYTKOWNIK", "Wybrane zdarzenie: numer użytkownika", dict(war="0 = brak")),
-        (1227, "DZ_CRC", "Wybrane zdarzenie: CRC-16 rejestrów 1220-1226", {})):
+w(d, "Magistrala alarmowa", 1490, "MAG_OBECNE", "Obecne urządzenia (pozycje 1-8 z nastaw)", war="bit 0 = pozycja 1", jak="co kilka sekund", uw=UM)
+w(d, "Magistrala alarmowa", 1491, "MAG_SABOTAZ", "Sabotaż obudowy urządzeń", war="bit 0 = pozycja 1", jak="co kilka sekund", uw=UM)
+w(d, "Magistrala alarmowa", 1492, "MAG_BLEDY", "Licznik błędów magistrali", jak="co kilka sekund", uw=UM)
+w(d, "Moduł GSM", 1500, "GSM_STAN", "Stan modułu GSM", war="0 brak, 1 start, 2 szuka sieci, 3 zalogowany, 4 roaming, 5 brak karty SIM, 6 błąd PIN, 7 zagłuszanie", jak="co kilka sekund", uw=UM)
+w(d, "Moduł GSM", 1501, "GSM_SYGNAL", "Siła sygnału", typ="int16", jedn="dBm", jak="co kilka sekund", uw=UM)
+w(d, "Moduł GSM", 1502, "GSM_KOLEJKA", "Liczba wiadomości czekających na wysłanie", jak="co kilka sekund", uw=UM)
+w(d, "Moduł GSM", 1503, "GSM_WYNIK", "Wynik ostatniej wysyłki", war="0 brak, 1 wysłano, 2 błąd", jak="co kilka sekund", uw=UM)
+w(d, "Moduł GSM", 1504, "GSM_TEST_CZAS", "Czas ostatniego udanego testu UTC", n=2, typ="uint32", jedn="s", uw=UM)
+w(d, "Dziennik", 1600, "DZ_NAJSTARSZY", "Numer najstarszego zdarzenia w pamięci")
+w(d, "Dziennik", 1601, "DZ_ILE", "Liczba zdarzeń w pamięci")
+w(d, "Dziennik", 1610, "DZ_WYBOR", "Numer zdarzenia do odczytu", fc_r=HR, fc_w="FC6", uw="Najpierw zapis numeru, potem odczyt 1620-1627.")
+for a_, s, o, k_ in ((1620, "DZ_NUMER", "Wybrane zdarzenie: numer", {}), (1621, "DZ_CZAS", "Wybrane zdarzenie: czas UTC", dict(n=2, typ="uint32", jedn="s")),
+        (1623, "DZ_KOD", "Wybrane zdarzenie: rodzaj", dict(war="1 alarm, 2 koniec alarmu, 3 sabotaż, 4 uzbrojenie, 5 rozbrojenie, 6 zły kod, 7 blokada kodu, 8 blokada linii, 9 awaria, 10 koniec awarii, 11 start modułu, 12 zmiana nastaw, 13 test")),
+        (1624, "DZ_ZRODLO", "Wybrane zdarzenie: skąd", dict(war="1 linia, 2 strefa, 3 manipulator, 4 CORE, 5 stacyjka, 6 GSM, 7 moduł")),
+        (1625, "DZ_NUMER_ZRODLA", "Wybrane zdarzenie: numer linii, strefy lub urządzenia", {}), (1626, "DZ_UZYTKOWNIK", "Wybrane zdarzenie: numer użytkownika", dict(war="0 = brak")),
+        (1627, "DZ_CRC", "Wybrane zdarzenie: CRC-16 rejestrów 1620-1626", {})):
     w(d, "Dziennik", a_, s, o, **k_)
-UP = "Zapisać 620-630 jednym FC16. Kod nie idzie magistralą jawnie."
-w(d, "Uzbrajanie", 610, "LOSOWA", "Jednorazowa liczba losowa do podpisania polecenia", n=4, typ="uint64", uw="Ważna 30 s i tylko na jedno polecenie. Każdy odczyt daje nową.")
-w(d, "Uzbrajanie", 620, "POL_KOD", "Polecenie", fc_r="", fc_w="FC16", war="1 uzbrój, 2 uzbrój nocnie, 3 rozbrój, 4 kasuj pamięć alarmu, 5 wycisz, 6 zablokuj linię, 7 odblokuj linię, 8 test syren, 9 skasuj sabotaż", uw=UP)
-w(d, "Uzbrajanie", 621, "POL_ARGUMENT", "Maska stref, a przy 6 i 7 numer linii", fc_r="", fc_w="FC16", war="bit 0 = strefa 1", uw=UP)
-w(d, "Uzbrajanie", 622, "POL_UZYTKOWNIK", "Numer użytkownika", fc_r="", fc_w="FC16", war="1-32", uw=UP)
-w(d, "Uzbrajanie", 623, "POL_PODPIS", "Podpis polecenia, 128 bitów", fc_r="", fc_w="FC16", n=8, typ="bajty", uw="HMAC-SHA-256 skrócony do 128 bitów z klucza modułu, liczby losowej, polecenia, argumentu, użytkownika i kodu. Klucz ustawia serwis przez SWD.")
-w(d, "Uzbrajanie", 640, "POL_WYNIK", "Wynik ostatniego polecenia", war="0 brak, 1 wykonano, 2 zły kod lub podpis, 3 blokada po złych kodach, 4 strefa niegotowa, 5 liczba losowa wygasła, 6 brak uprawnień, 7 złe polecenie", jak="po poleceniu")
+q = dict(fc_r=HR, fc_w="FC16", jak="na polecenie", st=KOD)
+w(d, "Uzbrajanie", M.COMMAND_SEC_CODE, "POL_KOD", "Polecenie", war="1 uzbrój, 2 uzbrój nocnie, 3 rozbrój, 4 zablokuj linię, 5 odblokuj linię, 6 początek testu, 7 koniec testu, 8 wycisz, 9 kasuj pamięć alarmu", uw="Zapisać 400-402 jednym FC16.", **q)
+w(d, "Uzbrajanie", M.COMMAND_SEC_ARGUMENT, "POL_ARGUMENT", "Numer strefy albo linii", war="0 = cała centrala", **q)
+w(d, "Uzbrajanie", M.COMMAND_SEC_SEQUENCE, "POL_NUMER", "Numer polecenia: moduł wykonuje je, gdy numer się zmieni", uw="Po starcie CORE musi odczytać ten rejestr i liczyć dalej. Licząc od zera, może trafić w ten sam numer i polecenie przepadnie.", **q)
+w(d, "Uzbrajanie", M.COMMAND_SEC_RESULT, "POL_WYNIK", "Wynik polecenia z rejestru 402", fc_r=HR, war="0 czeka, 1 przyjęte, 2 niegotowe, 3 nieznane, 4 odmowa na miejscu, 5 zły podpis, 6 brak uprawnień, 7 blokada po złych kodach", jak="po poleceniu", st=KOD, uw="Wyniki 5-7 nowe.")
+UP = "Dotyczy rozbrojenia, blokady linii i kasowania pamięci. Wymaga decyzji Waldka."
+w(d, "Podpis polecenia", 610, "LOSOWA", "Jednorazowa liczba losowa do podpisu", n=4, typ="uint64", uw="Ważna 30 s i na jedno polecenie. Każdy odczyt daje nową. " + UP)
+w(d, "Podpis polecenia", 620, "POL_UZYTKOWNIK", "Numer użytkownika", fc_r="", fc_w="FC16", war="1-32", uw="Zapisać 620-628 przed 400-402. " + UP)
+w(d, "Podpis polecenia", 621, "POL_PODPIS", "Podpis polecenia, 128 bitów", fc_r="", fc_w="FC16", n=8, typ="bajty", uw="HMAC-SHA-256 skrócony do 128 bitów z: klucz modułu; liczba losowa, polecenie, argument, numer polecenia, użytkownik. Klucz ustawia serwis przez SWD.")
 w(d, "Uzbrajanie", 641, "POL_NIEGOTOWE_1", "Linie 1-16, które blokują uzbrojenie", war="bit 0 = linia 1", jak="po poleceniu")
 w(d, "Uzbrajanie", 642, "POL_NIEGOTOWE_2", "Linie 17-24, które blokują uzbrojenie", war="bit 0 = linia 17", jak="po poleceniu")
 w(d, "Uzbrajanie", 643, "BLOKADA_KODU_S", "Ile jeszcze trwa blokada po złych kodach", jedn="s", jak="po poleceniu")
 ns = dict(fc_r=HR, fc_w="FC16", jak="gdy CRC się różni")
-w(d, "Nastawy modułu", 300, "NAST_WERSJA", "Wersja układu nastaw", war="1", fab="1", **ns)
-w(d, "Nastawy modułu", 301, "UTRATA_CZAS", "Czas do uznania łączności z CORE za utraconą", jedn="s", mn=0.1, war="0 = wyłączone", fab="50 (5 s)", uw="Nigdy nie rozbraja.", **ns)
-zatwierdz(d, NOWY, "CRC z 300-301, 2000-2191, 2200-2327, 2340-2393, 2400-2411, 2500-3139, 3200-3327, 3400-3499, 3500-3531. Przy uzbrojonej strefie moduł odmawia.")
+kz = dict(ns, st=KOD)
+w(d, "Nastawy modułu", 300, "NAST_WERSJA", "Wersja układu nastaw", war="1", fab="1", **kz)
+w(d, "Nastawy modułu", 301, "UTRATA_CZAS", "Czas do uznania łączności z CORE za utraconą", jedn="s", mn=0.1, war="0 = wyłączone", fab="50 (5 s)", uw="Nigdy nie rozbraja.", **kz)
+for a in (302, 303):
+    w(d, "Nastawy modułu", a, f"REZERWA_{a}", "Rezerwa", war="0", fab="0", **kz)
+for n in range(1, LIN + 1):
+    w(d, "Nastawy linii", M.SETTINGS_SEC_LINE_TYPE_BASE + n - 1, f"LINIA{n}_TYP", f"Linia {n}: typ", war="0 NC, 1 NO, 2 EOL, 3 2EOL", fab="0", kan=n, **kz)
+for n in range(1, LIN + 1):
+    w(d, "Nastawy linii", M.SETTINGS_SEC_LINE_ZONE_BASE + n - 1, f"LINIA{n}_STREFA", f"Linia {n}: numer strefy", war="0 = bez strefy, 1-16", fab="0", kan=n, **kz)
+for n in range(1, 5):
+    w(d, "Nastawy wyjść", M.SETTINGS_SEC_DETECTOR_SUPPLY_BASE + n - 1, f"CZUJKI{n}_ZAL", f"Zasilanie czujek {n}: załączone", war="0 / 1", kan=n, **kz)
+for n in range(1, 4):
+    w(d, "Nastawy wyjść", M.SETTINGS_SEC_SOUNDER_BASE + n - 1, f"SYGN{n}_ZAL", f"Zezwolenie: {WYJ[3+n]}", war="0 / 1", kan=n + 4, **kz)
+w(d, "Nastawy ogólne", M.SETTINGS_SEC_DETECTOR_WARMUP, "ROZRUCH", "Rozruch czujek po włączeniu zasilania", jedn="s", fab="60", **kz)
+w(d, "Nastawy ogólne", M.SETTINGS_SEC_RESERVED_396, "REZERWA_396", "Rezerwa", war="0", fab="0", **kz)
+zatwierdz(d, KOD, "Układ 1 (dziś): CRC z 300-303, 340-387, 388-396. Układ 2: dochodzą 2000-2191, 2200-2327, 2340-2393, 2400-2411, 2500-3139, 3200-3327, 3400-3499, 3500-3531. Przy uzbrojonej strefie moduł odmawia.")
 FUN = "0 tylko automatyka, 1 natychmiastowa, 2 opóźniona (wejście), 3 podążająca, 4 całodobowa, 5 sabotażowa, 6 pożar, 7 zalanie, 8 napad, 9 stacyjka chwilowa, 10 stacyjka stała"
 for n in range(1, LIN + 1):
     b = 2000 + 8 * (n - 1)
-    for i, (s, o, k_) in enumerate((("TYP", "typ", dict(war="0 wyłączona, 1 NC, 2 NO, 3 EOL, 4 2EOL", fab="0")), ("FUNKCJA", "funkcja", dict(war=FUN, fab="0")), ("STREFY", "strefy, do których należy", dict(war="bit 0 = strefa 1", fab="0")),
+    for i, (s, o, k_) in enumerate((("UZYWANA", "używana", dict(war="0 / 1", fab="0")), ("FUNKCJA", "funkcja", dict(war=FUN, fab="0")), ("STREFY_DOD", "dodatkowe strefy", dict(war="bit 0 = strefa 1", fab="0", uw="Strefa podstawowa jest w 364-387.")),
             ("FILTR", "najkrótsze naruszenie", dict(jedn="ms", fab="300")), ("OPCJE", "opcje", dict(war="bit 0 aktywna nocą, 1 wolno blokować, 2 gong, 3 uzbrajać mimo naruszenia", fab="0")),
             ("AUTOBLOKADA", "liczba alarmów, po której linia blokuje się sama", dict(war="0 = nigdy", fab="0")), ("ZASILANIE", "wyjście, z którego jest zasilana czujka", dict(war="0 = inne, 1-4", fab="0", uw="Naruszenie nie liczy się podczas rozruchu tego wyjścia.")),
             ("REZERWA", "rezerwa", dict(war="0", fab="0")))):
@@ -270,7 +312,7 @@ for n in range(1, LIN + 1):
 for n in range(1, STREF + 1):
     b = 2200 + 8 * (n - 1)
     for i, (s, o, k_) in enumerate((("WYJSCIE", "czas na wyjście", dict(jedn="s", fab="60")), ("WEJSCIE", "czas na wejście", dict(jedn="s", fab="30")), ("ALARM_CZAS", "czas trwania alarmu", dict(jedn="s", fab="180")),
-            ("SYGNALIZATORY", "wyjścia załączane alarmem", dict(war="bit 0 = wyjście 1 (kolejność jak w 1011)", fab="0")), ("SYGN_NOC", "wyjścia załączane alarmem w trybie nocnym", dict(war="jak wyżej", fab="0")),
+            ("SYGNALIZATORY", "wyjścia załączane alarmem", dict(war="bit 0 = wyjście 1 (kolejność jak w 1400)", fab="0")), ("SYGN_NOC", "wyjścia załączane alarmem w trybie nocnym", dict(war="jak wyżej", fab="0")),
             ("OPCJE", "opcje", dict(war="bit 0 używana, 1 uzbrajanie bez kodu, 2 zdalne uzbrajanie, 3 zdalne rozbrajanie", fab="0")), ("REZERWA1", "rezerwa", dict(war="0", fab="0")), ("REZERWA2", "rezerwa", dict(war="0", fab="0")))):
         w(d, "Nastawy stref", b + i, f"STREFA{n}_{s}", f"Strefa {n}: {o}", kan=n, **ns, **k_)
 for n, o in enumerate(WYJ, 1):
@@ -279,7 +321,7 @@ for n, o in enumerate(WYJ, 1):
             ("STREFY", "strefy", dict(war="bit 0 = strefa 1", fab="0")), ("CZAS", "czas załączenia", dict(jedn="s", war="0 = dopóki trwa przyczyna", fab="0")), ("ODWROCENIE", "odwrócenie", dict(war="0 / 1", fab="0")),
             ("OPOZNIENIE", "opóźnienie", dict(jedn="s", mn=0.1, fab="0")), ("BEZ_CORE", "stan po utracie CORE", dict(war="0 bez zmian, 1 wyłącz, 2 załącz", fab="0")))):
         w(d, "Nastawy wyjść", b + i, f"WY{n}_{s}", f"Wyjście {n} ({o}): {op}", kan=n, **ns, **k_)
-for i, (s, o, k_) in enumerate((("ZLE_KODY", "Liczba złych kodów do blokady", dict(fab="5")), ("BLOKADA_CZAS", "Czas blokady po złych kodach", dict(jedn="s", fab="90")), ("ROZRUCH", "Rozruch czujek po włączeniu zasilania", dict(jedn="s", fab="60")),
+for i, (s, o, k_) in enumerate((("ZLE_KODY", "Liczba złych kodów do blokady", dict(fab="5")), ("BLOKADA_CZAS", "Czas blokady po złych kodach", dict(jedn="s", fab="90")), ("REZERWA_2", "Rezerwa (rozruch jest w 395)", dict(war="0", fab="0")),
         ("SYRENA_BEZ_CORE", "Syrena po awarii CORE", dict(war="0 nie, 1 tylko gdy uzbrojony", fab="0")), ("SYRENA_BEZ_CORE_CZAS", "Zwłoka syreny po awarii CORE", dict(jedn="s", fab="60")), ("NAPIECIE_CZUJEK", "Oczekiwane napięcie czujek", dict(jedn="V", war="12 lub 24", fab="12", uw="Tylko kontrola: napięcie ustawia zworka J601.")),
         ("NAPIECIE_SYREN", "Oczekiwane napięcie syren", dict(jedn="V", war="12 lub 24", fab="12", uw="Tylko kontrola: napięcie ustawia zworka J602.")), ("GSM_TEST", "Co ile test łączności GSM", dict(jedn="h", war="0 = nigdy", fab="24")),
         ("PROG_1", "Próg linii: zwarcie / spokój", dict(jedn="%", mn=0.1, fab="170")), ("PROG_2", "Próg linii: spokój / naruszenie", dict(jedn="%", mn=0.1, fab="420")), ("PROG_3", "Próg linii: naruszenie / przerwa", dict(jedn="%", mn=0.1, fab="750")), ("REZERWA", "Rezerwa", dict(war="0", fab="0")))):
@@ -308,7 +350,7 @@ czas(d); diag(d, NOWY, UD)
 
 # ---------------------------------------------------------------- EPM
 d = EPM
-ident(d, 3, "3 = C", 0, 3, 0, NOWY, uw_typ="Nowy kod typu: dopisać do katalogu modułów.")
+ident(d, 4, "4 = D", 0, 0, 0, NOWY, uw_typ="Nowy kod typu: dopisać do katalogu modułów.")
 UZ = "U1, przed stycznikiem głównym."
 for i, f in enumerate(("L1", "L2", "L3")):
     w(d, "Zasilanie (stary blok)", i, "POWER_U" + f, "Napięcie fazowe " + f, jedn="V", mn=0.1, tag=f"<karta>.U{f}.RMS", jak="co obieg", st=KOD, uw=UZ)
@@ -319,8 +361,8 @@ for a_ in range(5, 10):
 BP = ["MAINS_OK", "L1_OK", "L2_OK", "L3_OK", "NEUTRAL_OK", "PHASE_SEQUENCE_OK", "BACKUP_AVAILABLE", "BACKUP_ACTIVE", "DC_BUS_OK", "AUX_POWER_OK", "POWER_24V_OK"]
 BO = ["Są wszystkie fazy", "Jest L1", "Jest L2", "Jest L3", "N w porządku", "Kolejność faz w porządku", "Dostępne zasilanie rezerwowe", "Praca z zasilania rezerwowego", "Szyna DC w porządku", "Zasilanie pomocnicze w porządku", "24 V w porządku"]
 w(d, "Zasilanie (stary blok)", B.POWER_STATUS, "POWER_STATUS", "Słowo stanu zasilania", jak="co obieg", st=KOD, bits=[(i, s, BO[i], "PWR." + s) for i, s in enumerate(BP)],
-  uw="EPM rev. C nie ma wejść dla bitów 6-9: zwracać 0.")
-for z_, b, gdzie in ((1, 1000, "przed stycznikiem"), (2, 1020, "za stycznikiem")):
+  uw="EPM rev. D nie ma wejść dla bitów 6-9: zwracać 0.")
+for z_, b, gdzie in ((1, 1100, "przed stycznikiem"), (2, 1120, "za stycznikiem")):
     for i, f in enumerate(("L1", "L2", "L3", "L12", "L23", "L31", "NPE")):
         w(d, "Napięcia sieci", b + i, f"U{z_}_{f}", f"Napięcie {f.replace('NPE', 'N-PE')} {gdzie}", jedn="V", mn=0.1, jak="co obieg", st=DOK, kan=z_)
     w(d, "Napięcia sieci", b + 7, f"U{z_}_F", f"Częstotliwość {gdzie}", jedn="Hz", mn=0.01, jak="co obieg", st=DOK, kan=z_)
@@ -330,27 +372,29 @@ for z_, b, gdzie in ((1, 1000, "przed stycznikiem"), (2, 1020, "za stycznikiem")
         w(d, "Napięcia sieci", b + 10 + i, f"U{z_}_THD_{f}", f"Zniekształcenia THD napięcia {f} {gdzie}", jedn="%", mn=0.1, jak="co kilka sekund", kan=z_)
     for i, f in enumerate(("L1", "L2", "L3")):
         w(d, "Napięcia sieci", b + 13 + i, f"U{z_}_KAT_{f}", f"Kąt napięcia {f} {gdzie}", jedn="°", mn=0.1, war="0-359,9 względem U1 L1", jak="co obieg", kan=z_, uw="Do wykresu wskazowego." + (" 0xFFFF, dopóki nie wyznaczono przesunięcia między miernikami." if z_ == 2 else ""))
-w(d, "Stan EPM", 1040, "STYCZNIK", "Stycznik główny według napięć", war="0 nieznany, 1 załączony, 2 wyłączony, 3 niezgodny z rozkazem, 4 brak fazy", jak="co obieg", st=DOK)
-w(d, "Stan EPM", 1050, "STAN", "Słowo stanu modułu", jak="co obieg", bits=[(0, "GOTOWY", "Gotowy", ""), (1, "NASTAWY_OK", "Nastawy przyjęte", ""), (2, "WATCHDOG_OK", "Watchdog w porządku", ""), (3, "UTRATA_LACZNOSCI", "Brak łączności z CORE", ""),
-    (4, "PROG_AKTYWNY", "Próg prądu w miernikach zezwolony", ""), (5, "POMIAR_OK", "Wszystkie mierniki odpowiadają", ""), (6, "ZASILANIE", "Zasilanie poza normą", ""), (7, "USTERKA_WEWY", "Usterka wyjść lub mierników", ""), (8, "ALARM", "Trwa alarm", ""), (9, "WYLACZENIE", "Wyłączenie w pamięci", "")])
-w(d, "Stan EPM", 1051, "CRC_NASTAW", "CRC-16 przyjętych nastaw", jak="co obieg")
-w(d, "Stan EPM", 1052, "CZAS_PRACY", "Czas od włączenia", jedn="s", jak="co obieg", uw="Przewija się przy 65535.")
-w(d, "Wyłączanie", 1054, "WY_STAN", "Wyjścia wyłączające", jak="co obieg", bits=[(i, f"W{i+1}", f"Podany rozkaz na W{i+1}", "") for i in range(3)] + [(8 + i, f"W{i+1}_PRZERWA", f"W{i+1}: przerwa w obwodzie cewki", "") for i in range(3)], uw="Bez rezystora 2,2 kΩ wolne wyjście stale zgłasza przerwę.")
+w(d, "Stan EPM", 1003, "STYCZNIK", "Stycznik główny według napięć", war="0 nieznany, 1 załączony, 2 wyłączony, 3 niezgodny z rozkazem, 4 brak fazy", jak="co obieg", st=DOK)
+w(d, "Stan EPM", 1000, "STAN", "Słowo stanu modułu", jak="co obieg", bits=[(0, "GOTOWY", "Gotowy", ""), (1, "NASTAWY_OK", "Nastawy przyjęte", ""), (2, "WATCHDOG_OK", "Watchdog w porządku", ""), (3, "UTRATA_LACZNOSCI", "Brak łączności z CORE", ""),
+    (6, "ZASILANIE", "Zasilanie poza normą", ""), (7, "USTERKA_WEWY", "Usterka wyjść lub mierników", ""), (8, "ALARM", "Trwa alarm", ""), (9, "WYLACZENIE", "Wyłączenie w pamięci", ""), (10, "PROG_AKTYWNY", "Próg prądu w miernikach zezwolony", ""), (11, "POMIAR_OK", "Wszystkie mierniki odpowiadają", "")])
+w(d, "Stan EPM", 1001, "CRC_NASTAW", "CRC-16 przyjętych nastaw", jak="co obieg")
+w(d, "Stan EPM", 1002, "CZAS_PRACY", "Czas od włączenia", jedn="s", jak="co obieg", uw="Przewija się przy 65535.")
+w(d, "Wyłączanie", 1004, "WY_STAN", "Wyjścia wyłączające", jak="co obieg", bits=[(i, f"W{i+1}", f"Podany rozkaz na W{i+1}", "") for i in range(3)] + [(3 + i, f"K{i+1}", f"Podany rozkaz na styk K{i+1}", "") for i in range(2)] + [(8 + i, f"W{i+1}_PRZERWA", f"W{i+1}: przerwa w obwodzie cewki", "") for i in range(3)], uw="Bez rezystora 2,2 kΩ wolne wyjście stale zgłasza przerwę. K1, K2: tylko rozkaz, położenia styku i obwodu cewki moduł nie sprawdza.")
 for i in range(3):
-    w(d, "Wyłączanie", 1055 + i, f"W{i+1}_PRAD", f"Prąd wyjścia W{i+1}", jedn="mA", war="do 2500 mA", kan=i + 1, jak="co kilka sekund", uw="Mierzony, gdy wyjście jest załączone.")
-w(d, "Wyłączanie", 1058, "TRIP_NAPIECIE", "Napięcie na zacisku TRIP+", jedn="V", mn=0.001, war="do 28 V", jak="co kilka sekund")
-w(d, "Wyłączanie", 1059, "PROGI_STAN", "Mierniki, w których przekroczony jest próg prądu", jak="co obieg", bits=maska(4, "OC", "Próg przekroczony, miernik"))
-w(d, "Wyłączanie", 1060, "PROGI_ZEZWOLENIA", "Zezwolenia progu: który miernik wyłącza które wyjście", jak="co kilka sekund", bits=[(4 * j + k, f"EN{j+1}{k+1}", f"Miernik {k+1} może wyłączyć W{j+1}", "") for j in range(3) for k in range(4)], uw="Zanik zasilania kasuje je sprzętowo.")
-w(d, "Wyłączanie", 1061, "OST_FUNKCJA", "Ostatnie wyłączenie: funkcja", war="0 brak, 1-10 jak funkcje nadzoru")
-w(d, "Wyłączanie", 1062, "OST_PUNKT", "Ostatnie wyłączenie: punkt prądowy", war="1 szyny, 2 MH, 3 WF, 4 EG")
-w(d, "Wyłączanie", 1063, "OST_CZAS", "Ostatnie wyłączenie: czas UTC", n=2, typ="uint32", jedn="s")
-w(d, "Wyłączanie", 1065, "WYLACZENIA_ILE", "Liczba wyłączeń")
-w(d, "Stan EPM", 1066, "USTERKI", "Usterki modułu", jak="co kilka sekund", bits=[(0, "WYJSCIA", "Usterka klucza wyjść", ""), (1, "ZAS_FRONTU", "Zwarcie 5 V na froncie", "")] + [(2 + i, f"MIERNIK{i+1}", f"Miernik {i+1} nie odpowiada", "") for i in range(4)] + [(6, "WZORZEC", "Nastawy miernika różne od wzorca", ""), (7, "ZEROWANIE", "Zezwolenia skasowane przez zanik zasilania", ""), (8, "ZEGAR", "Czas nieustawiony", ""), (9, "KARTA_SD", "Brak karty microSD lub błąd zapisu", "")])
-PKT = {1: "szyny główne", 2: "odpływ MH", 3: "odpływ WF", 4: "obwody EG"}
+    w(d, "Wyłączanie", 1013 + i, f"W{i+1}_PRAD", f"Prąd wyjścia W{i+1}", jedn="mA", war="do 2500 mA", kan=i + 1, jak="co kilka sekund", uw="Mierzony, gdy wyjście jest załączone.")
+w(d, "Wyłączanie", 1016, "TRIP_NAPIECIE", "Napięcie na zacisku TRIP+", jedn="V", mn=0.001, war="do 28 V", jak="co kilka sekund")
+w(d, "Wyłączanie", 1005, "PROGI_STAN", "Mierniki, w których przekroczony jest próg prądu", jak="co obieg", bits=maska(3, "OC", "Próg przekroczony, miernik"))
+w(d, "Wyłączanie", 1006, "PROGI_ZEZWOLENIA", "Zezwolenia progu: który miernik wyłącza które wyjście", jak="co kilka sekund", bits=[(4 * j + k, f"EN{j+1}{k+1}", f"Miernik {k+1} może wyłączyć W{j+1}", "") for j in range(3) for k in range(3)] + [(3, "ENK1", "Próg, który wyłącza W1, zamyka też styk K1", ""), (7, "ENK2", "Próg, który wyłącza W2, zamyka też styk K2", "")], uw="Zanik zasilania kasuje je sprzętowo.")
+w(d, "Wyłączanie", 1008, "OST_FUNKCJA", "Ostatnie wyłączenie: funkcja", war="0 brak, 1-10 jak funkcje nadzoru")
+w(d, "Wyłączanie", 1009, "OST_PUNKT", "Ostatnie wyłączenie: punkt prądowy", war="1 szyny, 2 MH, 3 WF")
+w(d, "Wyłączanie", 1010, "OST_CZAS", "Ostatnie wyłączenie: czas UTC", n=2, typ="uint32", jedn="s")
+w(d, "Wyłączanie", 1012, "WYLACZENIA_ILE", "Liczba wyłączeń")
+w(d, "Stan EPM", 1007, "USTERKI", "Usterki modułu", jak="co kilka sekund", bits=[(0, "WYJSCIA", "Usterka klucza wyjść", ""), (1, "ZAS_FRONTU", "Zwarcie 5 V na froncie", "")] + [(2 + i, f"MIERNIK{i+1}", f"Miernik {i+1} nie odpowiada", "") for i in range(3)] + [(6, "WZORZEC", "Nastawy miernika różne od wzorca", ""), (7, "ZEROWANIE", "Zezwolenia skasowane przez zanik zasilania", ""), (8, "ZEGAR", "Czas nieustawiony", ""), (9, "KARTA_SD", "Brak karty microSD lub błąd zapisu", "")])
+for a in (1017, 1018, 1019):
+    w(d, "Stan EPM", a, f"REZERWA_{a}", "Rezerwa", war="0", jak="co obieg")
+PKT = {1: "szyny główne", 2: "odpływ MH", 3: "odpływ WF"}
 AL = ["przeciążenie", "próg prądu w mierniku", "podnapięcie", "nadnapięcie", "brak fazy", "asymetria", "moc zwrotna", "bilans", "utrata wiarygodności pomiaru", "brak przekładnika"]
 AS = ["PRZECIAZENIE", "PROG_MIERNIKA", "PODNAPIECIE", "NADNAPIECIE", "BRAK_FAZY", "ASYMETRIA", "MOC_ZWROTNA", "BILANS", "WIARYGODNOSC", "BRAK_PRZEKLADNIKA"]
-for k in range(1, 5):
-    b = 1100 + 100 * (k - 1); p = f"P{k}_"; g = f"Punkt {k}: {PKT[k]}"
+for k in range(1, 4):
+    b = 1400 + 100 * (k - 1); p = f"P{k}_"; g = f"Punkt {k}: {PKT[k]}"
     def e(o_, s, op, st=DOK, jak="co obieg", **q): w(d, g, b + o_, p + s, f"{PKT[k][0].upper()+PKT[k][1:]}: {op}", kan=k, st=st, jak=jak, **q)
     F4 = ("L1", "L2", "L3")
     for i, f in enumerate(F4 + ("N",)): e(2 * i, "I_" + f, f"prąd {f}" + (" (liczony)" if f == "N" else ""), n=2, typ="uint32", jedn="A", mn=0.001)
@@ -368,9 +412,11 @@ for k in range(1, 5):
     for i, f in enumerate(F4): e(76 + i, "KAT_" + f, f"kąt prądu {f}", st=NOWY, jedn="°", mn=0.1, war="0-359,9 względem U1 L1", uw="Do wykresu wskazowego." + ("" if k == 1 else " 0xFFFF, dopóki nie wyznaczono przesunięcia między miernikami."))
     for i, f in enumerate(F4): e(80 + 2 * i, "IMAX_" + f, f"największy prąd {f} od kasowania", st=NOWY, n=2, typ="uint32", jedn="A", mn=0.001, jak="co kilka sekund")
     e(86, "PMAX", "największa moc czynna od kasowania", st=NOWY, n=2, typ="int32", jedn="W", jak="co kilka sekund")
+for i, f in enumerate(("L1", "L2", "L3", "SUMA")):
+    w(d, "Obwody EG (liczone)", 1700 + 2 * i, "EG_P_" + f, f"Moc czynna obwodów EG {f.lower() if f == 'SUMA' else f}: szyny minus MH minus WF", n=2, typ="int32", jedn="W", jak="co obieg", uw="Wynik liczony z trzech pomiarów, bez własnych przekładników: przy małym poborze EG błąd bywa większy od wyniku.")
 ne = dict(fc_r=HR, fc_w=HW, jak="gdy CRC się różni", st=DOK)
 PJ = [("A", .001), ("A", .001), ("V", .1), ("V", .1), ("V", .1), ("%", .1), ("W", 1), ("%", .1), ("", 1), ("A", .001)]
-for k in range(1, 5):
+for k in range(1, 4):
     for i in range(10):
         b = 2000 + 200 * (k - 1) + 8 * i; j, m = PJ[i]; pre = f"P{k}_{AS[i]}_"; op = f"{PKT[k][0].upper()+PKT[k][1:]}, {AL[i]}: "; g = f"Nadzór {k}: {PKT[k]}"
         uw1 = {1: "Najwyżej 70 A: wyżej nasycony przekładnik może progu nie osiągnąć. Działa sprzętowo, także przy zawieszonym programie.", 8: "Ta funkcja nie ma progu: wpisać 0."}.get(i, "")
@@ -379,23 +425,23 @@ for k in range(1, 5):
         w(d, g, b + 3, pre + "HISTEREZA", op + "histereza", jedn=j, mn=m, fab="0", kan=k, **ne)
         w(d, g, b + 4, pre + "ZWLOKA", op + "zwłoka", jedn="ms", fab="0", kan=k, uw="Przy progu w mierniku bez znaczenia." if i == 1 else "", **ne)
         w(d, g, b + 5, pre + "POWROT", op + "zwłoka powrotu", jedn="ms", fab="0", kan=k, **ne)
-        w(d, g, b + 6, pre + "WYJSCIA", op + "wyjścia wyłączające", war="bit 0 = W1, 1 = W2, 2 = W3; 0 = tylko alarm", fab="0", kan=k, **ne)
+        w(d, g, b + 6, pre + "WYJSCIA", op + "wyjścia wyłączające", war="bit 0 = W1, 1 = W2, 2 = W3, 3 = K1, 4 = K2; 0 = tylko alarm", fab="0", kan=k, uw="Sprzętowo K1 działa tylko razem z W1, a K2 z W2: bit 3 bez bitu 0 albo 4 bez 1 moduł odrzuca." if i == 1 else "Impuls najwyżej ok. 0,6 s, ograniczony sprzętowo.", **ne)
         w(d, g, b + 7, pre + "ZACHOWANIE", op + "zachowanie", war="bit 0 zatrzask, bit 1 wyłącz przy utracie wiarygodności", fab="0", kan=k, **ne)
 g = "Nastawy ogólne"; nn = dict(ne, st=NOWY)
 w(d, "Nastawy modułu", 300, "NAST_WERSJA", "Wersja układu nastaw", war="1", fab="1", **nn)
 w(d, "Nastawy modułu", 301, "UTRATA_CZAS", "Czas do uznania łączności z CORE za utraconą", jedn="s", mn=0.1, war="0 = wyłączone", fab="50 (5 s)", **dict(nn, uw="Tylko sygnalizacja: nadzór i wyłączanie działają dalej bez CORE."))
-zatwierdz(d, NOWY, "CRC z 300-301, 2000-2079, 2200-2279, 2400-2479, 2600-2679, 2900, 2902-2905, 2907, 2910-2949, 3010-3016, 3100-3107.")
+zatwierdz(d, NOWY, "CRC z 300-301, 2000-2079, 2200-2279, 2400-2479, 2900, 2902-2905, 2907, 2910-2939, 3010-3016, 3100-3107.")
 w(d, g, 2900, "PO_STARCIE", "Zachowanie po starcie", war="0 bez wyłączania do pierwszego pełnego pomiaru, 1 od razu", fab="0", **ne)
 w(d, "Polecenia", 2901, "KASUJ_ALARMY", "Kasowanie alarmów i pamięci wyłączenia", fc_r="", fc_w="FC6", war="0xA5A5", st=DOK)
 w(d, g, 2902, "UN", "Napięcie znamionowe fazowe", jedn="V", mn=0.1, fab="2300", **nn)
 w(d, g, 2903, "FN", "Częstotliwość znamionowa", jedn="Hz", mn=0.01, fab="5000", **nn)
 w(d, g, 2904, "FAZA_PROG", "Próg obecności fazy", jedn="V", mn=0.1, fab="1600", **dict(nn, uw="Wartość do potwierdzenia na prototypie."))
 w(d, g, 2905, "FAZA_ZWLOKA", "Zwłoka obecności fazy", jedn="ms", fab="100", **dict(nn, uw="Wartość do potwierdzenia na prototypie."))
-w(d, "Stan EPM", 2906, "STYCZNIK_ROZKAZ", "Rozkaz stycznika głównego podany przez CORE", fc_r=HR, fc_w="FC6", war="0 nieznany, 1 załączony, 2 wyłączony", fab="0", jak="przy zmianie", uw="Tylko do porównania ze stanem w 1040. Niczym nie steruje, poza CRC.")
+w(d, "Stan EPM", 2906, "STYCZNIK_ROZKAZ", "Rozkaz stycznika głównego podany przez CORE", fc_r=HR, fc_w="FC6", war="0 nieznany, 1 załączony, 2 wyłączony", fab="0", jak="przy zmianie", uw="Tylko do porównania ze stanem w 1003. Niczym nie steruje, poza CRC.")
 w(d, g, 2907, "STYCZNIK_CZAS", "Czas na zmianę stanu stycznika", jedn="ms", fab="1000", **nn)
 w(d, "Polecenia", 2908, "KASUJ_MAKS", "Kasowanie wartości największych", fc_r="", fc_w="FC6", war="0xA5A5")
 w(d, "Polecenia", 2909, "SPRAWDZ_TOR", "Próba toru progu prądu bez wyłączania", fc_r="", fc_w="FC6", war="0xA5A5", uw="Zdalnego rozkazu wyłączenia celowo nie ma: EPW OS nie wyłącza za EPM.")
-for k in range(1, 5):
+for k in range(1, 4):
     b = 2910 + 10 * (k - 1)
     for i, (s, o, q) in enumerate((("PIERW", "prąd pierwotny przekładnika", dict(jedn="A", mn=0.1, fab="1000")), ("WTOR", "prąd wtórny przekładnika", dict(jedn="mA", mn=0.1, fab="500")), ("ZWOJE", "liczba przejść przewodu przez okno", dict(fab="1")),
             ("KIER_L1", "kierunek L1", dict(war="0 zgodny, 1 odwrócony", fab="0")), ("KIER_L2", "kierunek L2", dict(war="0 zgodny, 1 odwrócony", fab="0")), ("KIER_L3", "kierunek L3", dict(war="0 zgodny, 1 odwrócony", fab="0")),
@@ -413,7 +459,7 @@ for a_, s, o, q in ((3100, "WLACZONE", "przesył przebiegów włączony", dict(w
 w(d, "Ethernet", 3110, "ETH_STAN", "Stan łącza", war="0 brak kabla, 1 brak adresu, 2 gotowe, 3 odbiorca połączony", jak="co kilka sekund")
 w(d, "Ethernet", 3111, "ETH_IP_TERAZ", "Aktualny adres IP", n=2, typ="uint32")
 w(d, "Ethernet", 3113, "ETH_MAC", "Adres MAC", n=3, typ="uint48")
-napiecia(d, NOWY); rgb(d, NOWY, 8); czas(d); diag(d, KOD)
+napiecia(d, NOWY); rgb(d, NOWY, 8); diody_obraz(d, NOWY, [f"RGB{n}" for n in range(1, 9)]); czas(d); diag(d, KOD)
 
 # ---------------------------------------------------------------- stare karty
 d = SADA; os = "Pierwsza generacja. Nowe urządzenie to ADA-16."
@@ -492,7 +538,7 @@ def zapisz(plik):
     o = wb.create_sheet("Opis")
     devs = [ADA, KAR, SEC, EPM, SADA, SELA]
     L = [("Mapa rejestrów Modbus RTU rodziny EPW", None), ("", None), ("Programów modułów jeszcze nie ma: to jest kontrakt, według którego powstaną. Nic nie sprawdzono na sprzęcie.", None), ("", None),
-         ("Status", "H"), (KOD, "EPW OS już zna ten rejestr (gałąź main, 29.12.2026). Sprawdzone najwyżej na symulatorze."), (DOK, "Zapisany w dokumentach projektu, w kodzie go nie ma."), (NOWY, "Dodany w tej tabeli. Do zatwierdzenia."), ("", None),
+         ("Status", "H"), (KOD, "EPW OS już zna ten rejestr (gałąź main, 30.12.2026). Sprawdzone najwyżej na symulatorze."), (DOK, "Zapisany w dokumentach projektu, w kodzie go nie ma."), (NOWY, "Dodany w tej tabeli. Do zatwierdzenia."), ("", None),
          ("Zasady", "H"), ("Adresy", "Od 0, jak w ramce. Programy liczące od 1 pokażą numer o 1 większy."), ("Kilka rejestrów", "Starsze słowo pierwsze. Adres w tabeli to pierwszy rejestr."), ("Mnożnik", "Wartość = rejestr x mnożnik, w podanej jednostce."),
          ("Obszary", "FC1/FC5 cewki, FC2 wejścia, FC3/FC6/FC16 rejestry podtrzymywane, FC4 rejestry wejściowe. Ten sam adres w różnych obszarach to różne rzeczy."), ("Kanał", "Numer wejścia, wyjścia, linii, strefy, reguły, diody albo punktu pomiaru."), ("Bity", "Szare wiersze to bity rejestru. Filtr „Rodzaj” = „rejestr” je ukrywa."),
          ("Nastawy", "Zapis, potem 0xA55A do rejestru 399, potem porównanie CRC. Niezatwierdzone nie obowiązują."), ("Odczyt naraz", "Najwyżej 125 rejestrów w jednym zapytaniu."), ("Magistrala", "RS-485, 115200 8E1, adresy modułów 1-127."), ("CORE", "Nie ma własnych rejestrów: jest masterem i nie wystawia Modbusa na zewnątrz."), ("Brak w tabeli", "Moduł GSM, manipulator i ekspander: nie mają jeszcze projektu ani protokołu. ADA Secure pokazuje tylko ich stan."), ("", None)]

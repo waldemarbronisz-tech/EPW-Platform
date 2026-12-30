@@ -8,8 +8,8 @@ from ksch import Sheet, sheet_symbol
 from parts import PARTS, SYM  # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = "/home/claude/work/revp"
-DATE = "2026-12-29"
+WORK = "/home/claude/work/revq"
+DATE = "2026-12-30"
 LOCAL = ("GND_ISO", "+3V3_RS", "COM_A", "COM_B", "GND_A", "GND_B")
 
 

@@ -1,5 +1,6 @@
 (sym_lib_table
   (version 7)
+  (lib (name "74xGxx")(type "KiCad")(uri "${KIPRJMOD}/lib/74xGxx.kicad_sym")(options "")(descr "kopia w projekcie"))
   (lib (name "Connector")(type "KiCad")(uri "${KIPRJMOD}/lib/Connector.kicad_sym")(options "")(descr "kopia w projekcie"))
   (lib (name "Connector_Generic")(type "KiCad")(uri "${KIPRJMOD}/lib/Connector_Generic.kicad_sym")(options "")(descr "kopia w projekcie"))
   (lib (name "Connector_Generic_MountingPin")(type "KiCad")(uri "${KIPRJMOD}/lib/Connector_Generic_MountingPin.kicad_sym")(options "")(descr "kopia w projekcie"))

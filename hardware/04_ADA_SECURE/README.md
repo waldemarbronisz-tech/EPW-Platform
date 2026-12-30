@@ -1,4 +1,4 @@
-# EPW ADA Secure: SEC01 rev. B i FRONT04 rev. A.2
+# EPW ADA Secure: SEC01 rev. B i FRONT04 rev. A.4
 
 Stan na 29.12.2026. **Status: projekt płytek gotowy, ale NIE ZAMAWIAĆ przed pomiarem obudowy D9MG i przymiarką wydruku 1:1.** Nic nie zostało zbudowane ani zmierzone. To nie jest certyfikowana centrala alarmowa.
 
@@ -9,7 +9,7 @@ Moduł: 24 linie alarmowe, zasilanie czujek z pomiarem, syrena zewnętrzna, sygn
 | Płytka | Wymiar | Koszt (szacunek) |
 |---|---|---|
 | SEC01 rev. B, 4 warstwy, miedź wewnętrzna 35 µm | 155,9 x 86,6 mm | ok. 392 zł z obudową, taśmą i płytką |
-| FRONT04 rev. A.2, 2 warstwy | 154,8 x 46 mm | ok. 105 zł |
+| FRONT04 rev. A.4, 2 warstwy | 154,8 x 46 mm | ok. 105 zł |
 
 Razem ok. **500 zł** bez montażu i wysyłki. Większość cen to szacunek.
 
@@ -56,13 +56,13 @@ Zworki: J601 = czujki, J602 = syreny i sygnalizator. Góra „12” (fabrycznie)
 ## Montaż
 
 1. **Przed złożeniem:** zworki J601 i J602, adres S301 (1-7 binarnie, 8 = ustawienia fabryczne), terminatory J501 (CORE) i J1201 (magistrala alarmowa), tylko na końcach magistral.
-2. Taśma FFC **20 żył**, raster 1 mm, **typ A**, ok. 15 cm. Front na 4 tulejkach 3,5 mm.
+2. Taśma FFC **20 żył**, raster 1 mm, **typ A**, ok. 15 cm. Front na 4 tulejkach 4 mm.
 3. Ręcznie lutowane: zaciski, PS501, J301, J501, J601, J602, J1201 i złącze J201 od spodu frontu.
 4. SWD J301: 1 = 3,3 V, 2 = SWDIO, 3 = SWCLK, 4 = NRST, 5 = masa.
 
 ## Zamówienie w JLCPCB
 
-1. `SEC01_revB.1_gerber.zip` (4 warstwy) i `FRONT04_revA.2_gerber.zip` (2 warstwy).
+1. `SEC01_revB.1_gerber.zip` (4 warstwy) i `FRONT04_revA.4_gerber.zip` (2 warstwy).
 2. Montaż od góry; od spodu jest tylko R1204 (można przylutować ręcznie). Wgrać BOM i CPL. Numery LCSC ma część pozycji, resztę dobrać po typie i obudowie.
 3. **W podglądzie sprawdzić obrót każdego układu, tranzystora, diody, C201 i C601.** Pola SMF30A i SS110 (SOD-123FL) porównać z kartą kupionego typu.
 4. Zielone diody 0603: napięcie do 2,2 V, nie 3 V.
@@ -95,5 +95,7 @@ Zworki: J601 = czujki, J602 = syreny i sygnalizator. Góra „12” (fabrycznie)
 - Netlista: własne kontrole pin po pinie zaliczone, celowo wprowadzone błędy wykryte.
 - ERC i DRC w KiCad 9: 0 błędów (29.12.2026, `RAPORTY`).
 - Niezależny recenzent: 0 krytycznych, 5 ważnych. Trzy poprawione w sprzęcie: dioda D1206 blokuje cofanie 24 V z zacisku +12 V, R1120 na wolnym wyjściu U1102, znacznik diod RGB. Dwa opisane wyżej i w części dla programu. Rev. B przeszła dwie kolejne recenzje, patrz `STAN_KONTROLI.md`.
-- **Diody RGB (28 szt.):** znacznik na płytce pokazuje ścięty róg obudowy. Dioda obrócona o 180 stopni nie świeci. Sprawdzić z kartą i w podglądzie JLCPCB, najpierw na jednej sztuce.
+- **Diody RGB (28 szt.):** 19-337, 1,6 x 1,6 mm; kreska na nadruku = strona katod. Dioda obrócona o 180 stopni nie świeci. Sprawdzić z kartą i w podglądzie JLCPCB, najpierw na jednej sztuce.
 - Niesprawdzone: grzanie D602, D603, U601 przy 2,5 A, stabilność przetwornicy 12 V, pola SMF30A i SOD-123FL kupionych części, wysokość C601 pod frontem, odporność EMC.
+
+**Zmiana 30.12:** diody RGB na froncie 1,6 x 1,6 mm zamiast 5 x 5 mm (Everlight 19-337). Jasność: rejestr 750 (cały moduł) i 751 (diody stanu i kanałów), 0-100 %. Diody zasilane wprost (24 V, zła polaryzacja) nie mają regulacji.

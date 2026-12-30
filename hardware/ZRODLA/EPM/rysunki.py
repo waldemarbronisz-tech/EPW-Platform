@@ -1,5 +1,5 @@
 import subprocess,re,cairosvg,sys
-W='/home/claude/work/revp/'
+W='/home/claude/work/revq/'
 def L(p,l,c,op):
     subprocess.run(['kicad-cli','pcb','export','svg','--layers',l,'--black-and-white','--page-size-mode','2','--exclude-drawing-sheet','-o','/tmp/l.svg',W+f'{p}/{p}.kicad_pcb'],check=True,stdout=subprocess.DEVNULL)
     t=open('/tmp/l.svg').read();vb=re.search(r'viewBox="([^"]+)"',t)[1];b=t[t.index('>',t.index('<svg'))+1:t.rindex('</svg>')]

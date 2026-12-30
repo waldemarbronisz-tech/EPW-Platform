@@ -4,7 +4,7 @@ import csv, glob, io, os, re, shutil, subprocess, sys, zipfile
 import cairosvg, pcbnew
 K, SRC, OUT = [os.path.abspath(a) for a in sys.argv[1:4]]
 GEN = os.environ["GEN"]; PR = os.environ["PR"]; sys.path.insert(0, GEN)      # jedna płytka na uruchomienie
-T = {"CORE01": ("01_CORE", None, "revE", "E.1", 4), "FRONT01": ("01_CORE", "1_CORE", "revB", "B.2", 2), "ADA01": ("02_ADA", None, "revH", "H.1", 4), "FRONT02": ("02_ADA", "2_ADA", "revC", "C.2", 2), "KARIS01": ("03_KARIS", None, "revB", "B.1", 4), "FRONT03": ("03_KARIS", "3_KARIS-8", "revA", "A.2", 2), "SEC01": ("04_ADA_SECURE", None, "revB", "B.1", 4), "FRONT04": ("04_ADA_SECURE", "4_ADA-Secure", "revA", "A.2", 2), "EPM01": ("05_EPM", None, "revC", "C", 6), "FRONT05": ("05_EPM", None, "revC", "C", 6)}
+T = {"CORE01": ("01_CORE", None, "revE", "E.1", 4), "FRONT01": ("01_CORE", "1_CORE", "revB", "B.3", 2), "ADA01": ("02_ADA", None, "revH", "H.1", 4), "FRONT02": ("02_ADA", "2_ADA", "revC", "C.3", 2), "KARIS01": ("03_KARIS", None, "revB", "B.1", 4), "FRONT03": ("03_KARIS", "3_KARIS-8", "revA", "A.3", 2), "SEC01": ("04_ADA_SECURE", None, "revB", "B.1", 4), "FRONT04": ("04_ADA_SECURE", "4_ADA-Secure", "revA", "A.4", 2), "EPM01": ("05_EPM", None, "revD", "D.1", 6), "FRONT05": ("05_EPM", None, "revD", "D.1", 6)}
 sh = lambda *a: subprocess.run(a, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def widok(pcb, lay, lustro=False):
@@ -24,7 +24,9 @@ for n in (sys.argv[4:] or T):
     if sk:
         J = os.path.join(SRC, sk, "JLCPCB"); bom = open("%s/%s_BOM_JLCPCB.csv" % (J, n), encoding="utf-8").read(); w = list(csv.reader(open("%s/%s_CPL_JLCPCB.csv" % (J, n), encoding="utf-8")))
         for r in w[1:]:                                 # stary CPL musi się zgadzać z obecną płytką
-            f = b.FindFootprintByReference(r[0]); q = f.GetPosition(); assert abs(q.x / 1e6 - float(r[1][:-2])) < .001 and abs(q.y / 1e6 + float(r[2][:-2])) < .001 and abs((f.GetOrientationDegrees() - float(r[4])) % 360) < .01, r
+            f = b.FindFootprintByReference(r[0]); q = f.GetPosition(); nowe = "19-337" in str(f.GetFPID().GetLibItemName()) or (n == "FRONT03" and r[0] in ("D233", "D234", "D235", "D236", "D237"))
+            if nowe: r[1:3] = ["%.4fmm" % (q.x / 1e6), "%.4fmm" % (-q.y / 1e6)]; r[4] = "%g" % (f.GetOrientationDegrees() % 360)      # diody zmienione 30.12
+            assert abs(q.x / 1e6 - float(r[1][:-2])) < .001 and abs(q.y / 1e6 + float(r[2][:-2])) < .001 and abs((f.GetOrientationDegrees() - float(r[4])) % 360) < .01, r
         rc = open("%s/%s_lutowanie_reczne.txt" % (J, n), encoding="utf-8").read()
         for e in ("csv", "xlsx"): shutil.copy("%s/%s/%s_BOM_%s.%s" % (SRC, sk, n, rs, e), "%s/BOM/%s_BOM_rev%s.%s" % (d, n, rev, e))
     else:

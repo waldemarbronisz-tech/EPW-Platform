@@ -5,7 +5,7 @@ Comment,Designator,Footprint,LCSC Part #,Producent,Uwagi
 LED 0603 green Vf max 2.2V,"D201,D202,D203,D204,D205,D206,D207,D208,D209,D210,D211,D212,D213,D214,D215,D216,D233,D234,D236",LED_0603_1608Metric,,dowolny,"zielona o napięciu maks. 2,2 V, nie 3 V"
 LED 0603 yellow,"D217,D218,D219,D220,D221,D222,D223,D224,D225,D226,D227,D228,D229,D230,D231,D232,D235",LED_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 LED 0603 red,"D237,D242,D243",LED_0603_1608Metric,C2286,dowolny,
-61-238/RSGCBKC-B02/ET,"D238,D239,D240,D241",LED_RGB_61-238,C111658,Everlight,
+19-337/R6GHBHC-A01/2T,"D238,D239,D240,D241",LED_RGB_Everlight_19-337,C264519,Everlight,
 BSS138,"Q201,Q202,Q203,Q204,Q206",SOT-23,,onsemi / dowolny,dobrać w koszyku po typie i obudowie
 AO3401A,Q205,SOT-23,,AOS / dowolny,dobrać w koszyku po typie i obudowie
 680R 0.1W 1% 0603,"R201,R202,R203,R211",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie

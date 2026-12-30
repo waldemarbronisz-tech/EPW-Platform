@@ -7,7 +7,7 @@ LED 0603 green Vf max 2.2V,"D201,D202,D203,D204,D206,D207,D209,D210,D211",LED_06
 LED 0603 yellow,"D205,D208,D212",LED_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 LED 0603 red,"D213,D235",LED_0603_1608Metric,C2286,dowolny,
 BAT54WS,"D221,D222,D223,D224",D_SOD-323,,dowolny,dobrać w koszyku po typie i obudowie
-61-238/RSGCBKC-B02/ET,"D231,D232,D233,D234",LED_RGB_61-238,C111658,Everlight,
+19-337/R6GHBHC-A01/2T,"D231,D232,D233,D234",LED_RGB_Everlight_19-337,C264519,Everlight,
 BSS138,"Q201,Q202,Q203,Q204",SOT-23,,onsemi / dowolny,dobrać w koszyku po typie i obudowie
 100k 0.1W 1% 0603,"R201,R215,R216,R234",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 1M 0.1W 1% 0603,R202,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie

@@ -9,20 +9,20 @@ WYM = {  # nazwa: (wartość mm, źródło)
     "górna krawędź osłon zacisków z": (32.5, "rysunek"), "półka części środkowej z": (48.0, "rysunek"), "dno -> spód pokrywy": (48.2, "rysunek"), "pokrywa y": (42.0, "rysunek"), "pokrywa grubość": (2.5, "rysunek"),
     "osłona x": (52.69, "rysunek"), "osłona y": (13.9, "rysunek"), "osłona z": (19.4, "rysunek"), "otwór śruby w osłonie": (4.2, "rysunek"), "raster zacisków": (5.08, "rysunek"),
     "górna krawędź korpusu przy zaciskach z": (26.0, "rysunek, przeliczone z części"), "dno wewnątrz z": (7.3, "obliczone: 57,5 - 2,0 - 48,2"),
-    "ścianka środkowa: dolna krawędź nad płytką": (12.0, "ze skali rysunku, ok. +-0,5"), "ścianki między polami x": (7.0, "podziałka osłon 52,8 minus rząd zacisków 45,7; ze skali rysunku wychodzi 7,6"), "żebra pod pokrywą x": (4.0, "ze skali rysunku"), "żebra, wysokość": (2.1, "rysunek, przypisanie do żeber przyjęte"),
-    "płytka nad dnem": (2.6, "PRZYJĘTE, zmierzyć na sztuce"), "koniec słupków frontu pod licem": (9.0, "ze skali rysunku"), "tulejka frontu": (3.5, "założenie projektu"), "kanał szyny TH35 y": (35.4, "norma TH35 + luz, położenie przyjęte"), "głębokość kanału szyny": (5.5, "PRZYJĘTE"),
+    "ścianka środkowa: dolna krawędź nad płytką": (14.5, "model 3D D9MG"), "ścianki między polami x": (7.0, "podziałka osłon 52,8 minus rząd zacisków 45,7; ze skali rysunku wychodzi 7,6"), "żebra pod pokrywą x": (3.7, "model 3D D9MG"), "żebra, wysokość": (2.1, "rysunek, przypisanie do żeber przyjęte"),
+    "płytka nad dnem": (2.8, "model 3D D9MG: wierzch płytki 11,7, dno 7,2"), "koniec słupków frontu pod licem": (9.0, "ze skali rysunku"), "tulejka frontu": (4.0, "założenie projektu; przy 3,5 żeberka pod półką dotykają płytki"), "kanał szyny TH35 y": (35.4, "norma TH35 + luz, położenie przyjęte"), "głębokość kanału szyny": (5.5, "PRZYJĘTE"),
     "grubość ścian": (1.6, "przyjęte; boki D9MG 1,9 z rysunku, a na wysokości płytki 1,6, bo producent podaje płytkę 156,2 mm"), "Raspberry Pi nad dnem": (4.0, "PRZYJĘTE: tulejki")}
 w = lambda k: WYM[k][0]
 Y, Z, ZD, ZT = w("szerokość y"), w("wysokość całkowita"), w("dno wewnątrz z"), w("ścianki między polami x")
 ZPCB = ZD + w("płytka nad dnem"); ZTOP = ZPCB + 1.6                              # spód i wierzch płytki głównej
 ZF = Z - w("koniec słupków frontu pod licem") - w("tulejka frontu") - 1.6        # spód płytki frontowej
-OBUD = {"D9MG": dict(L=159.5, bok=1.9, pok=155.4, pola=3, plytka=(1.65, 1.65), zebra=(28, 66, 94, 131), front=(0.3, 20.5), slup=(2.45, 153.15)),
+OBUD = {"D9MG": dict(L=159.5, bok=1.9, pok=155.4, pola=3, plytka=(1.65, 1.65), zebra=(25.6, 63.1, 93.1, 130.6), front=(0.3, 20.5), slup=(2.45, 153.15)),
         "D6MG": dict(L=106.25, bok=1.5, pok=102.1, pola=2, plytka=(1.72, 1.65), zebra=(44, 61), front=(0.7, 20.5), slup=None)}
 
 
 def pudla(o):
     """Ściany jako prostopadłościany (x0, y0, z0, x1, y1, z1): ta sama lista służy do modelu i do kontroli kolizji."""
-    d = OBUD[o]; L, b, g = d["L"], d["bok"], 1.6; y1, y2 = (Y - 61.6) / 2, (Y + 61.6) / 2; s1, s2 = (Y - 45.1) / 2, (Y + 45.1) / 2; px, py = d["plytka"]; zd = ZTOP + 12.0
+    d = OBUD[o]; L, b, g = d["L"], d["bok"], 1.6; y1, y2 = (Y - 61.6) / 2, (Y + 61.6) / 2; s1, s2 = (Y - 45.1) / 2, (Y + 45.1) / 2; px, py = d["plytka"]; zd = ZTOP + 14.5
     p = {"podstawa": [(0, 0, 0, L, Y, ZD), (0, 0, ZD, L, 1.0, 9.5), (0, Y - 1.0, ZD, L, Y, 9.5), (0, 0, ZD, 1.0, Y, 9.5), (L - 1.0, 0, ZD, L, Y, 9.5)]}
     k = [(0, 0, 9.5, 1.6, Y, 13.1), (L - 1.6, 0, 9.5, L, Y, 13.1), (0, 0, 13.1, b, Y, 26.0), (L - b, 0, 13.1, L, Y, 26.0), (0, y1, 26.0, b, y2, 48.0), (L - b, y1, 26.0, L, y2, 48.0), (0, s1, 48.0, b, s2, Z), (L - b, s1, 48.0, L, s2, Z)]
     for a, c in ((0, g), (Y - g, Y)): k.append((0, a, 9.5, L, c, 13.1))

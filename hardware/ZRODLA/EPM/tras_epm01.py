@@ -44,7 +44,14 @@ def tor(b, net, layer, w, *pts):
         t = pcbnew.PCB_TRACK(b); t.SetStart(pcbnew.VECTOR2I(MM(p[0]), MM(p[1]))); t.SetEnd(pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))); t.SetWidth(MM(w)); t.SetLayer(layer); t.SetNet(b.GetNetsByName()[net]); t.SetLocked(True); b.Add(t)
 
 
+def odsun(b):                                          # początek toru U1 L1 dalej od łba śruby H1
+    for r in ("R1101", "R1102"):
+        f = b.FindFootprintByReference(r); x = 14.45
+        f.SetPosition(pcbnew.VECTOR2I(MM(x), f.GetPosition().y))
+
+
 def reczne(b):
+    odsun(b)
     pad = lambda r, p: [(q.GetPosition().x / 1e6, q.GetPosition().y / 1e6) for q in b.FindFootprintByReference(r).Pads() if q.GetNumber() == str(p)][0]
     for z in (0, 1):
         for i in range(4):
@@ -55,21 +62,26 @@ def reczne(b):
             if i == 3:                                 # wspólny węzeł N do trzech gałęzi
                 n = P.of("R%d" % (r0 + 5), 2); q = pad("R%d" % (r0 + 5), 2); g = [pad("R%d" % (r0 + 6 + m), 1) for m in range(4)]
                 tor(b, n, F, 0.4, q, (q[0], g[0][1])); tor(b, n, F, 0.4, g[0], g[3])
-    for x, k, d in (("X1101", 1, 2.9), ("X1102", 9, -2.9)):       # PE zacisku do pasa masy pomiarowej, z dala od N
+    for x, k, d in (("X1101", 1, 2.9), ("X1102", 2, 0.3)):       # PE zacisku do pasa masy pomiarowej, z dala od N
         z = pad(x, k)
         for ly in (F, B):
-            tor(b, GM, ly, 1.9, z, (z[0] + d, z[1]))
+            if d > 1: tor(b, GM, ly, 1.9, z, (z[0] + d, z[1]))
+            else: tor(b, GM, ly, 1.2, z, (z[0] + d, z[1] + 2.0), (z[0] + d, 41.5))
+    for k, x, a in (("K1001", "X1201", 8), ("K1002", "X1202", 1)):      # styk przekaźnika -> zaciski, obie warstwy zewnętrzne
+        p, q, za, zb = pad(k, 13), pad(k, 14), pad(x, a), pad(x, a + 1); o = q[0] - 5.0
+        for ly in (F, B):
+            tor(b, P.of(k, 13), ly, 1.6, p, (o, p[1] + (p[0] - o)), (o, za[1] - 7.6), (za[0], za[1] - 7.6 + za[0] - o), za); tor(b, P.of(k, 14), ly, 1.6, q, (zb[0], q[1] + zb[0] - q[0]), zb)
     sw = P.of("U201", 8); a, c, d = pad("U201", 8), pad("L201", 1), pad("D203", 1)       # węzeł SW po górze, z dala od FB i COMP
     tor(b, sw, F, 0.8, a, (143.4, a[1]), (144.5, c[1]), c); tor(b, sw, F, 1.2, d, (143.6, d[1]), (144.5, d[1] - 0.9), (144.5, c[1]))
-    for k in (1, 2, 3, 4):                             # zacisk przekładnika -> opornik
+    for k in (1, 2, 3):                                # zacisk przekładnika -> opornik
         for w in (1, 2, 3):
-            q = 600 + 100 * k + 10 * w; x = "X%d" % (1200 + (k if k < 4 else w)); t = (2 * w - 1 if k < 4 else 7) + (x == "X1201")
+            q = 600 + 100 * k + 10 * w; x = "X%d" % (1200 + k); t = 2 * w - 1 + 3 * (k == 2)
             tor(b, P.of("R%d" % q, 1), F, 1.2, pad("R%d" % q, 1), pad(x, t)); tor(b, P.of("R%d" % (q + 1), 2), F, 1.2, pad("R%d" % (q + 1), 2), pad(x, t + 1))
 
 
 def dociagnij(b):                                      # dociągnięcie do pełnej bariery 5,5 mm (po trasowaniu)
     if "SKLADANIE" in os.environ:
-        for r, dx in (("C1207", -0.17),):
+        for r, dx in ():
             f = b.FindFootprintByReference(r)
             if not f.IsLocked(): f.Move(pcbnew.VECTOR2I(MM(dx), 0)); f.SetLocked(True)
 
@@ -88,9 +100,9 @@ def main():
         gr = [g for g in gr if g[0] in os.environ["GR"].split(",")]
     if os.environ.get("GR") == "pomiar":               # część pomiarowa zna już gotowe trasy logiki: bariera liczona ścieżka do ścieżki
         import skladaj as sk
-        sk.tory(b, json.load(open("epm01_revC_logika.json")))
+        sk.tory(b, json.load(open(os.environ.get("LOGIKA", "epm01_revD_logika.json"))))
     w, zle = trasuj(b, W, H, LY, gr, szer, odst, iters=int(os.environ.get("IT", "45")))
-    json.dump(w, open(os.environ.get("OUT") or "epm01_revC_%s.json" % os.environ.get("GR", "wszystko").split(",")[-1], "w"))
+    json.dump(w, open(os.environ.get("OUT") or "epm01_revD_%s.json" % os.environ.get("GR", "wszystko").split(",")[-1], "w"))
     print("odcinków:", len(w), "kłopoty:", len(zle), zle)
 
 

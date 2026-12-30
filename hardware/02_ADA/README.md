@@ -1,4 +1,4 @@
-# EPW ADA: ADA01 rev. H i FRONT02 rev. C.2
+# EPW ADA: ADA01 rev. H i FRONT02 rev. C.3
 
 Stan na 29.12.2026. **Status: projekt płytek gotowy, ale NIE ZAMAWIAĆ przed pomiarem obudowy D9MG i przymiarką wydruku 1:1.** Nic nie zostało zbudowane ani zmierzone.
 
@@ -9,7 +9,7 @@ Moduł: 16 wejść 24 V DC, 16 wyjść 24 V DC / 0,5 A, izolowany RS-485 (Modbus
 | Płytka | Wymiar | Części | Koszt (szacunek) |
 |---|---|---|---|
 | ADA01 rev. H, 4 warstwy | 155,9 x 86,6 mm | 238 | ok. 394 zł z obudową, taśmą i płytką |
-| FRONT02 rev. C.2, 2 warstwy | 154,8 x 46 mm | 82 | ok. 46 zł |
+| FRONT02 rev. C.3, 2 warstwy | 154,8 x 46 mm | 82 | ok. 46 zł |
 
 Razem ok. **440 zł** bez montażu i wysyłki (rev. F: 413 zł). Większość cen to szacunek.
 
@@ -55,12 +55,12 @@ Diody RGB gasi sprzętowo watchdog. HEARTBEAT to tylko jeden z gotowych efektów
 
 1. **Przed złożeniem** ustawić adres (S301, pozycje 1-7 binarnie, 8 = ustawienia fabryczne) i terminator J501 (tylko na końcach magistrali, niska zworka). Po założeniu frontu nie ma do nich dostępu, tak samo do złącza SWD (J301: 1 = 3,3 V, 2 = SWDIO, 3 = SWCLK, 4 = NRST, 5 = masa).
 2. Taśma FFC **20 żył**, raster 1 mm, **typ A** (styki po tej samej stronie), ok. 15 cm. Oba złącza otwarte w stronę dolnych zacisków, taśma tworzy literę U.
-3. **Płytkę z lampkami przykręcić przez 4 tulejki 3,5 mm.** Bez nich oprze się o szyjkę obudowy (w środku ok. 42 mm, płytka ma 46 mm) i nie dojdzie do słupków. Długość tulejek sprawdzić pomiarem.
+3. **Płytkę z lampkami przykręcić przez 4 tulejki 4 mm.** Bez nich oprze się o szyjkę obudowy (w środku ok. 42 mm, płytka ma 46 mm) i nie dojdzie do słupków. Długość tulejek sprawdzić pomiarem.
 4. Ręcznie lutowane: zaciski, PS501, J301, J501 i złącze J201 od spodu frontu.
 
 ## Zamówienie w JLCPCB
 
-1. Dodać `ADA01_revH.1_gerber.zip` (4 warstwy) i osobno `FRONT02_revC.2_gerber.zip` (2 warstwy). Dla ADA01 zaznaczyć przelotki zatkane.
+1. Dodać `ADA01_revH.1_gerber.zip` (4 warstwy) i osobno `FRONT02_revC.3_gerber.zip` (2 warstwy). Dla ADA01 zaznaczyć przelotki zatkane.
 2. Montaż od góry, wgrać BOM i CPL.
 3. Numer LCSC ma tylko 16 pozycji. Resztę strona dopasuje po typie; wartość i obudowę sprawdzić ręcznie.
 4. **ISO808A nie znalazłem w LCSC.** Kupić osobno (RS, Farnell, DigiKey) i przylutować hotairem albo wysłać do JLCPCB. Bez tych dwóch układów moduł nie ma wyjść.
@@ -94,7 +94,7 @@ Osobny recenzent, własny kod, jedno przejście. **Zero błędów krytycznych, d
 | Mało przelotek przy źródłach Q601/Q701 | dodano po 5 |
 | Dioda D205 za słaba na udar | BAV21WS, 200 V |
 | Transoptory REV COM na granicy wysterowania | R605, R705 = 3,3 kΩ |
-| Obrót diod RGB (61-238) | **zostaje: porównać ścięty róg z kartą przed zamówieniem** |
+| Diody RGB 19-337 (1,6 x 1,6 mm) | **kreska na nadruku = strona katod, porównać z kartą przed zamówieniem** |
 | Kondensatory pomiarowe 8-10 mm od nóżek | zostawione, do przyjęcia |
 
 Poprawek po przeglądzie recenzent już nie oglądał. Sprawdziły je kontrole automatyczne i DRC.
@@ -115,3 +115,5 @@ Poprawek po przeglądzie recenzent już nie oglądał. Sprawdziły je kontrole a
 - Nie ma wykrywania przerwy w obciążeniu.
 - Wejścia: próg typowo ok. 8 V, w najgorszym razie ok. 13 V.
 - EMC, udary i temperatury: tylko na prototypie.
+
+**Zmiana 30.12:** diody RGB na froncie 1,6 x 1,6 mm zamiast 5 x 5 mm (Everlight 19-337). Jasność: rejestr 750 (cały moduł) i 751 (diody stanu i kanałów), 0-100 %. Diody zasilane wprost (24 V, zła polaryzacja) nie mają regulacji.

@@ -310,7 +310,7 @@ SYM.update({"SHUNT1m": "Device:R_Shunt", "SMBJ5": "Device:D_TVS", "BAV99": "EPW:
             "USD": "Connector:Micro_SD_Card_Det_Hirose_DM3AT", "TLV62569": "Regulator_Switching:TLV62569DBV", "L2u2": "Device:L"})
 
 # taśmy EPM01 - FRONT05: styk n płytki głównej = styk 21 - n na froncie. Układ mas i 5 V symetryczny: taśma złego typu nie zwiera szyn.
-J_SZYBKA = {1: "GND", 2: "SCLK", 3: "GND", 4: "SDI", 5: "CS4", 6: "GND", 7: "CS1", 8: "CS2", 9: "CS3", 10: "GND", 11: "GND", 12: "RSCLK", 13: "IRQ0_N", 14: "D1", 15: "GND", 16: "D2", 17: "OC4_N", 18: "GND", 19: "OC1_N", 20: "GND"}
+J_SZYBKA = {1: "GND", 2: "SCLK", 3: "GND", 4: "SDI", 5: "TRIP4", 6: "GND", 7: "CS1", 8: "CS2", 9: "CS3", 10: "GND", 11: "GND", 12: "RSCLK", 13: "IRQ0_N", 14: "D1", 15: "GND", 16: "D2", 17: "TRIP5", 18: "GND", 19: "OC1_N", 20: "GND"}
 J_WOLNA = {1: "F_5V", 2: "F_5V", 3: "GND", 4: "F_24V", 5: "REV_K", 6: "SCL", 7: "SDA", 8: "GND", 9: "TRIP1", 10: "TRIP2", 11: "TRIP3", 12: "OC2_N", 13: "GND", 14: "OC3_N", 15: "U_TXD", 16: "U_RXD", 17: "U_DE", 18: "GND", 19: "F_5V", 20: "F_5V"}
 
 MECH["EPM01"] = [dict(MECH["SEC01"][0], mpn="płytka drukowana 6-warstwowa 156,1 x 86,8 mm, miedź zewnętrzna 70 µm (cena szacunkowa, wycenić)", price=160.0)] + MECH["SEC01"][1:3] + [dict(MECH["SEC01"][3], qty=2, desc="EPM01 J301, J302 - FRONT05 J201, J202")] + MECH["SEC01"][4:]
@@ -352,8 +352,8 @@ PARTS.update({
     "TCA9539": _u("TCA9539", "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm", "Texas Instruments", "TCA9539PWR", "Ekspander I2C 16 linii z wejściem zerującym", 5.0)})
 SYM.update({"ADE9000": "EPW:ADE9000_1", "OSC24": "EPW:OSC4_1", "RB5": "Device:R", "R100P": "Device:R", "R205kH": "Device:R", "R4k7T": "Device:R", "C22nN": "Device:C", "C4n7N": "Device:C", "C4u7L": "Device:C", "MAX809S": "EPW:MAX809_1", "TCA9539": "EPW:TCA9539_1"})
 PARTS["TB9S"].update(desc="Zacisk śrubowy 9-torowy 5,08 mm; wysokość i śruby dopasować do osłon D9MG")
-MECH["EPM01"][0].update(mpn="płytka drukowana 4-warstwowa 156,1 x 86,8 mm (cena szacunkowa, wycenić)", price=60.0)
-MECH["FRONT05"][0].update(mpn="płytka drukowana 4-warstwowa 154,8 x 46 mm (cena szacunkowa, wycenić)", price=40.0)
+MECH["EPM01"][0].update(mpn="płytka drukowana 6-warstwowa 156,1 x 86,8 mm (cena szacunkowa, wycenić)", price=160.0)
+MECH["FRONT05"][0].update(mpn="płytka drukowana 6-warstwowa 154,8 x 46 mm (cena szacunkowa, wycenić)", price=70.0)
 
 PARTS["TPS2553"] = _u("TPS2553", "Package_TO_SOT_SMD:SOT-23-6", "Texas Instruments", "TPS2553DBVR", "Klucz 5 V z ograniczeniem prądu, osłania +5 V przed zwarciem na froncie", 3.0); SYM["TPS2553"] = "EPW:TPS2553_1"
 PARTS["R24k3"] = _r("24k3", "24,3 kΩ 0,1 W 1 %, 0603"); SYM["R24k3"] = "Device:R"
@@ -363,3 +363,8 @@ PARTS["SMF5CA"] = _u("SMF5.0CA", "Diode_SMD:D_SOD-123F", "Littelfuse / zamiennik
 PARTS["B360A"] = _u("B360A", "Diode_SMD:D_SMA", "Diodes Inc.", "B360A-13-F", "Dioda Schottky 60 V / 3 A, SMA", 0.8); SYM["B360A"] = "Device:D_Schottky"
 PARTS["L8u2S"] = dict(PARTS["L8u2"], footprint="Inductor_SMD:L_Coilcraft_XAL6060-XXX", mpn="XAL6060-822MEC", desc="Dławik 8,2 µH, 6,4x6,6 mm"); SYM["L8u2S"] = "Device:L"
 PARTS["TB9HV"] = dict(PARTS["TB9S"], footprint="EPW:MKDS-1,5-9_pola_owalne", desc="Zacisk śrubowy 9-torowy 5,08 mm; pola 2,0 mm dla odstępu 3 mm N-PE"); SYM["TB9HV"] = SYM["TB9S"]
+
+# ---- rev. D: styki wyłączające K1, K2
+PARTS["ISO7762F"] = dict(PARTS["ISO7760"], value="ISO7762F", mpn="ISO7762FDWR", desc="Izolator 6 kanałów (4 + 2), 5 kV, stan domyślny niski: zanik zasilania nie załącza przekaźnika"); SYM["ISO7762F"] = "Isolator:ISO7762FDW"
+PARTS["PRZEK"] = _u("G5NB-1A4-E DC5", "Relay_THT:Relay_SPST_Omron_G5NB", "Omron", "G5NB-1A4-E DC5", "Przekaźnik 1 styk zwierny, wersja -E: 5 A 250 V AC, 3 A 30 V DC (bez -E tylko 3 A), cewka 5 V 40 mA, 10 kV udar cewka-styk", 7.0); SYM["PRZEK"] = "Relay:Relay_SPST-NO"
+PARTS["LVC1G08"] = _u("74LVC1G08", "Package_TO_SOT_SMD:SOT-23-5", "TI / Nexperia", "SN74LVC1G08DBVR", "Jedna bramka AND", 0.6); SYM["LVC1G08"] = "74xGxx:74LVC1G08"

@@ -6,7 +6,7 @@ import pcbnew
 # nazwa footprintu: (wysokość, rodzaj, kolor)
 C, S, G, W, M = (0.07, 0.07, 0.08), (0.75, 0.75, 0.76), (0.1, 0.45, 0.2), (0.93, 0.93, 0.9), (0.55, 0.42, 0.2)
 T = {"JST_XH": (9.8, "przybl.", W), "SOIC-4": (2.1, "przybl.", C), "L_Coilcraft_XAL1010": (10.0, "karta", C), "Mornsun_F_S": (10.16, "przybl.", C), "Texas_R-PDSO": (1.7, "przybl.", C), "JST_VH": (11.0, "przybl.", W), "Fuse_Littelfuse-NANO2": (2.69, "przybl.", W), "Sensirion": (0.54, "przybl.", C),
-     "Molex_200528": (2.0, "przybl.", W), "LED_RGB_61-238": (1.4, "karta", W), "SOP-16": (2.1, "przybl.", C), "Fuse_1812": (1.0, "przybl.", G), "ISO808A": (3.5, "przybl.", C), "Fuse_2920": (1.0, "przybl.", G), "Diodes_PowerDI3333": (0.8, "przybl.", C),
+     "Molex_200528": (2.0, "przybl.", W), "LED_RGB_61-238": (1.4, "karta", W), "LED_RGB_Everlight_19-337": (0.35, "karta", W), "SOP-16": (2.1, "przybl.", C), "Fuse_1812": (1.0, "przybl.", G), "ISO808A": (3.5, "przybl.", C), "Fuse_2920": (1.0, "przybl.", G), "Diodes_PowerDI3333": (0.8, "przybl.", C),
      "HTSSOP-28": (1.2, "przybl.", C), "R_Shunt": (0.9, "przybl.", C), "WE_PPTI": (7.6, "przybl.", C), "HVSSOP-8": (1.1, "przybl.", C), "microSD": (1.83, "przybl.", S), "RJ45": (13.4, "przybl.", S)}
 STD = "/usr/share/kicad/3dmodels"
 

@@ -1,4 +1,4 @@
-# EPW KARIS-8: KARIS01 rev. B i FRONT03 rev. A.2
+# EPW KARIS-8: KARIS01 rev. B i FRONT03 rev. A.3
 
 Stan na 29.12.2026. Nazwa: **KARIS-8 od Karoliny**. **Status: projekt płytek gotowy, ale NIE ZAMAWIAĆ przed pomiarem obudowy D6MG i przymiarką wydruku 1:1.** Nic nie zostało zbudowane ani zmierzone.
 
@@ -9,7 +9,7 @@ Moduł: 8 wejść analogowych, każde programowo 0-10 V albo 4-20 mA (bez zworek
 | Płytka | Wymiar | Części | Koszt (szacunek) |
 |---|---|---|---|
 | KARIS01 rev. B, 4 warstwy | 102,5 x 86,6 mm | 210 | ok. 295 zł z obudową, taśmą i płytką |
-| FRONT03 rev. A.2, 2 warstwy | 101,4 x 46 mm | 46 | ok. 54 zł |
+| FRONT03 rev. A.3, 2 warstwy | 101,4 x 46 mm | 46 | ok. 54 zł |
 
 Razem ok. **350 zł** bez montażu i wysyłki. Większość cen to szacunek.
 
@@ -61,12 +61,12 @@ W trybie 0-10 V nie da się odróżnić przerwanego przewodu od 0 V. Tam, gdzie 
 
 1. **Przed złożeniem** ustawić adres (S301, pozycje 1-7 binarnie, 8 = ustawienia fabryczne) i terminator J501 (tylko na końcach magistrali). Pod frontem nie ma do nich dostępu, tak samo do SWD (J301: 1 = 3,3 V, 2 = SWDIO, 3 = SWCLK, 4 = NRST, 5 = masa).
 2. Taśma FFC **20 żył**, raster 1 mm, **typ A**, ok. 15 cm.
-3. Front na 4 tulejkach 3,5 mm; długość sprawdzić pomiarem.
+3. Front na 4 tulejkach 4 mm; długość sprawdzić pomiarem.
 4. Ręcznie lutowane: zaciski, PS501, J301, J501 i złącze J201 od spodu frontu.
 
 ## Zamówienie w JLCPCB
 
-1. `KARIS01_revB.1_gerber.zip` (4 warstwy, przelotki zatkane) i `FRONT03_revA.2_gerber.zip` (2 warstwy).
+1. `KARIS01_revB.1_gerber.zip` (4 warstwy, przelotki zatkane) i `FRONT03_revA.3_gerber.zip` (2 warstwy).
 2. **Montaż z obu stron** (od spodu kilka elementów), wgrać BOM i CPL. Numer LCSC ma 15 pozycji, resztę dobrać po typie i obudowie.
 3. Rezystory 100 Ω, 15 Ω, 20 kΩ i 8,06 kΩ w kanałach muszą mieć **0,1 %**.
 4. **W podglądzie sprawdzić obrót każdego układu, tranzystora, diody i C201.**
@@ -127,10 +127,12 @@ Poprawionej wersji recenzent już nie oglądał. Sprawdziły ją kontrole automa
 
 1. Zmierzyć D6MG: otwory, ściankę między zaciskami, żebra i kołki pokrywy. Położenia pod pokrywą są ze skali rysunku, ±0,5 mm.
 2. Wydruk 1:1 włożyć do obudowy, przymierzyć zaciski.
-3. Diody 61-238: porównać ścięty róg i wyprowadzenia z kartą.
+3. Diody RGB 19-337 (1,6 x 1,6 mm): kreska na nadruku = strona katod, porównać z kartą.
 4. PS501: nóżki 1, 2, 5, 7 porównać z kupioną sztuką.
 5. Piny STM32 wczytać do CubeMX.
 
 ## Do zmierzenia na prototypie
 
 Dokładność przy zmianie temperatury, ograniczenie prądu przy 24 i 30 V, grzanie tranzystora, wpływ przeciążonego kanału na sąsiednie, udary, EMC.
+
+**Zmiana 30.12:** diody RGB na froncie 1,6 x 1,6 mm zamiast 5 x 5 mm (Everlight 19-337). Jasność: rejestr 750 (cały moduł) i 751 (diody stanu i kanałów), 0-100 %. Diody zasilane wprost (24 V, zła polaryzacja) nie mają regulacji.

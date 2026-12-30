@@ -1,19 +1,19 @@
-"""Generator schematu FRONT05 rev. C - procesor, Ethernet, pamięć i diody EPW EPM. Płytka pod pokrywą D9MG, dwie taśmy FFC 20 do EPM01."""
+"""Generator schematu FRONT05 rev. D - procesor, Ethernet, pamięć i diody EPW EPM. Płytka pod pokrywą D9MG, dwie taśmy FFC 20 do EPM01."""
 import json
 from common import DOWN, LEFT, RIGHT, UP, Board, Sheet, part, pin_net, porty, pwr, rzad, sheet_symbol, uklad, vpart, zasil
 from parts import J_SZYBKA, J_WOLNA
 
-B = Board("FRONT05", "C", "EPW EPM: procesor, Ethernet i diody", [
+B = Board("FRONT05", "D.1", "EPW EPM: procesor, Ethernet i diody", [
     ("01_tasmy_zasilanie", "Taśmy i zasilanie", 2), ("02_procesor", "Procesor", 3), ("03_ethernet", "Ethernet", 4), ("04_pamieci_nastawy", "Pamięci, adres, watchdog", 5), ("05_diody", "Diody", 6)])
 BOX = (20, 246, 250, 36, 5)
 
 # sygnał: (nóżka, kierunek, funkcja z listy KiCada albo GPIO)
 PINMAP = {
     "SCLK": ("PE12", "output", "SPI4_SCK"), "SDI": ("PE14", "output", "SPI4_MOSI"), "CS1": ("PE8", "output", "GPIO"), "CS2": ("PE9", "output", "GPIO"), "CS3": ("PE10", "output", "GPIO"),
-    "CS4": ("PC6", "output", "GPIO"), "IRQ0_N": ("PC7", "input", "GPIO"),
+    "IRQ0_N": ("PC7", "input", "GPIO"),
     "D1": ("PD7", "input", "SPI1_MOSI"), "D2": ("PB15", "input", "SPI2_MOSI"),
-    "MTRIP1": ("PE15", "output", "GPIO"), "MTRIP2": ("PD5", "output", "GPIO"), "MTRIP3": ("PD10", "output", "GPIO"),
-    "OC1_N": ("PD14", "input", "GPIO"), "OC2_N": ("PD15", "input", "GPIO"), "OC3_N": ("PE13", "input", "GPIO"), "OC4_N": ("PD6", "input", "GPIO"),
+    "MTRIP1": ("PE15", "output", "GPIO"), "MTRIP2": ("PD5", "output", "GPIO"), "MTRIP3": ("PD10", "output", "GPIO"), "MTRIP4": ("PC6", "output", "GPIO"), "MTRIP5": ("PD6", "output", "GPIO"),
+    "OC1_N": ("PD14", "input", "GPIO"), "OC2_N": ("PD15", "input", "GPIO"), "OC3_N": ("PE13", "input", "GPIO"),
     "SCL": ("PB8", "bidirectional", "I2C1_SCL"), "SDA": ("PB9", "bidirectional", "I2C1_SDA"), "U_TXD": ("PA9", "output", "USART1_TX"), "U_RXD": ("PA10", "input", "USART1_RX"), "U_DE": ("PA12", "output", "USART1_DE"),
     "E_REF": ("PA1", "input", "ETH_REF_CLK"), "E_MDIO": ("PA2", "bidirectional", "ETH_MDIO"), "E_CRS": ("PA7", "input", "ETH_CRS_DV"), "E_MDC": ("PC1", "output", "ETH_MDC"), "E_RX0": ("PC4", "input", "ETH_RXD0"), "E_RX1": ("PC5", "input", "ETH_RXD1"),
     "E_TXEN": ("PB11", "output", "ETH_TX_EN"), "E_TX0": ("PB12", "output", "ETH_TXD0"), "E_TX1": ("PB13", "output", "ETH_TXD1"), "E_RST": ("PD0", "output", "GPIO"),
@@ -28,8 +28,8 @@ RSCLK = {"PB3": "SPI1_SCK", "PD3": "SPI2_SCK"}     # zegar powrotny na dwa odbio
 
 def sheet_ffc(page):
     s = B.sheet("Taśmy i zasilanie", page)
-    s.section(20, 20, 270, 160, "A", "TAŚMY Z EPM01", ["Złącza od spodu, taśma typu A: styk n = styk 21 - n na EPM01 (J201 do J301, J202 do J302).", "R201-R206 dopasowują linie wychodzące."])
-    ser = {"SCLK": "R201", "SDI": "R202", "CS1": "R203", "CS2": "R204", "CS3": "R205", "CS4": "R206"}
+    s.section(20, 20, 270, 160, "A", "TAŚMY Z EPM01", ["Złącza od spodu, taśma typu A: styk n = styk 21 - n na EPM01 (J201 do J301, J202 do J302).", "R201-R205 dopasowują linie wychodzące."])
+    ser = {"SCLK": "R201", "SDI": "R202", "CS1": "R203", "CS2": "R204", "CS3": "R205"}
     zam = {"F_5V": "+5V", "RSCLK": "RSCLK_T"}
     for x, ref, m, v in ((76.2, "J201", J_SZYBKA, "EPM01 J301"), (134.62, "J202", J_WOLNA, "EPM01 J302")):
         j = part(s, "FFC20", ref, x, 78.74, value=v, side="top")
@@ -39,7 +39,7 @@ def sheet_ffc(page):
         pin_net(s, j.pin("MP"), "GND", DOWN, d=2.54)
     rzad(s, 33.02, 137.16, 15.24, [("R33", r, n, n + "_F") for n, r in ser.items()] + [("R33", "R%d" % (207 + i), "RSCLK_T", "RSCLK%d" % (i + 1)) for i in range(2)] + [("R100k", "R210", "U_DE", "GND")])
     zasil(s, "GND", 187.96, 129.54); zasil(s, "+5V", 200.66, 129.54); zasil(s, "+3V3", 213.36, 129.54)
-    wej = [(n, "input") for n in ("SCLK", "SDI", "CS1", "CS2", "CS3", "CS4", "TRIP1", "TRIP2", "TRIP3", "U_TXD", "U_DE")] + [("SCL", "bidirectional"), ("SDA", "bidirectional")] + [(n, "output") for n in ("RSCLK1", "RSCLK2", "D1", "D2", "IRQ0_N", "OC1_N", "OC2_N", "OC3_N", "OC4_N", "U_RXD", "F_24V")] + [("REV_K", "passive")]
+    wej = [(n, "input") for n in ("SCLK", "SDI", "CS1", "CS2", "CS3", "TRIP1", "TRIP2", "TRIP3", "TRIP4", "TRIP5", "U_TXD", "U_DE")] + [("SCL", "bidirectional"), ("SDA", "bidirectional")] + [(n, "output") for n in ("RSCLK1", "RSCLK2", "D1", "D2", "IRQ0_N", "OC1_N", "OC2_N", "OC3_N", "U_RXD", "F_24V")] + [("REV_K", "passive")]
     porty(s, wej, 185.42, 53.34, per=13, dx=45.72)
     s.section(276, 20, 406, 160, "B", "3,3 V DLA PROCESORA", ["U201 (TLV62569, 1,5 MHz): 0,6 V x (1 + 45,3k / 10k) = 3,32 V.", "Pobór ok. 0,6 A (procesor 0,35 A, Ethernet 0,12 A, karta", "0,1 A), dopuszczalne 2 A."])
     u = part(s, "TLV62569", "U201", 332.74, 73.66, side="top"); uklad(s, u, {"1": "+5V", "2": "GND", "3": "SW3", "4": "+5V", "5": "FB3"})
@@ -48,14 +48,14 @@ def sheet_ffc(page):
         tp = part(s, "TP", ref, 294.64 + 25.4 * i, 147.32, value=net, side="right", rot=0 if net == "GND" else 180); pin_net(s, tp.pin(1), net, DOWN if net == "GND" else UP, d=2.54)
     s.section(20, 166, 406, 240, "C", "UWAGI", [
         "Procesor jest na tej płytce, a cały tor wyłączania na EPM01: wyjęta taśma, zawieszony program albo zwarcie 3,3 V procesora nie wyłącza sprzętowego progu prądu.",
-        "RSCLK: zegar wracający razem z danymi. SPI4 nadaje zegar i rozkazy; SPI1 odbiera dane mierników 1 i 2, SPI2 mierników 3 i 4, jako układy podrzędne z zegarem RSCLK. Dwa mierniki można czytać naraz.",
+        "RSCLK: zegar wracający razem z danymi. SPI4 nadaje zegar i rozkazy; SPI1 odbiera dane mierników 1 i 2, SPI2 miernika 3, jako układy podrzędne z zegarem RSCLK. Dwa mierniki można czytać naraz.",
         "Długość taśmy do 15 cm. Zegar SPI 8-16 MHz (układ dopuszcza 20 MHz), tryb SPI sprawdzić w karcie. Potrzeba: 14 kanałów x 8 kS/s x 32 bity = 3,6 Mb/s na linię. Odbiorniki SPI1 i SPI2 nie mają NSS: program zeruje je przed każdą ramką."])
     return s, BOX
 
 
 def sheet_mcu(page):
     s = B.sheet("Procesor", page)
-    s.section(20, 20, 250, 240, "A", "STM32H723VGT6", ["Cortex-M7 550 MHz, 1 MB Flash, 564 kB RAM. Kwarc 25 MHz. Przebiegi: 28 kanałów x 8 kS/s x 2 bajty = 448 kB/s, okno w PSRAM (ark. 5), ciągły strumień po Ethernecie."])
+    s.section(20, 20, 250, 240, "A", "STM32H723VGT6", ["Cortex-M7 550 MHz, 1 MB Flash, 564 kB RAM. Kwarc 25 MHz. Przebiegi: 21 kanałów x 8 kS/s x 2 bajty = 336 kB/s, okno w PSRAM (ark. 5), ciągły strumień po Ethernecie."])
     u = part(s, "STM32H723", "U301", 137.16, 139.7, side="top")
     gdzie = {v[0]: k for k, v in PINMAP.items()}; gdzie.update({"PB3(JTDO": "RSCLK1", "PD3": "RSCLK2", "PH0": "OSC_IN", "PH1": "OSC_OUT", "PA13(JTMS": "SWDIO", "PA14(JTCK": "SWCLK", "NRST": "NRST", "BOOT0": "BOOT0"})
     zas = {"VDD": "+3V3", "VSS": "GND", "VSSA": "GND", "VBAT": "+3V3", "VDDA": "VDDA", "VREF+": "VDDA"}
@@ -106,7 +106,7 @@ def sheet_eth(page):
 
 def sheet_mem(page):
     s = B.sheet("Pamięci, adres, watchdog", page)
-    s.section(20, 20, 200, 130, "A", "PAMIĘĆ PRZEBIEGÓW I KARTA microSD", ["U501: 8 MB, ok. 18 s wszystkich 28 kanałów przy 8 kS/s.", "Karta: rejestracje zakłóceń (COMTRADE) i jakość energii."])
+    s.section(20, 20, 200, 130, "A", "PAMIĘĆ PRZEBIEGÓW I KARTA microSD", ["U501: 8 MB, ok. 24 s wszystkich 21 kanałów przy 8 kS/s.", "Karta: rejestracje zakłóceń (COMTRADE) i jakość energii."])
     u = part(s, "PSRAM", "U501", 58.42, 71.12, side="top"); uklad(s, u, {"1": "Q_CS", "6": "Q_CLK", "5": "Q_IO0", "2": "Q_IO1", "3": "Q_IO2", "7": "Q_IO3", "8": "+3V3", "4": "GND"})
     j = part(s, "USD", "J501", 142.24, 76.2, side="top"); uklad(s, j, {"1": "SD_D2", "2": "SD_D3", "3": "SD_CMD", "4": "+3V3", "5": "SD_CK", "6": "GND", "7": "SD_D0", "8": "SD_D1", "9": "GND", "10": "SD_DET", "11": "GND"})
     rzad(s, 27.94, 111.76, 13.97, [("C100n", "C501", "+3V3", "GND"), ("R10k", "R501", "+3V3", "Q_CS"), ("C10u", "C502", "+3V3", "GND"), ("C100n", "C503", "+3V3", "GND"), ("R47k", "R502", "+3V3", "SD_D0"), ("R47k", "R503", "+3V3", "SD_D1"), ("R47k", "R504", "+3V3", "SD_D2"), ("R47k", "R505", "+3V3", "SD_D3"), ("R47k", "R506", "+3V3", "SD_CMD"), ("R47k", "R507", "+3V3", "SD_DET")])
@@ -114,20 +114,21 @@ def sheet_mem(page):
     sw = part(s, "DIP8", "S501", 254.0, 76.2, side="top"); m = {str(i + 1): ("ADDR%d" % i if i < 7 else "CFG") for i in range(8)}; m.update({str(k): "GND" for k in range(9, 17)}); uklad(s, sw, m)
     zasil(s, "+3V3", 287.02, 60.96); zasil(s, "GND", 299.72, 60.96)
     s.section(20, 136, 406, 240, "C", "WATCHDOG SPRZĘTOWY", ["Ten sam układ co w innych modułach EPW: WD_KICK 1 kHz z pętli głównej. Program stoi: po ok. 60-130 ms F_OK = 0, diody gasną, ERR świeci. Osobno włączyć IWDG (restart). Tor wyłączania na EPM01 działa dalej."])
-    rzad(s, 38.1, 170.18, 15.24, [("R1k", "R508", "WD_KICK", "WK1"), ("C100n", "C504", "WK1", "WK2"), ("1N4148", "D501", "+3V3", "WK2", dict(rot=270)), ("1N4148", "D502", "WK2", "WK3", dict(rot=270)), ("C1u", "C505", "+3V3", "WK3"), ("R47k", "R509", "WK3", "WB"), ("R220k", "R510", "+3V3", "WB"), ("R10k", "R511", "F_OK", "GND"), ("R47k", "R512", "F_OK", "WD_OK"), ("R1Ms", "R513", "F_OK", "GND")] + [("R10k", "R51%d" % (3 + i), "MTRIP%d" % i, "GND") for i in (1, 2, 3)] + [])
+    rzad(s, 38.1, 170.18, 15.24, [("R1k", "R508", "WD_KICK", "WK1"), ("C100n", "C504", "WK1", "WK2"), ("1N4148", "D501", "+3V3", "WK2", dict(rot=270)), ("1N4148", "D502", "WK2", "WK3", dict(rot=270)), ("C1u", "C505", "+3V3", "WK3"), ("R47k", "R509", "WK3", "WB"), ("R220k", "R510", "+3V3", "WB"), ("R10k", "R511", "F_OK", "GND"), ("R47k", "R512", "F_OK", "WD_OK"), ("R1Ms", "R513", "F_OK", "GND")] + [("R10k", "R51%d" % (3 + i), "MTRIP%d" % i, "GND") for i in (1, 2, 3, 4, 5)])
     u = part(s, "LVC08", "U502", 78.74, 215.9, side="right")
-    uklad(s, u, {"1": "MTRIP1", "2": "F_OK", "3": "TRIP1", "4": "MTRIP2", "5": "F_OK", "6": "TRIP2", "9": "MTRIP3", "10": "F_OK", "8": "TRIP3", "12": "GND", "13": "GND", "11": None, "14": "+3V3", "7": "GND"})
-    rzad(s, 129.54, 214.63, 15.24, [("C100n", "C506", "+3V3", "GND")])
-    s.lines(144.0, 208.0, ["U502: rozkaz programu przechodzi tylko, gdy program żyje.", "Start, wgrywanie i zawieszenie procesora nie dają TRIP."], step=4.2)
+    uklad(s, u, {"1": "MTRIP1", "2": "F_OK", "3": "TRIP1", "4": "MTRIP2", "5": "F_OK", "6": "TRIP2", "9": "MTRIP3", "10": "F_OK", "8": "TRIP3", "12": "MTRIP4", "13": "F_OK", "11": "TRIP4", "14": "+3V3", "7": "GND"})
+    u = part(s, "LVC1G08", "U503", 243.84, 215.9, side="top"); uklad(s, u, {"1": "MTRIP5", "2": "F_OK", "3": "GND", "4": "TRIP5", "5": "+3V3"}, 5.08)
+    rzad(s, 129.54, 214.63, 15.24, [("C100n", "C506", "+3V3", "GND"), ("C100n", "C507", "+3V3", "GND")])
+    s.lines(154.0, 208.0, ["U502, U503: rozkaz programu przechodzi tylko, gdy program żyje.", "Start, wgrywanie i zawieszenie procesora nie dają TRIP."], step=4.2)
     q = part(s, "BC857B", "Q501", 205.74, 170.18, mirror="x", side="right"); uklad(s, q, {"1": "WB", "2": "+3V3", "3": "F_OK"}, 5.08)
-    porty(s, [("Q_CLK", "input"), ("Q_CS", "input")] + [("Q_IO%d" % i, "bidirectional") for i in range(4)] + [("SD_CK", "input"), ("SD_CMD", "bidirectional"), ("SD_D0", "bidirectional"), ("SD_DET", "output")] + [("ADDR%d" % i, "output") for i in range(7)] + [("CFG", "output"), ("WD_KICK", "input"), ("WD_OK", "output"), ("F_OK", "output")] + [("MTRIP%d" % i, "input") for i in (1, 2, 3)] + [("TRIP%d" % i, "output") for i in (1, 2, 3)], 264.16, 175.26, per=11, dx=45.72)
+    porty(s, [("Q_CLK", "input"), ("Q_CS", "input")] + [("Q_IO%d" % i, "bidirectional") for i in range(4)] + [("SD_CK", "input"), ("SD_CMD", "bidirectional"), ("SD_D0", "bidirectional"), ("SD_DET", "output")] + [("ADDR%d" % i, "output") for i in range(7)] + [("CFG", "output"), ("WD_KICK", "input"), ("WD_OK", "output"), ("F_OK", "output")] + [("MTRIP%d" % i, "input") for i in (1, 2, 3, 4, 5)] + [("TRIP%d" % i, "output") for i in (1, 2, 3, 4, 5)], 279.4, 175.26, per=12, dx=43.18)
     return s, BOX
 
 
 def sheet_led(page):
     s = B.sheet("Diody", page)
     s.section(20, 20, 270, 240, "A", "OSIEM DIOD RGB SWOBODNIE PROGRAMOWALNYCH", [
-        "RGB1-RGB4: ogólne jak w każdym module EPW (np. napięcie przed i za stycznikiem, wyłączanie). RGB5-RGB8: domyślnie szyny główne, MH, WF, obwody EG. Znaczenie, kolor i miganie ustala EPW Studio.",
+        "RGB1-RGB4: ogólne jak w każdym module EPW (np. napięcie przed i za stycznikiem, wyłączanie). RGB5-RGB8: domyślnie szyny główne, MH, WF, wyłączanie. Znaczenie, kolor i miganie ustala EPW Studio.",
         "Prąd 41 x 1,21 V / 20k = 2,5 mA na kolor. F_OK = 0 odcina zasilanie diod (Q605, Q606)."])
     for m in (1, 2):
         x = 66.04 + 119.38 * (m - 1)

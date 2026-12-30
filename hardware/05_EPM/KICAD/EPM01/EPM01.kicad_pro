@@ -285,6 +285,74 @@
         "via_diameter": 0.5,
         "via_drill": 0.3,
         "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.12,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "STYK1A",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "via_diameter": 0.5,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.12,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "STYK1B",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "via_diameter": 0.5,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.12,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "STYK2A",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "via_diameter": 0.5,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.12,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "STYK2B",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "via_diameter": 0.5,
+        "via_drill": 0.3,
+        "wire_width": 6
       }
     ],
     "meta": {
@@ -575,71 +643,11 @@
       },
       {
         "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/AVO"
+        "pattern": "/Styki wyłączające K1 i K2/KD1"
       },
       {
         "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/CF1"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/DVO"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/FAN"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/FAP"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/FBN"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/FBP"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/FCN"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/FCP"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/IAN"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/IAP"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/IBN"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/IBP"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/ICN"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/ICP"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/IQ0"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Pomiar 4: obwody EG/REF"
+        "pattern": "/Styki wyłączające K1 i K2/KD2"
       },
       {
         "netclass": "POMIAR",
@@ -655,15 +663,7 @@
       },
       {
         "netclass": "POMIAR",
-        "pattern": "/Zaciski przekładników i zegar/CKB4"
-      },
-      {
-        "netclass": "POMIAR",
         "pattern": "/Zaciski przekładników i zegar/CKO"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "/Zasilanie części pomiarowej/V5_M"
       },
       {
         "netclass": "POMIAR",
@@ -739,31 +739,23 @@
       },
       {
         "netclass": "POMIAR",
-        "pattern": "C41N"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "C41P"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "C42N"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "C42P"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "C43N"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "C43P"
-      },
-      {
-        "netclass": "POMIAR",
         "pattern": "GND_M"
+      },
+      {
+        "netclass": "STYK1A",
+        "pattern": "K1A"
+      },
+      {
+        "netclass": "STYK1B",
+        "pattern": "K1B"
+      },
+      {
+        "netclass": "STYK2A",
+        "pattern": "K2A"
+      },
+      {
+        "netclass": "STYK2B",
+        "pattern": "K2B"
       },
       {
         "netclass": "POMIAR",
@@ -779,10 +771,6 @@
       },
       {
         "netclass": "POMIAR",
-        "pattern": "MCLK4"
-      },
-      {
-        "netclass": "POMIAR",
         "pattern": "MCS1"
       },
       {
@@ -792,10 +780,6 @@
       {
         "netclass": "POMIAR",
         "pattern": "MCS3"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "MCS4"
       },
       {
         "netclass": "POMIAR",
@@ -811,6 +795,14 @@
       },
       {
         "netclass": "POMIAR",
+        "pattern": "MK1"
+      },
+      {
+        "netclass": "POMIAR",
+        "pattern": "MK2"
+      },
+      {
+        "netclass": "POMIAR",
         "pattern": "MOC1_N"
       },
       {
@@ -820,10 +812,6 @@
       {
         "netclass": "POMIAR",
         "pattern": "MOC3_N"
-      },
-      {
-        "netclass": "POMIAR",
-        "pattern": "MOC4_N"
       },
       {
         "netclass": "POMIAR",
@@ -1056,6 +1044,10 @@
       {
         "netclass": "POMIAR",
         "pattern": "V2NP"
+      },
+      {
+        "netclass": "POMIAR",
+        "pattern": "V5_M"
       }
     ]
   },
@@ -1071,8 +1063,18 @@
     "page_layout_descr_file": ""
   },
   "schematic": {
+    "drawing": {
+      "default_line_thickness": 6.0,
+      "default_text_size": 50.0,
+      "intersheets_ref_show": false
+    },
     "legacy_lib_dir": "",
-    "legacy_lib_list": []
+    "legacy_lib_list": [],
+    "meta": {
+      "version": 1
+    },
+    "subpart_first_id": 65,
+    "subpart_id_separator": 0
   },
   "sheets": [],
   "text_variables": {}
