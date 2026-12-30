@@ -459,7 +459,22 @@
       "command_rejected_title": "Command Rejected",
       "command_rejected_text": "Command blocked by Logic Engine.\nReason: {reason}",
       "button_refused_title": "Push button refused",
-      "button_refused_text": "The push button's write of {bit} was refused.\nReason: {reason}"
+      "button_refused_text": "The push button's write of {bit} was refused.\nReason: {reason}",
+      "alarm_confirm_title": "Alarm system",
+      "alarm_confirm_text": "{action}: {target}?\nThe request goes to the alarm system, which decides and answers.",
+      "alarm_refused_title": "Alarm request refused",
+      "alarm_refused_text": "{action} ({target}) was refused.\nReason: {reason}",
+      "alarm_no_intrusion": "This project has no alarm system (no zones or lines), so the button has nobody to ask.",
+      "alarm_access_purpose": "Alarm system: {action} from the Synoptic screen",
+      "alarm_target_system": "the whole system",
+      "alarm_action_arm_full": "Arm",
+      "alarm_action_arm_night": "Arm at night",
+      "alarm_action_disarm": "Disarm",
+      "alarm_action_bypass_line": "Bypass line",
+      "alarm_action_unbypass_line": "Lift line bypass",
+      "alarm_action_walk_test_start": "Start walk test",
+      "alarm_action_walk_test_stop": "Stop walk test",
+      "alarm_action_silence": "Silence the sounder"
     },
     "system_topology": {
       "info_title": "DEVICE INFORMATION",

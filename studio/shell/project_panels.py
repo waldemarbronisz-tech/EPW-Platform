@@ -99,6 +99,7 @@ from PySide6.QtWidgets import (
 )
 
 from shared.addressing import format_address, parse_address, try_parse_address
+from shared import alarm_buttons as AB
 from shared.logic import point_roles
 from shared.help_animation import AnimatedHelpBrowser
 from shared.logic.internal_bits import direction_of, internal_bit_id, panel_level_of
@@ -777,6 +778,12 @@ def push_button_bit(obj: dict) -> str:
     bindings = obj.get("bindings") if isinstance(obj, dict) else None
     command = bindings.get("command") if isinstance(bindings, dict) else None
     return str((command or {}).get("tag") or "").strip() if isinstance(command, dict) else ""
+
+
+def push_button_action(obj: dict) -> tuple:
+    """Etap E: `(action, target)` of an ALARM button (bindings.command.action /
+    .target) - `("", "")` for a bit button or anything else."""
+    return AB.alarm_button_action(obj)
 
 
 def screen_push_buttons(project) -> list:
@@ -5622,9 +5629,43 @@ def validate_project(project) -> list:
     # BOOL, be IN, and let the panel write it; anything else is a
     # button that does nothing, which the designer should hear about
     # here rather than at the panel.
+    zone_ids = {z.id for z in project.zones}
+    line_ids = {l.id for l in project.lines}
     for screen_name, obj in screen_push_buttons(project):
         bit_id = push_button_bit(obj)
         label = obj.get("text") or obj.get("id") or "?"
+        action, target = push_button_action(obj)
+        if action:
+            # Etap E: an ALARM button asks the intrusion system for its
+            # action on a zone or a line of THIS project. A name nobody
+            # knows is a button the panel will refuse at the first click -
+            # better heard here. A button with both a bit and an action
+            # does only the action, so the bit is dead weight.
+            if bit_id:
+                issues.append(ValidationIssue(
+                    "warning", tr("validation.msg_alarm_button_also_bit", screen=screen_name, button=label, bit=bit_id),
+                    "screens", "", "",
+                ))
+            kind = AB.target_kind(action)
+            if not kind:
+                issues.append(ValidationIssue(
+                    "error", tr("validation.msg_alarm_button_unknown_action", screen=screen_name, button=label,
+                                action=action, actions=", ".join(AB.ALARM_ACTIONS)),
+                    "screens", "", "",
+                ))
+            elif kind == "zone" and target not in zone_ids:
+                issues.append(ValidationIssue(
+                    "error", tr("validation.msg_alarm_button_unknown_zone", screen=screen_name, button=label,
+                                action=action, target=target or "—"),
+                    "screens", "", "",
+                ))
+            elif kind == "line" and target not in line_ids:
+                issues.append(ValidationIssue(
+                    "error", tr("validation.msg_alarm_button_unknown_line", screen=screen_name, button=label,
+                                action=action, target=target or "—"),
+                    "screens", "", "",
+                ))
+            continue
         if not bit_id:
             issues.append(ValidationIssue(
                 "warning", tr("validation.msg_button_no_bit", screen=screen_name, button=label),

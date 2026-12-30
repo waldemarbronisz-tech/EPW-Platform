@@ -454,7 +454,8 @@ class MainWindow(QMainWindow):
                                           apparatus_registry=self.apparatus_registry,
                                           access_manager=self.access_manager,
                                           command_manager=self.command_manager,
-                                          internal_bits=self.internal_bits)
+                                          internal_bits=self.internal_bits,
+                                          intrusion_manager=self.intrusion_manager)
         _add_page("main_view", self.page_synoptic)
 
         # ALWAYS ON.

@@ -19,8 +19,8 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 | A — dokończenie sprzątania | **zrobione** (A3 jako PROPOSED) | `4e08d52` | płótno bierze węzły z tej samej `Topology` co drzewko; lista urządzeń budowana z projektu, status nigdy z literału; A3 opisane, nie wdrożone |
 | B — katalog modułów | **zrobione** | `965890e` | `ADA-SEC` typ 3 w katalogu, nastawy i obraz SEC, deklaracje karty w formacie projektu (schemat 4), trzy kontrole magistrali w Studiu, mapa rejestrów SEC i EPM jako BLOCKED |
 | C — alarm: moduł rządzi | **zrobione** | `48dae33` | autorytet w module, żądania przez `CommandManager`, zero zapisu uzbrojenia i blokad w `runtime_state.json`, lista blokad i stan modułu widoczne stale, rozbieżność = alarm |
-| D — EPW Studio | **zrobione** (profile Connect prawdziwych urządzeń: BLOCKED — MISSING SOURCE) | *(numer w następnym commicie)* | „Konfiguracja zespołu urządzeń" z frontami na żywo i zakładkami ADA-16 / KARIS-8 / ADA-SEC, nastawy modułu, wartości z aparatów jako wyliczone, linie SEC, dwie magistrale, wykrywanie modułów z rozjazdem, gałęzie „Płyta CORE", „EPW Connect", „Energia" z podglądem na żywo, sześć nowych kontroli projektu, pomoc i tłumaczenia; dwa małe dodatki REST w runtime (`/core-board`, pole `front` w `/modules`) |
-| E — przyciski w synoptyce | nietknięte | — | uzbrój / rozbrój / zablokuj / odblokuj / test jako żądania |
+| D — EPW Studio | **zrobione** (profile Connect prawdziwych urządzeń: BLOCKED — MISSING SOURCE) | `2b827d6` | „Konfiguracja zespołu urządzeń" z frontami na żywo i zakładkami ADA-16 / KARIS-8 / ADA-SEC, nastawy modułu, wartości z aparatów jako wyliczone, linie SEC, dwie magistrale, wykrywanie modułów z rozjazdem, gałęzie „Płyta CORE", „EPW Connect", „Energia" z podglądem na żywo, sześć nowych kontroli projektu, pomoc i tłumaczenia; dwa małe dodatki REST w runtime (`/core-board`, pole `front` w `/modules`) |
+| E — przyciski w synoptyce | **zrobione** | *(numer w następnym commicie)* | przycisk synoptyki z działaniem alarmowym (uzbrój / uzbrój nocą / rozbrój / zablokuj / odblokuj / test start / test stop / wycisz) na strefie lub linii; kliknięcie = pytanie + żądanie przez `IntrusionManager.request_action()` → z `ADA-SEC` przez `CommandManager`; każda odmowa z powodem; edytor synoptyki i kontrola projektu w Studiu; słownik wspólny `shared/alarm_buttons.py` |
 | F — próba na symulatorze | nietknięte | — | symulator `ADA-SEC`, pełna próba od projektu do panelu |
 | G — czarna skrzynka i odtwarzanie | nietknięte | — | stan w chwili T, bufor kołowy, suwak czasu na synoptyce |
 | H — widok frontów urządzeń | **runtime zrobiony, Studio czeka na D** | `8feecc0` + `bf9446a` | opis frontów w katalogu prosto z plików KiCada, jedna implementacja rysowania (`shared/front_view.py`), zakładka „Device network" zastąpiła Topologię w EPW OS. **Punkt 2 dokumentu — widok frontów w Studiu — robię w etapie D**, bo to ta sama strona |
@@ -568,6 +568,158 @@ polaryzację — zapisane tu na później.
   wnioskowane; CORE „bez usługi płyty" zamiast „na zawsze".
 - `test_core_board.py` bez zmian (12 zielonych) — atrapa zwraca to, co
   zapisano, dopóki test nie każe inaczej.
+
+## Etap E — przyciski w synoptyce (2026-12-30, druga maszyna)
+
+Przycisk na ekranie synoptycznym (`scada.push_button`) dostał drugą rolę.
+Do tej pory pisał jeden bit WE logiki. Teraz może zamiast tego nieść
+**działanie alarmowe** na strefie albo linii: uzbrój, uzbrój nocą, rozbrój,
+zablokuj linię, odblokuj linię, rozpocznij test, zakończ test, wycisz
+sygnalizator. Jeden przycisk robi jedno z dwojga; gdy ma i bit, i
+działanie, wykonuje działanie, a „Sprawdź projekt” to zgłasza.
+
+Słownik jest jeden dla Studia i panelu: `shared/alarm_buttons.py`. Nazwy
+działań to nazwy komend ADA Secure z `module_catalog.SEC_CMD_NAMES`
+(ARM_FULL, ARM_NIGHT, DISARM, BYPASS_LINE, UNBYPASS_LINE, WALK_TEST_START,
+WALK_TEST_STOP, SILENCE), więc z modułem `ADA-SEC` w projekcie przycisk prosi
+dokładnie o to, co moduł umie wykonać.
+
+### Droga kliknięcia (runtime)
+
+`SynopticScreenWidget` → `PageSynoptic.press_alarm_button()` →
+`IntrusionManager.request_action()` → metoda, którą od zawsze woła strona
+alarmu (`arm_zone` / `disarm_zone` / `bypass_line` / `start_walk_test` /
+`stop_walk_test` / `silence`) → z modułem `ADA-SEC`:
+`_delegate_to_module()` → `SecModuleAuthority.request()` →
+**`CommandManager.request_command_ex("<karta>.SEC", "<działanie>")`**.
+Panel nie zmienia stanu alarmu ani nie pisze żadnego wyjścia. Bez modułu
+decyduje system alarmowy w oprogramowaniu, tą samą ścieżką co ze strony
+alarmu, z tymi samymi poziomami, użytkownikami i wpisami do dziennika.
+
+Co jest nowe, to **odpowiedź**: `request_action()` zwraca `ActionResult`
+z powodem każdej odmowy. Dotąd `disarm_zone()`, `bypass_line()` i reszta
+oddawały samo `False`; powód modułu (`_delegate_to_module`) ginął. Teraz
+`_delegate_to_module()` zapamiętuje ostatnią odpowiedź modułu, a ścieżka
+programowa nazywa swoje odmowy wprost („Zone 'Parter' is already disarmed”,
+„Line 'Drzwi' is already bypassed”, „No zone is in alarm”, „Unknown zone”,
+„Access denied - Engineer level or higher required.”). Odmowa bez słów nie
+istnieje.
+
+Zasady przycisku na panelu:
+- poziom jak na stronie alarmu: Operator uzbraja, rozbraja i wycisza,
+  Engineer blokuje linię i prowadzi test; za niski poziom = `deny_access`
+  bez żadnego żądania;
+- najpierw pytanie „Uzbrój: Parter?” (`QMessageBox`), potem żądanie;
+- uzbrojenie przy otwartej linii: `arm_zone()` odpowiada
+  `needs_confirmation` z listą linii → ten sam `ArmConfirmPopup` co na
+  stronie alarmu → `force=True` dopiero po „tak”;
+- odmowa: okno „Żądanie alarmowe odrzucone” z działaniem, celem i powodem;
+- kto: `access_manager.current_actor()` / `current_user_id()` jak na stronie
+  alarmu, więc dziennik i `CommandManager` dostają osobę, nie poziom;
+- nasadka świeci z tagu stanu (`Security.Zone.<id>.State` dla uzbrój /
+  rozbrój, `WalkTestActive` dla testu, `Security.System.SirenActive` dla
+  wycisz). Blokada linii nie ma tagu w systemie programowym, więc jej
+  nasadka pozostaje ciemna i nie jest „na żywo” — ta sama zasada co przy
+  diodach frontów: bez źródła nie ma światła.
+
+### Studio
+
+- `project_panels.push_button_action()` i rozszerzenie kontroli 12:
+  działanie, którego panel nie zna (błąd, z listą dozwolonych); strefa /
+  linia, której nie ma w dziale Alarm (błąd); przycisk alarmowy z bitem
+  (ostrzeżenie: bit nie zostanie zapisany). Przycisk alarmowy nie jest już
+  „przyciskiem bez bitu”.
+- Edytor synoptyki (TypeScript): w grupie „Przycisk” pole „Działanie”
+  (bit albo jedno z ośmiu działań), pole „Strefa (id)” / „Linia (id)”
+  wg rodzaju działania, nota, że na panelu kliknięcie pyta i idzie jako
+  żądanie. `bindings.command.action` / `.target` w typie obiektu. Podgląd
+  panelu w Studiu **nie przekazuje** przycisku alarmowego do sterownika
+  (`pushButtonCommands` → `[]`): Studio konfiguruje i podgląda, nie
+  uzbraja. Nasadka w podglądzie nie udaje stanu.
+- Tłumaczenia pl/en: 17 kluczy `pages.synoptic.alarm_*` w runtime,
+  4 komunikaty `validation.msg_alarm_button_*` w Studiu, 16 kluczy
+  `push_button.*` w edytorze. Pomoc panelu `mv_synoptic.md` (pl/en):
+  rozdział „Przyciski alarmowe”.
+- Format projektu: żadnego nowego pola w `projekt.epw` — przycisk to
+  obiekt ekranu w osadzonym dokumencie synoptyki, a dwa nowe klucze w
+  `bindings.command` stary czytnik pomija. `shared/addressing.py`
+  nietknięty, `safety_kernel.py` nietknięty.
+
+### Czym udowodnione
+
+`runtime/epw_os/tests/test_synoptic_alarm_buttons.py` (9 testów):
+- `test_a_click_with_an_ada_sec_module_is_a_request_through_the_command_manager_and_writes_nothing`
+  — kliknięcie „UZBRÓJ” z kartą ADA-SEC daje dokładnie jedno
+  `request_command_ex("SEC1.SEC", "ARM_FULL", user="Jan Kowalski", source="GUI")`,
+  stan strefy lokalnie bez zmian, wpis `SEC_MODULE_REQUEST` w dzienniku;
+  blokada linii od Engineera tą samą drogą.
+- `test_a_request_the_command_manager_blocks_is_shown_with_the_managers_reason`
+  — `CommandManager` odpowiada BLOCKED „Platform Safety: training mode”,
+  żądanie zostało złożone (nie odrzucone przed nim), okno odmowy zawiera
+  ten powód, działanie i nazwę strefy. **To jest dowód etapu.**
+- `test_a_user_level_session_is_denied_before_any_request_and_a_bypass_needs_an_engineer`
+  — poziom User: `deny_access(Operator, …)`, zero żądań; Operator przy
+  blokadzie linii: `deny_access(Engineer, …)`; `request_action()` sam
+  odmawia z powodem poziomu.
+- `test_without_a_module_the_software_path_arms_asks_about_an_open_line_and_names_its_refusals`
+  — otwarte drzwi (`SEC1.DI.1 = False`): `needs_confirmation` z `["L1"]`,
+  nic nie uzbrojone przed odpowiedzią, `ArmConfirmPopup` dostaje nazwę
+  strefy i linii; potem każda odmowa ścieżki programowej ma słowa
+  (drugie rozbrojenie, druga blokada, test bez testu, wyciszenie bez
+  alarmu, nieznana strefa / linia / działanie).
+- `test_present_object_reads_the_action_and_lights_the_cap_from_the_zone_state_tag`
+  — nasadka z tagu stanu, ciemna bez tagu i przy złej jakości, blokada
+  linii nigdy „na żywo”, działanie wygrywa z bitem.
+- `test_the_widget_hands_the_click_to_the_page_with_the_action`,
+  `test_a_declined_confirmation_sends_nothing`,
+  `test_a_project_without_an_alarm_system_tells_the_button_so`,
+  `test_the_vocabulary_is_one_for_studio_and_the_panel_and_the_texts_exist_in_both_languages`.
+
+`studio/shell/tests/test_alarm_buttons_studio.py` (6 testów): komunikaty
+kontroli projektu słowo w słowo po polsku i po angielsku dla nieznanego
+działania, nieznanej strefy, nieznanej linii i bitu na przycisku
+alarmowym; poprawne przyciski milczą, przycisk bitowy zachowuje własne
+kontrole; projekt bez stref zgłasza każdy przycisk strefowy, „wycisz” bez
+celu nie; słowniki edytora mają osiem działań w obu językach, a
+`previewSlice.ts` tę samą listę.
+
+`studio/synoptic/src/tests/push-button.test.ts` (+3): osiem działań z
+rodzajem celu i etykietą w obu językach, odczyt `action`/`target`,
+podgląd nie przekazuje nic.
+
+Zrzuty (obejrzane): `docs/screenshots/stage_e/synoptic_alarm_buttons.png`
+(cztery przyciski alarmowe i jeden bitowy, nasadka „UZBRÓJ PARTER” świeci
+po uzbrojeniu), `alarm_request_refused.png` (okno odmowy z powodem z
+`CommandManager`), `alarm_confirm.png` (pytanie przed żądaniem).
+
+### Pełne zestawy po E (z korzenia repo, Python 3.12.10, przypięte wersje)
+
+| zestaw | wynik |
+|---|---|
+| `runtime/epw_os/tests` | 2028 passed, 334 skipped, 3 failed — te same trzy co zawsze na Windows (`pty`, dwa od rozdzielczości zegara), opisane w „Znane tło” |
+| `runtime/gui_smoke` | 158 passed |
+| `shared` | 257 passed |
+| `studio/shell` (cały katalog) | 378 passed (372 + 6 nowych) |
+| `studio/logic` | 2319 passed, 1 skipped |
+| Synoptic `npm run lint` / `npm test` / `npm run build` | lint czysty, 1466 testów (1463 + 3), build czysty |
+| `test_pinned_versions_are_what_is_installed.py` | 6 passed |
+
+### Zmienione istniejące testy i dlaczego
+
+Żadnego. Nowe zachowanie siedzi obok starego: przycisk bez `action` jest
+dokładnie tym, czym był.
+
+### Czego nie zrobiłem w E i dlaczego
+
+- Potwierdzenie z panelu dotykowego używa `QMessageBox.question`, nie
+  `ConfirmationPopup` aparatów — tamten popup mówi o stanach OPEN/CLOSED
+  aparatu, które dla strefy nie mają sensu. Jeśli ma być jeden wygląd,
+  to osobne, małe zadanie.
+- Przycisk alarmowy w panelu przeglądarkowym (etap 4) — nie ruszałem;
+  panel webowy nie rysuje ekranów synoptycznych.
+- Nic nie jest sprawdzone na sprzęcie: moduł `ADA-SEC` odpowiada tylko
+  w teście atrapą `CommandManager`; zapis Modbus do rejestrów 400–403 i
+  symulator `ADA-SEC` to etap F.
 
 ## Środowisko
 

@@ -22,6 +22,7 @@ import type { SetpointRow } from '../elements/SetpointElement';
 import { getSetpointCapableDevices } from '../elements/SetpointResolver';
 import { INDICATOR_DIODE_STATES } from '../symbols/scada/IndicatorDiodeSymbol';
 import { DEFAULT_PULSE_MS } from '../symbols/scada/PushButtonSymbol';
+import { ALARM_ACTIONS, alarmButtonAction, alarmTargetKind } from '../store/previewSlice';
 import { FONT_SIZE_BASE, FONT_SIZE_SMALL } from '../theme/ScadaTheme';
 import type { SynopticConnection, SynopticObject } from '../store';
 import { describeObject } from '../utils/ObjectDisplay';
@@ -1252,6 +1253,33 @@ export const PropertyInspector: React.FC = () => {
         {selectedObj.type === 'scada.push_button' && (
           <div className="property-group">
             <div className="property-group-title">{tr('push_button.title')}</div>
+            {/* Etap E: the button either writes a bit or asks the alarm system
+                for an action on a zone/line - one of the two, so the bit and
+                mode rows give way to the target row for an alarm button. */}
+            <div className="property-row">
+              <label>{tr('push_button.action')}</label>
+              <select name="bindings.command.action" value={alarmButtonAction(selectedObj)} title={tr('push_button.action_hint')}
+                onChange={handleChange} onBlur={() => useStore.getState().saveHistory()}>
+                <option value="">{tr('push_button.action_bit')}</option>
+                {ALARM_ACTIONS.map(action => (
+                  <option key={action} value={action}>{tr(`push_button.action_${action.toLowerCase()}`)}</option>
+                ))}
+              </select>
+            </div>
+            {alarmButtonAction(selectedObj) && alarmTargetKind(alarmButtonAction(selectedObj)) !== 'system' && (
+              <div className="property-row">
+                <label>{alarmTargetKind(alarmButtonAction(selectedObj)) === 'line' ? tr('push_button.target_line') : tr('push_button.target_zone')}</label>
+                <input type="text" name="bindings.command.target" placeholder={alarmTargetKind(alarmButtonAction(selectedObj)) === 'line' ? 'L1' : 'PARTER'}
+                  title={tr('push_button.target_hint')}
+                  value={selectedObj.bindings?.command?.target || ''} onChange={handleChange} onBlur={() => useStore.getState().saveHistory()} />
+              </div>
+            )}
+            {alarmButtonAction(selectedObj) && (
+              <div className="property-row">
+                <span style={{ fontSize: FONT_SIZE_SMALL, opacity: 0.8 }}>{tr('push_button.action_note')}</span>
+              </div>
+            )}
+            {!alarmButtonAction(selectedObj) && (<>
             <div className="property-row">
               <label>{tr('push_button.bit')}</label>
               <input type="text" name="bindings.command.tag" placeholder="M.NAZWA" title={tr('push_button.bit_hint')}
@@ -1276,6 +1304,7 @@ export const PropertyInspector: React.FC = () => {
                 <span style={{ fontSize: FONT_SIZE_SMALL, opacity: 0.8 }}>{tr('push_button.no_bit')}</span>
               </div>
             )}
+            </>)}
           </div>
         )}
 

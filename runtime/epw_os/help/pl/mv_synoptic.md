@@ -26,3 +26,18 @@ po zadanym czasie FALSE). Zapis podlega tym samym zasadom co na stronie
 [Bity wewnętrzne](help://dio_internal_bits): poziom dostępu z rejestru
 bitu, wpis w dzienniku audytowym, bit wymuszony ze Studia nie daje się
 przełączyć — odmowa pokazuje powód.
+
+## Przyciski alarmowe
+
+Przycisk może zamiast bitu nieść **działanie alarmowe**: uzbrój, uzbrój
+nocą, rozbrój, zablokuj linię, odblokuj, rozpocznij lub zakończ test,
+wycisz sygnalizator — na strefie albo linii wskazanej w Studio. Kliknięcie
+najpierw pyta, potem idzie jako **żądanie** do systemu alarmowego: z
+modułem `ADA-SEC` w projekcie żądanie wychodzi przez menedżera komend do
+modułu, który decyduje we własnym firmware; bez modułu decyduje system
+alarmowy w oprogramowaniu. Panel sam nigdy nie zmienia stanu alarmu.
+Odmowa (za niski poziom, strefa niedostępna dla tej osoby, „nie” od
+modułu) pokazuje powód; uzbrojenie przy otwartej linii pyta „uzbroić mimo
+to?” i wymienia linie. Nasadka świeci, gdy działanie obowiązuje (strefa
+uzbrojona dla „uzbrój”); blokada linii nie ma takiego odczytu, więc jej
+nasadka pozostaje ciemna.

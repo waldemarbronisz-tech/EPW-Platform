@@ -135,6 +135,7 @@ import time
 from epw_os.core.access_manager import AccessLevel
 from epw_os.core.logging import log
 from epw_os.core.tag_manager import TagType
+from shared import alarm_buttons as AB
 
 PROJECT_KEY_ZONES = "intrusion_zones"
 PROJECT_KEY_LINES = "intrusion_lines"
@@ -409,6 +410,24 @@ def is_line_violated(tag_value, normal_state: str) -> bool:
     more common wiring), never raises."""
     secure_value = (normal_state != NORMAL_STATE_NO)
     return bool(tag_value) != secure_value
+
+
+class ActionResult:
+    """Etap E: IntrusionManager.request_action()'s answer to a synoptic
+    alarm button. `accepted` False always comes with a `reason`;
+    `needs_confirmation` is arm_zone()'s own round trip (a violated or
+    faulted line - arm anyway?) with the lines named."""
+
+    def __init__(self, accepted: bool, needs_confirmation: bool = False,
+                 violated_line_ids=None, fault_line_ids=None, reason: str = ""):
+        self.accepted = bool(accepted)
+        self.needs_confirmation = needs_confirmation
+        self.violated_line_ids = list(violated_line_ids or [])
+        self.fault_line_ids = list(fault_line_ids or [])
+        self.reason = reason
+
+    def __repr__(self):
+        return f"ActionResult(accepted={self.accepted}, needs_confirmation={self.needs_confirmation}, reason={self.reason!r})"
 
 
 class ArmResult:
@@ -1196,7 +1215,105 @@ class IntrusionManager:
                                          success=False)
             return True, False, reason
         accepted, reason = authority.request(action, target_id, user=actor)
+        # Etap E: request_action() reports the module's answer to a synoptic
+        # button even where the public method only returns True/False.
+        self._last_module_answer = (action, target_id, accepted, reason)
         return True, accepted, reason
+
+    # --- Etap E: one entry for the synoptic's alarm buttons ---------------
+
+    def request_action(self, action: str, target_id=None, actor: str = "Operator", level: str = None,
+                       user=None, force: bool = False) -> "ActionResult":
+        """A synoptic alarm button's request, by its action name
+        (shared/alarm_buttons.py): ARM_FULL, ARM_NIGHT, DISARM on a zone;
+        BYPASS_LINE, UNBYPASS_LINE on a line; WALK_TEST_START/STOP on a
+        zone; SILENCE on the system.
+
+        Nothing new happens here: each name goes to the method the
+        intrusion page already calls (arm_zone(), disarm_zone(),
+        bypass_line(), start_walk_test(), stop_walk_test(), silence()),
+        so with an ADA-SEC module every one of them leaves as a request
+        through CommandManager, and without one the software path with
+        its levels, users and audit entries is the same as from the
+        page. What this adds is the ANSWER: every refusal comes back with
+        its reason, so a button can show it instead of doing nothing.
+        `needs_confirmation` is arm_zone()'s own "a line is open - arm
+        anyway?" round trip; the caller asks and comes back with
+        force=True."""
+        action = str(action or "").upper()
+        if action not in AB.ALARM_ACTIONS:
+            return ActionResult(False, reason=f"Unknown alarm action {action!r}")
+        kind = AB.target_kind(action)
+        with self._lock:
+            zone = self._zones.get(target_id) if kind == "zone" else None
+            line = self._lines.get(target_id) if kind == "line" else None
+        if kind == "zone" and zone is None:
+            return ActionResult(False, reason=f"Unknown zone: {target_id}")
+        if kind == "line" and line is None:
+            return ActionResult(False, reason=f"Unknown line: {target_id}")
+        needed = AccessLevel.ENGINEER if action in AB.ENGINEER_ACTIONS else AccessLevel.OPERATOR
+        if level is not None and _level_rank(level) < _level_rank(needed):
+            return ActionResult(False, reason=f"Access denied - {needed} level or higher required.")
+        self._last_module_answer = None
+
+        if action in (AB.ARM_FULL, AB.ARM_NIGHT):
+            result = self.arm_zone(target_id, actor, level=level, force=force,
+                                   mode=ArmMode.NIGHT if action == AB.ARM_NIGHT else ArmMode.FULL, user=user)
+            return ActionResult(result.success, needs_confirmation=result.needs_confirmation,
+                                violated_line_ids=result.violated_line_ids, fault_line_ids=result.fault_line_ids,
+                                reason=result.reason)
+
+        if action == AB.DISARM:
+            if not self.may_operate(user, target_id):
+                return ActionResult(False, reason=self._refuse_user(user, target_id, "disarm"))
+            if not self.module_is_authority() and self.get_zone_state(target_id) == ZoneState.DISARMED:
+                return ActionResult(False, reason=f"Zone '{zone['name']}' is already disarmed")
+            done = self.disarm_zone(target_id, actor, level=level, user=user)
+            return ActionResult(bool(done), reason=self._module_or_generic_reason(done, "disarm"))
+
+        if action in (AB.BYPASS_LINE, AB.UNBYPASS_LINE):
+            wanted = action == AB.BYPASS_LINE
+            if not self.module_is_authority() and self.is_line_bypassed(target_id) == wanted:
+                return ActionResult(False, reason=(f"Line '{line['name']}' is already "
+                                                   f"{'bypassed' if wanted else 'not bypassed'}"))
+            done = self.bypass_line(target_id, wanted, actor, level=level)
+            return ActionResult(bool(done), reason=self._module_or_generic_reason(done, "bypass"))
+
+        if action == AB.WALK_TEST_START:
+            if not self.module_is_authority() and self.is_walk_test_active(target_id):
+                return ActionResult(False, reason=f"A walk test is already running on zone '{zone['name']}'")
+            done = self.start_walk_test(target_id, actor, level=level)
+            return ActionResult(bool(done), reason=self._module_or_generic_reason(done, "walk test"))
+
+        if action == AB.WALK_TEST_STOP:
+            if not self.module_is_authority() and not self.is_walk_test_active(target_id):
+                return ActionResult(False, reason=f"No walk test is running on zone '{zone['name']}'")
+            summary = self.stop_walk_test(target_id, actor, level=level)
+            return ActionResult(summary is not None,
+                                reason=self._module_or_generic_reason(summary is not None, "walk test"))
+
+        # SILENCE
+        with self._lock:
+            alarming = [zone_id for zone_id, state in self._zone_state.items() if state == ZoneState.ALARM]
+            silent = self._sounder_started_at is None or self._sounder_silenced
+        if not alarming:
+            return ActionResult(False, reason="No zone is in alarm - there is nothing to silence")
+        if user is not None and not any(self.may_operate(user, zone_id) for zone_id in alarming):
+            return ActionResult(False, reason=self._refuse_user(user, alarming[0], "silence the alarm of"))
+        if silent:
+            return ActionResult(False, reason="The sounder is already silent")
+        done = self.silence(actor=actor, user=user)
+        return ActionResult(bool(done), reason=self._module_or_generic_reason(done, "silence"))
+
+    def _module_or_generic_reason(self, done, what: str) -> str:
+        """The module's own refusal when it answered, otherwise a reason
+        that at least points at the register - never an empty refusal."""
+        if done:
+            return ""
+        answer = getattr(self, "_last_module_answer", None)
+        if answer is not None and answer[3]:
+            return answer[3]
+        return f"The intrusion system refused the {what} - the audit log has the entry"
 
     def module_is_authority(self) -> bool:
         """Etap C, "pięć płytek": whether an `ADA-SEC` module owns the

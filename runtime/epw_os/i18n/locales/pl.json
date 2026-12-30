@@ -459,7 +459,22 @@
       "command_rejected_title": "Polecenie odrzucone",
       "command_rejected_text": "Polecenie zablokowane przez silnik logiki.\nPowód: {reason}",
       "button_refused_title": "Przycisk odrzucony",
-      "button_refused_text": "Zapis bitu {bit} z przycisku odrzucony.\nPowód: {reason}"
+      "button_refused_text": "Zapis bitu {bit} z przycisku odrzucony.\nPowód: {reason}",
+      "alarm_confirm_title": "System alarmowy",
+      "alarm_confirm_text": "{action}: {target}?\nŻądanie idzie do systemu alarmowego, który decyduje i odpowiada.",
+      "alarm_refused_title": "Żądanie alarmowe odrzucone",
+      "alarm_refused_text": "{action} ({target}) odrzucone.\nPowód: {reason}",
+      "alarm_no_intrusion": "Ten projekt nie ma systemu alarmowego (brak stref i linii), więc przycisk nie ma kogo pytać.",
+      "alarm_access_purpose": "System alarmowy: {action} z ekranu synoptycznego",
+      "alarm_target_system": "cały system",
+      "alarm_action_arm_full": "Uzbrój",
+      "alarm_action_arm_night": "Uzbrój nocą",
+      "alarm_action_disarm": "Rozbrój",
+      "alarm_action_bypass_line": "Zablokuj linię",
+      "alarm_action_unbypass_line": "Odblokuj linię",
+      "alarm_action_walk_test_start": "Rozpocznij test",
+      "alarm_action_walk_test_stop": "Zakończ test",
+      "alarm_action_silence": "Wycisz sygnalizator"
     },
     "system_topology": {
       "info_title": "INFORMACJE O URZĄDZENIU",

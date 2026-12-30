@@ -26,6 +26,37 @@ export function pushButtonBit(obj: SynopticObject): string {
 }
 
 /**
+ * Etap E, "pięć płytek": the alarm actions a push button may carry
+ * instead of a bit (bindings.command.action, on bindings.command.target -
+ * a zone id or a line id of the project's Alarm department). The names
+ * are the ADA Secure command names and the runtime's own
+ * (shared/alarm_buttons.py) - the two lists must stay equal.
+ */
+export const ALARM_ACTIONS = [
+  'ARM_FULL', 'ARM_NIGHT', 'DISARM', 'BYPASS_LINE', 'UNBYPASS_LINE',
+  'WALK_TEST_START', 'WALK_TEST_STOP', 'SILENCE',
+] as const;
+export type AlarmAction = typeof ALARM_ACTIONS[number];
+
+/** 'zone', 'line' or 'system': what the action's target names. */
+export function alarmTargetKind(action: string): 'zone' | 'line' | 'system' | '' {
+  if (['ARM_FULL', 'ARM_NIGHT', 'DISARM', 'WALK_TEST_START', 'WALK_TEST_STOP'].includes(action)) return 'zone';
+  if (['BYPASS_LINE', 'UNBYPASS_LINE'].includes(action)) return 'line';
+  if (action === 'SILENCE') return 'system';
+  return '';
+}
+
+/** The alarm action of a push button (upper-cased), or '' for a bit button. */
+export function alarmButtonAction(obj: SynopticObject): string {
+  return (obj.bindings?.command?.action || '').trim().toUpperCase();
+}
+
+/** The zone or line the alarm button names, or ''. */
+export function alarmButtonTarget(obj: SynopticObject): string {
+  return (obj.bindings?.command?.target || '').trim();
+}
+
+/**
  * What one click of a push button sends: TOGGLE writes the opposite of
  * the bit's live value (an unreadable bit counts as FALSE, so the first
  * click sets it); PULSE writes TRUE and, `pulse_ms` later, FALSE - the
@@ -33,6 +64,11 @@ export function pushButtonBit(obj: SynopticObject): string {
  * no bit sends nothing.
  */
 export function pushButtonCommands(obj: SynopticObject, values: Record<string, unknown>): QueuedCommand[] {
+  // An alarm button is the PANEL's: its click is a request to the alarm
+  // system with a confirmation and a level check there. Studio
+  // configures and watches, it does not arm or disarm - so the preview
+  // relays nothing for it (shared/alarm_buttons.py, "Studio nie steruje").
+  if (alarmButtonAction(obj)) return [];
   const bit = pushButtonBit(obj);
   if (!bit) return [];
   if (obj.editor?.button_mode === 'PULSE') {

@@ -26,3 +26,18 @@ designer picks the mode: **toggle** (each click flips the bit) or
 same rules as the [Internal bits](help://dio_internal_bits) page: the
 access level from the bit's registry entry, an audit entry, and a bit
 forced from Studio cannot be switched — a refusal shows the reason.
+
+## Alarm buttons
+
+A push button may instead carry an **alarm action**: arm, arm at night,
+disarm, bypass a line, lift the bypass, start or stop a walk test,
+silence the sounder — on the zone or line the designer named in Studio.
+The click asks first, then goes as a **request** to the alarm system:
+with an `ADA-SEC` module in the project the request leaves through the
+command manager to the module, which decides in its own firmware; without
+one the alarm system in software decides. The panel never changes the
+alarm itself. A refusal (a level too low, a zone this person may not
+operate, the module saying no) shows its reason; an arm that meets an
+open line asks "arm anyway?" with the lines named. The cap lights when
+the action holds (an armed zone for "arm"); a bypass has no such reading,
+so its cap stays dark.

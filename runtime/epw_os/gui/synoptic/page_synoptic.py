@@ -33,15 +33,17 @@ from epw_os.core.access_manager import AccessLevel
 from epw_os.core.logging import log
 from epw_os.core.screen_set import has_screen, initial_screen_id, screen_document, screen_list
 from epw_os.gui.synoptic.screen_state import BUTTON_MODE_PULSE, command_for_toggle, push_button_mode
+from shared import alarm_buttons as AB
 from epw_os.gui.synoptic.screen_widget import SynopticScreenWidget
 from epw_os.i18n import tr
 
 
 class PageSynoptic(QWidget):
     def __init__(self, tag_manager, project_manager=None, apparatus_registry=None, access_manager=None,
-                 command_manager=None, parent=None, internal_bits=None):
+                 command_manager=None, parent=None, internal_bits=None, intrusion_manager=None):
         super().__init__(parent)
         self.tag_manager = tag_manager
+        self.intrusion_manager = intrusion_manager  # Etap E: the alarm buttons ask it, it asks CommandManager
         self.project_manager = project_manager
         self.apparatus_registry = apparatus_registry
         self.access_manager = access_manager
@@ -160,6 +162,9 @@ class PageSynoptic(QWidget):
     def _on_object_clicked(self, obj, presentation, global_pos):
         if presentation is None or not presentation.commandable:
             return
+        if presentation.action:
+            self.press_alarm_button(obj, presentation.action, presentation.target)
+            return
         if presentation.bit:
             self.press_button(obj, presentation.bit)
             return
@@ -207,6 +212,96 @@ class PageSynoptic(QWidget):
             return True
         current = self.tag_manager.get_value(bit_id) if self.tag_manager is not None else None
         return self._write_bit(gate, bit_id, not bool(current))
+
+    # -- alarm buttons (Etap E) --------------------------------------------------------
+
+    def press_alarm_button(self, obj, action: str, target: str) -> bool:
+        """One click of an alarm button: ask the intrusion system for
+        `action` on `target` (a zone or line id of the project).
+
+        The level is the one the intrusion page asks for the same action
+        (Operator to arm, disarm, silence; Engineer to bypass or walk-
+        test), the person confirms first, and the request goes to
+        IntrusionManager.request_action() - with an ADA-SEC module that
+        is a request through CommandManager to the module, never a
+        write of an output from here. A refusal is shown with its
+        reason; an arm that meets an open line asks "arm anyway?" with
+        the lines named, exactly as the intrusion page does."""
+        main_window = self.window()
+        access = self.access_manager or getattr(main_window, "access_manager", None)
+        needed = AccessLevel.ENGINEER if action in AB.ENGINEER_ACTIONS else AccessLevel.OPERATOR
+        if access is not None and not access.has_access(needed):
+            deny = getattr(main_window, "deny_access", None)
+            if callable(deny):
+                deny(needed, tr("pages.synoptic.alarm_access_purpose", action=self._alarm_action_label(action)))
+            return False
+        manager = self.intrusion_manager or getattr(main_window, "intrusion_manager", None)
+        if manager is None:
+            self._refuse_alarm(action, target, tr("pages.synoptic.alarm_no_intrusion"))
+            return False
+        target_name = self._alarm_target_name(manager, action, target)
+        if not self.confirm_alarm_action(action, target_name):
+            return False
+        actor, user, level = self._who(access)
+        result = manager.request_action(action, target or None, actor=actor, level=level, user=user)
+        if result.needs_confirmation:
+            if not self.confirm_arm_anyway(manager, target, target_name, result):
+                return False
+            result = manager.request_action(action, target or None, actor=actor, level=level, user=user, force=True)
+        if not result.accepted:
+            self._refuse_alarm(action, target_name, result.reason or "?")
+            return False
+        return True
+
+    def _who(self, access) -> tuple:
+        """(actor for the register, signed-in user id or None, level) -
+        the same three the intrusion page passes."""
+        getter = getattr(access, "current_actor", None)
+        level = getattr(access, "level", None) or AccessLevel.OPERATOR
+        actor = getter() if callable(getter) else level
+        user_getter = getattr(access, "current_user_id", None)
+        user = user_getter() if callable(user_getter) else None
+        return actor, user, level
+
+    @staticmethod
+    def _alarm_action_label(action: str) -> str:
+        return tr(f"pages.synoptic.alarm_action_{action.lower()}") if action in AB.ALARM_ACTIONS else action
+
+    @staticmethod
+    def _alarm_target_name(manager, action: str, target: str) -> str:
+        kind = AB.target_kind(action)
+        if kind == "zone":
+            zone = next((z for z in manager.get_zones() if z["id"] == target), None)
+            return zone["name"] if zone else (target or "?")
+        if kind == "line":
+            line = next((l for l in manager.get_lines() if l["id"] == target), None)
+            return line["name"] if line else (target or "?")
+        return tr("pages.synoptic.alarm_target_system")
+
+    def confirm_alarm_action(self, action: str, target_name: str) -> bool:
+        """"Arm 'Parter'?" before anything is asked - a subclass or a test
+        can replace it."""
+        answer = QMessageBox.question(
+            self, tr("pages.synoptic.alarm_confirm_title"),
+            tr("pages.synoptic.alarm_confirm_text", action=self._alarm_action_label(action), target=target_name),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def confirm_arm_anyway(self, manager, zone_id: str, zone_name: str, result) -> bool:
+        """The intrusion page's own ArmConfirmPopup, naming the open and
+        faulted lines - never a silent force."""
+        from epw_os.gui.pages.page_intrusion import ArmConfirmPopup
+        lines_by_id = {l["id"]: l for l in manager.get_lines()}
+        violated = [lines_by_id[lid]["name"] for lid in result.violated_line_ids if lid in lines_by_id]
+        faulted = [lines_by_id[lid]["name"] for lid in result.fault_line_ids if lid in lines_by_id]
+        popup = ArmConfirmPopup(zone_name, violated, faulted, self)
+        return bool(popup.exec())
+
+    def _refuse_alarm(self, action: str, target_name: str, reason: str):
+        log.warning(f"Synoptic alarm button {action} {target_name!r} refused: {reason}")
+        QMessageBox.warning(self, tr("pages.synoptic.alarm_refused_title"),
+                            tr("pages.synoptic.alarm_refused_text", action=self._alarm_action_label(action),
+                               target=target_name, reason=reason))
 
     def _end_pulse(self, bit_id: str):
         gate = self.internal_bits or getattr(self.window(), "internal_bits", None)
