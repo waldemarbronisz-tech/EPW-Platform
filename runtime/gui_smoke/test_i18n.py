@@ -78,7 +78,7 @@ def test_polish_translation_reaches_every_page_and_dialog():
         from epw_os.gui.pages.page_power_quality import PagePowerQuality
         from epw_os.gui.pages.page_protection_electrical import PageProtectionElectrical
         from epw_os.gui.pages.page_protection_process import PageProtectionProcess
-        from epw_os.gui.pages.page_system_topology import PageSystemTopology
+        from epw_os.gui.pages.page_device_network import PageDeviceNetwork
 
         pl_pages = []
         p = PageDigitalInputs(PageMockTagManager(), PageMockAccessManager()); pl_pages.append(p)
@@ -94,8 +94,9 @@ def test_polish_translation_reaches_every_page_and_dialog():
         p = PageAuditLog(None, PageMockAccessManager()); pl_pages.append(p)
         assert _header_text(p) == "DZIENNIK AUDYTOWY", _header_text(p)
 
-        p = PageSystemTopology(PageMockTagManager()); pl_pages.append(p)
-        assert _header_text(p) == "TOPOLOGIA SYSTEMU", _header_text(p)
+        # Etap H: fronty urządzeń zastąpiły rysunek topologii.
+        p = PageDeviceNetwork(tag_manager=PageMockTagManager()); pl_pages.append(p)
+        assert _header_text(p) == "SIEĆ URZĄDZEŃ", _header_text(p)
 
         from epw_os.gui.synoptic.page_synoptic import PageSynoptic
         p = PageSynoptic(PageMockTagManager(), project_manager=None, access_manager=PageMockAccessManager())

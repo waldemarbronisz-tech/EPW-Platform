@@ -24,6 +24,7 @@ round (their energized contact opens them). An object bound to nothing
 draws the symbol's default state.
 """
 from epw_os.core.logging import log
+from shared.alarm_buttons import alarm_button_action as _alarm_button_action
 
 ASSERTED_STATES = ("CLOSED", "ON", "RUNNING", "RUN", "ENERGIZED", "ACTIVE", "HEATING", "LIVE", "HIGH", "ALARM",
                    "PRESSED")
@@ -44,6 +45,13 @@ def push_button_bit(obj: dict) -> str:
     bindings = obj.get("bindings") or {}
     command = bindings.get("command") if isinstance(bindings, dict) else None
     return str((command or {}).get("tag") or "").strip() if isinstance(command, dict) else ""
+
+
+def alarm_button_action(obj: dict) -> tuple:
+    """Etap E: `(action, target)` of an ALARM button - a push button that
+    asks the intrusion system for something (ARM_FULL, DISARM,
+    BYPASS_LINE...) instead of writing a bit. `("", "")` otherwise."""
+    return _alarm_button_action(obj)
 
 
 def push_button_mode(obj: dict) -> tuple:
@@ -134,9 +142,10 @@ class ObjectPresentation:
     the per-instance template fields, whether it is commandable and
     what its command target is."""
 
-    __slots__ = ("state", "fields", "apparatus", "commandable", "bound", "live", "bit")
+    __slots__ = ("state", "fields", "apparatus", "commandable", "bound", "live", "bit", "action", "target")
 
-    def __init__(self, state, fields, apparatus=None, commandable=False, bound=False, live=False, bit=""):
+    def __init__(self, state, fields, apparatus=None, commandable=False, bound=False, live=False, bit="",
+                 action="", target=""):
         self.state = state
         self.fields = fields
         self.apparatus = apparatus
@@ -146,6 +155,40 @@ class ObjectPresentation:
         # A push button's bit (M.<name>) - "" for everything else. Its
         # click writes that bit instead of commanding an apparatus.
         self.bit = bit
+        # Etap E: an alarm button's action (ARM_FULL, DISARM, BYPASS_LINE...)
+        # and the zone or line it names - "" for everything else. Its click
+        # is a REQUEST to the intrusion system, through CommandManager
+        # when an ADA-SEC module owns the alarm.
+        self.action = action
+        self.target = target
+
+
+# What lights an alarm button's cap: the tag that says the action's
+# outcome holds. An action with no such tag (a bypass has none in the
+# software intrusion manager) keeps a dark cap and is never "live" -
+# the same rule as the front-panel LEDs: no source, no light.
+_ARMED_ZONE_STATES = ("ARMED", "EXIT_DELAY", "ENTRY_DELAY", "ALARM")
+
+
+def alarm_button_lit(action: str, target: str, tag_reader) -> tuple:
+    """`(lit, live)` for an alarm button's cap from the intrusion tags."""
+    if action in ("ARM_FULL", "ARM_NIGHT", "DISARM") and target:
+        value, quality = tag_reader.read(f"Security.Zone.{target}.State")
+        if value is None or quality not in GOOD_QUALITIES:
+            return False, False
+        armed = str(value).upper() in _ARMED_ZONE_STATES
+        return (not armed) if action == "DISARM" else armed, True
+    if action in ("WALK_TEST_START", "WALK_TEST_STOP") and target:
+        value, quality = tag_reader.read(f"Security.Zone.{target}.WalkTestActive")
+        if value is None or quality not in GOOD_QUALITIES:
+            return False, False
+        return (not bool(value)) if action == "WALK_TEST_STOP" else bool(value), True
+    if action == "SILENCE":
+        value, quality = tag_reader.read("Security.System.SirenActive")
+        if value is None or quality not in GOOD_QUALITIES:
+            return False, False
+        return bool(value), True
+    return False, False
 
 
 def present_object(obj: dict, geometry, apparatus_registry, tag_reader: TagReader,
@@ -173,6 +216,16 @@ def present_object(obj: dict, geometry, apparatus_registry, tag_reader: TagReade
         "unit": (obj.get("editor") or {}).get("unit") or "",
     }
     device_id = obj.get("deviceId")
+    action, target = alarm_button_action(obj)
+    if action:
+        # Etap E: the cap follows the intrusion tag that says the action's
+        # outcome holds (an armed zone for ARM, a running walk test for
+        # WALK_TEST_START); no tag, dark cap; the click is always offered
+        # and the intrusion manager says why not.
+        lit, live = alarm_button_lit(action, target, tag_reader)
+        state = pick_state(symbol_type, allowed, lit, default_state)
+        return ObjectPresentation(state, fields, commandable=True, bound=True, live=live,
+                                  action=action, target=target)
     bit = push_button_bit(obj)
     if bit:
         # The cap follows the bit it writes; an unreadable bit (the

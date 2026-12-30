@@ -1,0 +1,21 @@
+ERC report (2026-12-29T15:53:56+0100, Encoding UTF8)
+
+***** Sheet /
+
+***** Sheet /Taśma i diody stanu/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(55.88 mm, 88.90 mm): Global Label 'F_OK'
+    @(116.84 mm, 177.80 mm): Label 'F_OK'
+
+***** Sheet /Diody linii 1-12/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(109.22 mm, 53.34 mm): Global Label 'LED_5V'
+    @(109.22 mm, 53.34 mm): Label 'LED_5V'
+
+***** Sheet /Diody linii 13-24/
+
+***** Sheet /Diody ogólne i zasilanie diod/
+
+ ** ERC messages: 2  Errors 0  Warnings 2

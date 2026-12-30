@@ -1,0 +1,13 @@
+ERC report (2026-12-29T15:53:55+0100, Encoding UTF8)
+
+***** Sheet /
+
+***** Sheet /Taśma i diody stanu/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(55.88 mm, 88.90 mm): Global Label 'F_OK'
+    @(116.84 mm, 177.80 mm): Label 'F_OK'
+
+***** Sheet /Diody RGB/
+
+ ** ERC messages: 1  Errors 0  Warnings 1

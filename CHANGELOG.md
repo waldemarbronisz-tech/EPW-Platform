@@ -8,6 +8,25 @@ zostawić.
 
 ## Niewydane
 
+- **Diody świecą naprawdę** (rozszerzenie etapu H) — dioda na ekranie
+  pokazuje kolor **odczytany z modułu** (nowy blok OBRAZ DIOD 1300+,
+  `shared/docs/MODULE_REGISTER_MAP.md`, PROPOSED — NOT IMPLEMENTED), nigdy
+  kolor z reguły wysłanej do modułu; kolor bez odczytu to „nie wiadomo".
+  Front CORE z odczytu pinów i układu LP5012 z powrotem, nie z zamiaru.
+  TX/RX, 24V i zła polaryzacja jako stany **wnioskowane** (przerywana
+  obwódka, legenda), bo nie da się ich odczytać. Opis frontów sprawdzony
+  z renderami płytek: diody AI KARIS-8 i linii SEC są RGB, rewizje
+  płytek B.2 / C.2 / A.2 / A.2 (`hardware/README.md`). Emulatory
+  publikują obraz diod z własną fazą migania; `GET /api/v1/modules`
+  niesie `leds` i `traffic`.
+- **Sprzęt w repozytorium** (`hardware/`) — projekty KiCad dziesięciu
+  płytek: CORE, ADA, KARIS-8, ADA Secure i EPM, z listami części, plikami
+  produkcyjnymi, raportami i recenzjami. Niezatwierdzone do produkcji,
+  niczego nie zbudowano ani nie zmierzono.
+- **Mapa rejestrów w jednej tabeli** (`shared/docs/MAPA_REJESTROW_EPW.xlsx`,
+  tworzy ją `generate_register_table.py`) — z propozycją mapy ADA Secure
+  i uzupełnieniem EPM, ADA-16 i KARIS-8. Kod programów bez zmian.
+
 - **Dostęp zdalny** (etap 4) — logowanie także na odczytach API (jedyny
   wyjątek `GET /api/v1/health`; `/docs` wyłączone; ustawienie
   `api.open_local_reads` tylko dla połączeń z samego sterownika, ruch

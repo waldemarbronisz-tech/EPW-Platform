@@ -99,11 +99,17 @@ from PySide6.QtWidgets import (
 )
 
 from shared.addressing import format_address, parse_address, try_parse_address
+from shared import alarm_buttons as AB
 from shared.logic import point_roles
 from shared.help_animation import AnimatedHelpBrowser
 from shared.logic.internal_bits import direction_of, internal_bit_id, panel_level_of
 from studio.shell.i18n import tr
+from shared.module_catalog import (
+    MAX_UNIT_ID, MIN_UNIT_ID, MODEL_KARIS8, MODEL_SEC, SEC_MAX_UNIT_ID, SEC_MIN_UNIT_ID, is_catalog_model,
+    module_spec, normalize_model, valid_sec_unit_id,
+)
 from studio.shell.project_format import (
+    BUS_A, BUS_B, duplicate_unit_ids, module_unit_id_issues,
     effective_location,
     Card, Device, ELECTRICAL_PROTECTION_ACTIONS, ElectricalProtectionStage, IntrusionUser, Line,
     LineInputMode, LineParametrization, LineType, Location, MqttConfig, NORMAL_STATE_NC, NORMAL_STATE_NO,
@@ -774,6 +780,12 @@ def push_button_bit(obj: dict) -> str:
     return str((command or {}).get("tag") or "").strip() if isinstance(command, dict) else ""
 
 
+def push_button_action(obj: dict) -> tuple:
+    """Etap E: `(action, target)` of an ALARM button (bindings.command.action /
+    .target) - `("", "")` for a bit button or anything else."""
+    return AB.alarm_button_action(obj)
+
+
 def screen_push_buttons(project) -> list:
     """[(screen name, object dict)] for every push button on every screen
     of the project's embedded synoptic document: the active screen's
@@ -801,6 +813,59 @@ def screen_push_buttons(project) -> list:
             if screen_id != active and isinstance(content, dict):
                 collect(names.get(screen_id) or screen_id, content.get("objects"))
     return found
+
+
+# The CORE board's own BOOL tags a power supervision may read
+# (runtime/epw_os/hardware/core_board.py TAGS, prefix "Cabinet.Core."):
+# PowerOk - 24 V present (TRUE = healthy); OnBattery - the controller runs
+# from its battery (TRUE = NOT healthy, so "OK state = high" is off for it).
+# Mirrored here by name because Studio does not import the controller;
+# test_power_supervision_sources.py checks the names against that file.
+CORE_TAG_PREFIX = "Cabinet.Core."
+CORE_POWER_TAGS = (("PowerOk", True), ("OnBattery", False))
+POWER_SOURCE_DI, POWER_SOURCE_CORE, POWER_SOURCE_BIT, POWER_SOURCE_OTHER = "di", "core", "bit", "other"
+
+
+def power_source_candidates(project, studio_window=None) -> list:
+    """[(kind, tag, label, ok_state_hint)] - every LOGICAL source the
+    controller can read for the mains / battery supervision
+    (intrusion_manager._recompute_power_state: `bool(value) == ok_state`
+    on a TAG). User report 2026-12-30: the picker offered KARIS-8 analog
+    inputs, which no supervision contact ever sits on. What a contact
+    can sit on: a digital input of ANY card (ADA-16, an ADA-SEC line, an
+    old ELA/ADA card), the CORE board's own supply tags, a bit of the
+    logic (so a PWR.* register signal from an EPM or a point role
+    reaches here through Logic Studio) - and, typed by hand, any tag."""
+    out = []
+    for point in points_of_kind(project, "DI"):
+        label = point.address if not point.description else f"{point.address} - {point.description}"
+        out.append((POWER_SOURCE_DI, point.address, label, None))
+    core = getattr(project, "core", None)
+    if core is not None and (getattr(core, "board", "") or ""):
+        for suffix, ok_high in CORE_POWER_TAGS:
+            out.append((POWER_SOURCE_CORE, CORE_TAG_PREFIX + suffix, f"{CORE_TAG_PREFIX}{suffix} - {core.board}", ok_high))
+    for entry in internal_bit_entries(studio_window) if studio_window is not None else internal_bit_registry(project):
+        if entry.get("type", "BOOL") != "BOOL":
+            continue
+        bit_id = internal_bit_id(entry)
+        description = entry.get("description", "") or ""
+        out.append((POWER_SOURCE_BIT, bit_id, f"{bit_id} - {description}" if description else bit_id, None))
+    return out
+
+
+def power_source_kind(project, tag, studio_window=None):
+    """The kind of source `tag` is for this project: "di" / "core" / "bit",
+    "analog" for an AI point (a mistake the old picker allowed), None when
+    the project knows no such tag (the controller then reads it as OK
+    until it appears)."""
+    if not tag:
+        return None
+    for kind, candidate, _label, _hint in power_source_candidates(project, studio_window):
+        if candidate == tag:
+            return kind
+    if any(p.address == tag for p in points_of_kind(project, "AI")):
+        return "analog"
+    return None
 
 
 def permission_bit_candidates(studio_window) -> list:
@@ -974,6 +1039,19 @@ class _ChannelKindsEditor(QWidget):
             spin.blockSignals(False)
 
 
+def card_unit_id_range(model) -> tuple:
+    """(lo, hi) of the Modbus unit ids a card of `model` may carry - the
+    module's own property: ADA-SEC 1-7 (DIP switches), the catalogue
+    modules 1-127 (firmware contract), the old ELA/ADA/EPM cards the
+    protocol's 1-247."""
+    model = (model or "").upper()
+    if model == MODEL_SEC:
+        return SEC_MIN_UNIT_ID, SEC_MAX_UNIT_ID
+    if is_catalog_model(model):
+        return MIN_UNIT_ID, MAX_UNIT_ID
+    return 1, 247
+
+
 class CardsPanel(QWidget):
     """"Skład urządzenia" - the physical ELA/ADA/EPM I/O module registry:
     address (id), model, channel kinds (DI/DO/AI/AO, each with its own
@@ -989,13 +1067,29 @@ class CardsPanel(QWidget):
     punkty" happens HERE, not in the point registry panel, which only
     ever shows what cards already produced."""
 
-    _CARD_COLS = ["id", "model", "channel_kinds", "modbus_unit_id", "location", "responds"]
+    _CARD_COLS = ["id", "model", "channel_kinds", "modbus_unit_id", "location", "responds", "bus"]
     _RESPONDS_COL = 5
+    _BUS_COL = 6
 
-    def __init__(self, studio_window, parent=None):
+    def select_card(self, card_id: str):
+        """Validation report navigation target (etap B) - same shape as
+        DevicesPanel.select_card's sibling select_device()."""
+        for row in range(self.cards_table.rowCount()):
+            item = self.cards_table.item(row, 0)
+            if item is not None and item.text() == card_id:
+                self.cards_table.setCurrentCell(row, 0)
+                self.cards_table.scrollToItem(item)
+                return
+
+    def __init__(self, studio_window, parent=None, embedded=False):
+        """`embedded` (etap D): inside hardware_panels.DeviceAssemblyPanel
+        the two buses have their own tab (BusesTab, bus A AND bus B), so
+        the single-bus form below is hidden there - one place to edit
+        bus A, never two."""
         super().__init__(parent)
         self._studio_window = studio_window
         self._loading = False
+        self._embedded = bool(embedded)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -1004,7 +1098,8 @@ class CardsPanel(QWidget):
         self.cards_table = QTableWidget(0, len(self._CARD_COLS))
         self.cards_table.setHorizontalHeaderLabels([
             tr("cards.col_id"), tr("cards.col_model"), tr("cards.col_channel_kinds"),
-            tr("cards.col_modbus_unit_id"), tr("cards.col_location"),
+            tr("cards.col_modbus_unit_id"), tr("cards.col_location"), tr("cards.col_responds"),
+            tr("cards.col_bus"),
         ])
         _prep_table(self.cards_table)
         _make_column_resizable(self.cards_table, 1, 220)
@@ -1013,10 +1108,18 @@ class CardsPanel(QWidget):
         # draggable like every other column.
         _make_column_resizable(self.cards_table, 2, 470)
         layout.addWidget(self.cards_table)
+        # User report 2026-12-30 ("brak możliwości dodania EPM"): the model
+        # cell is free text and nothing said what it accepts.
+        self.model_hint = QLabel(tr("cards.model_hint"))
+        self.model_hint.setWordWrap(True)
+        layout.addWidget(self.model_hint)
 
         self.cards_table.itemChanged.connect(self._on_card_item_changed)
 
-        layout.addWidget(_section_label(tr("cards.modbus_bus_heading")))
+        self.bus_box = QWidget()
+        bus_box_layout = QVBoxLayout(self.bus_box)
+        bus_box_layout.setContentsMargins(0, 0, 0, 0)
+        bus_box_layout.addWidget(_section_label(tr("cards.modbus_bus_heading")))
         bus_form = QFormLayout()
         self.transport_combo = QComboBox()
         self.transport_combo.addItem(tr("cards.modbus_transport_rtu"), "RTU")
@@ -1036,7 +1139,10 @@ class CardsPanel(QWidget):
         self.tcp_port_spin = QSpinBox()
         self.tcp_port_spin.setRange(1, 65535)
         bus_form.addRow(tr("cards.modbus_tcp_port"), self.tcp_port_spin)
-        layout.addLayout(bus_form)
+        bus_box_layout.addLayout(bus_form)
+        layout.addWidget(self.bus_box)
+        if self._embedded:
+            self.bus_box.hide()
 
         self.transport_combo.currentIndexChanged.connect(self._on_bus_changed)
         self.port_edit.editingFinished.connect(self._on_bus_changed)
@@ -1125,6 +1231,40 @@ class CardsPanel(QWidget):
         self.cards_table.setItem(row, self._RESPONDS_COL, responds)
         self._paint_responds_cell(row, card.id)
         self.cards_table.setCellWidget(row, 4, card_loc_combo)
+        # Etap D: which of the two RS-485 buses the module hangs on. The
+        # same unit id on A and on B is two wires - allowed; on one bus
+        # it is a collision - refused in _on_card_item_changed/_on_card_bus_changed.
+        bus_combo = QComboBox()
+        for bus in (BUS_A, BUS_B):
+            bus_combo.addItem(tr("cards.bus_name", bus=bus), bus)
+        idx = bus_combo.findData(getattr(card, "bus", BUS_A) or BUS_A)
+        bus_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        bus_combo.currentIndexChanged.connect(lambda _i, r=row: self._on_card_bus_changed(r))
+        self.cards_table.setCellWidget(row, self._BUS_COL, bus_combo)
+
+    def _on_card_bus_changed(self, row):
+        if self._loading:
+            return
+        project = self._studio_window._project
+        card = project.cards[row]
+        combo = self.cards_table.cellWidget(row, self._BUS_COL)
+        new_bus = combo.currentData() or BUS_A
+        if new_bus == (card.bus or BUS_A):
+            return
+        if card.modbus_unit_id is not None and any(
+                c.modbus_unit_id == card.modbus_unit_id and (c.bus or BUS_A) == new_bus
+                for c in project.cards if c is not card):
+            QMessageBox.warning(
+                self, tr("cards.duplicate_modbus_unit_title"),
+                tr("cards.duplicate_modbus_unit_on_bus_text", unit_id=card.modbus_unit_id, bus=new_bus),
+            )
+            self._loading = True
+            combo.setCurrentIndex(combo.findData(card.bus or BUS_A))
+            self._loading = False
+            return
+        card.bus = new_bus
+        project.touch()
+        self._studio_window._on_project_changed()
 
     # -- live: SafetyKernel's Safety.<card>.Healthy says whether the module answers ----------------
 
@@ -1269,28 +1409,42 @@ class CardsPanel(QWidget):
             self._loading = False
             new_id = card.id
         card.id = new_id or card.id
-        card.model = new_model
+        # A catalogue model typed in any case ("karis-8", "Ada16") is the
+        # catalogue's own spelling from here on - the controller matches
+        # on it (module_catalog.normalize_model).
+        card.model = normalize_model(new_model) if is_catalog_model(new_model) else new_model
+        if card.model != new_model:
+            self._loading = True
+            self.cards_table.item(row, 1).setText(card.model)
+            self._loading = False
 
         # User report #3: range AND uniqueness both validated, each with
         # its own message - a duplicate address is a different mistake
         # from a non-numeric/out-of-range one, and conflating them into
         # one generic warning would leave the user guessing which it was.
         modbus_text = self.cards_table.item(row, 3).text().strip()
+        lo, hi = card_unit_id_range(card.model)
         if not modbus_text:
             card.modbus_unit_id = None
-        elif not modbus_text.isdigit() or not (1 <= int(modbus_text) <= 247):
+        elif not modbus_text.isdigit() or not (lo <= int(modbus_text) <= hi):
+            # Etap D: the range is the MODULE'S - 1-7 for ADA-SEC (three
+            # DIP switches), 1-127 for ADA-16 / KARIS-8 (the firmware
+            # contract, MODULE_REGISTER_MAP.md), 1-247 for the old cards.
             QMessageBox.warning(
-                self, tr("cards.invalid_modbus_unit_title"), tr("cards.invalid_modbus_unit_text")
+                self, tr("cards.invalid_modbus_unit_title"),
+                tr("cards.invalid_modbus_unit_range_text", lo=lo, hi=hi, model=card.model or "?"),
             )
             self._loading = True
             self.cards_table.item(row, 3).setText(_fmt(card.modbus_unit_id))
             self._loading = False
         else:
             unit_id = int(modbus_text)
-            if unit_id != card.modbus_unit_id and any(c.modbus_unit_id == unit_id for c in project.cards if c is not card):
+            bus = card.bus or BUS_A
+            if unit_id != card.modbus_unit_id and any(
+                    c.modbus_unit_id == unit_id and (c.bus or BUS_A) == bus for c in project.cards if c is not card):
                 QMessageBox.warning(
                     self, tr("cards.duplicate_modbus_unit_title"),
-                    tr("cards.duplicate_modbus_unit_text", unit_id=unit_id),
+                    tr("cards.duplicate_modbus_unit_on_bus_text", unit_id=unit_id, bus=bus),
                 )
                 self._loading = True
                 self.cards_table.item(row, 3).setText(_fmt(card.modbus_unit_id))
@@ -2468,10 +2622,13 @@ class ZonesPanel(QWidget):
         self.table.itemChanged.connect(self._on_item_changed)
 
         layout.addWidget(_section_label(tr("zones.power_heading")))
+        power_hint = QLabel(tr("zones.power_hint"))
+        power_hint.setWordWrap(True)
+        layout.addWidget(power_hint)
         power_form = QFormLayout()
-        self.mains_tag_combo = QComboBox()
+        self.mains_tag_combo = self._power_source_combo()
         self.mains_ok_check = QCheckBox(tr("zones.ok_state_high"))
-        self.battery_tag_combo = QComboBox()
+        self.battery_tag_combo = self._power_source_combo()
         self.battery_ok_check = QCheckBox(tr("zones.ok_state_high"))
         mains_row = QHBoxLayout()
         mains_row.addWidget(self.mains_tag_combo, 1)
@@ -2510,11 +2667,32 @@ class ZonesPanel(QWidget):
         self.panic_silent_check.toggled.connect(self._on_sounder_changed)
 
         self.mains_tag_combo.currentIndexChanged.connect(self._on_power_changed)
+        self.mains_tag_combo.lineEdit().editingFinished.connect(self._on_power_changed)
         self.mains_ok_check.toggled.connect(self._on_power_changed)
         self.battery_tag_combo.currentIndexChanged.connect(self._on_power_changed)
+        self.battery_tag_combo.lineEdit().editingFinished.connect(self._on_power_changed)
         self.battery_ok_check.toggled.connect(self._on_power_changed)
 
         self.refresh()
+
+    @staticmethod
+    def _power_source_combo() -> QComboBox:
+        """Editable: the list is what the project knows, the text is any
+        tag the controller may have (typed by hand, kept as typed)."""
+        combo = QComboBox()
+        combo.setEditable(True)
+        combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        return combo
+
+    @staticmethod
+    def power_source_tag(combo: QComboBox):
+        """The tag a source combo stands for: the chosen item's data, or
+        the typed text when it matches no item; None = not supervised."""
+        text = combo.currentText().strip()
+        index = combo.findText(text)
+        if index >= 0 and combo.itemText(index) == text:
+            return combo.itemData(index)
+        return text or None
 
     def refresh(self):
         self._loading = True
@@ -2523,17 +2701,25 @@ class ZonesPanel(QWidget):
         for zone in project.zones:
             self._append_row(zone)
 
-        ai_points = points_of_kind(project, "AI")
+        # Logical sources only (user report 2026-12-30: KARIS-8 analog
+        # inputs were offered - a supervision contact never sits on one).
+        candidates = power_source_candidates(project, self._studio_window)
         ps = project.power_supervision
         for combo, tag in ((self.mains_tag_combo, ps.mains_tag), (self.battery_tag_combo, ps.battery_tag)):
             combo.blockSignals(True)
+            combo.lineEdit().blockSignals(True)
             combo.clear()
             combo.addItem(tr("zones.not_supervised"), None)
-            for point in ai_points:
-                label = point.address if not point.description else f"{point.address} — {point.description}"
-                combo.addItem(label, point.address)
+            for kind, candidate, label, _hint in candidates:
+                combo.addItem(f"{tr('zones.src_' + kind)}: {label}", candidate)
             idx = combo.findData(tag)
+            if tag and idx < 0:
+                # a tag the project does not list (typed by hand, or a
+                # point that is gone): shown as it is, never dropped
+                combo.addItem(f"{tr('zones.src_other')}: {tag}", tag)
+                idx = combo.count() - 1
             combo.setCurrentIndex(idx if idx >= 0 else 0)
+            combo.lineEdit().blockSignals(False)
             combo.blockSignals(False)
         self.mains_ok_check.blockSignals(True)
         self.mains_ok_check.setChecked(ps.mains_ok_state)
@@ -2611,12 +2797,16 @@ class ZonesPanel(QWidget):
         if self._loading:
             return
         project = self._studio_window._project
-        project.power_supervision = PowerSupervision(
-            mains_tag=self.mains_tag_combo.currentData(),
+        before = project.power_supervision
+        after = PowerSupervision(
+            mains_tag=self.power_source_tag(self.mains_tag_combo),
             mains_ok_state=self.mains_ok_check.isChecked(),
-            battery_tag=self.battery_tag_combo.currentData(),
+            battery_tag=self.power_source_tag(self.battery_tag_combo),
             battery_ok_state=self.battery_ok_check.isChecked(),
         )
+        if after == before:
+            return                                  # editingFinished after a pick: nothing new
+        project.power_supervision = after
         project.touch()
         self._studio_window._on_project_changed()
 
@@ -5533,9 +5723,43 @@ def validate_project(project) -> list:
     # BOOL, be IN, and let the panel write it; anything else is a
     # button that does nothing, which the designer should hear about
     # here rather than at the panel.
+    zone_ids = {z.id for z in project.zones}
+    line_ids = {l.id for l in project.lines}
     for screen_name, obj in screen_push_buttons(project):
         bit_id = push_button_bit(obj)
         label = obj.get("text") or obj.get("id") or "?"
+        action, target = push_button_action(obj)
+        if action:
+            # Etap E: an ALARM button asks the intrusion system for its
+            # action on a zone or a line of THIS project. A name nobody
+            # knows is a button the panel will refuse at the first click -
+            # better heard here. A button with both a bit and an action
+            # does only the action, so the bit is dead weight.
+            if bit_id:
+                issues.append(ValidationIssue(
+                    "warning", tr("validation.msg_alarm_button_also_bit", screen=screen_name, button=label, bit=bit_id),
+                    "screens", "", "",
+                ))
+            kind = AB.target_kind(action)
+            if not kind:
+                issues.append(ValidationIssue(
+                    "error", tr("validation.msg_alarm_button_unknown_action", screen=screen_name, button=label,
+                                action=action, actions=", ".join(AB.ALARM_ACTIONS)),
+                    "screens", "", "",
+                ))
+            elif kind == "zone" and target not in zone_ids:
+                issues.append(ValidationIssue(
+                    "error", tr("validation.msg_alarm_button_unknown_zone", screen=screen_name, button=label,
+                                action=action, target=target or "—"),
+                    "screens", "", "",
+                ))
+            elif kind == "line" and target not in line_ids:
+                issues.append(ValidationIssue(
+                    "error", tr("validation.msg_alarm_button_unknown_line", screen=screen_name, button=label,
+                                action=action, target=target or "—"),
+                    "screens", "", "",
+                ))
+            continue
         if not bit_id:
             issues.append(ValidationIssue(
                 "warning", tr("validation.msg_button_no_bit", screen=screen_name, button=label),
@@ -5557,6 +5781,172 @@ def validate_project(project) -> list:
             issues.append(ValidationIssue(
                 "error", tr("validation.msg_button_panel_forbidden", screen=screen_name, button=label, bit=bit_id),
                 "screens", "", "",
+            ))
+
+    # 13) Etap B, pieć płytek - the module bus itself. Two modules
+    # answering one unit id on one bus is a collision on the wire: the
+    # controller cannot tell their replies apart, so this is an ERROR,
+    # not a warning. The same id on bus A and on bus B is two different
+    # wires and stays allowed - duplicate_unit_ids() already draws that
+    # line, this check only reports what it finds rather than
+    # reimplementing the rule.
+    for bus, unit, card_ids in duplicate_unit_ids(project):
+        issues.append(ValidationIssue(
+            "error",
+            tr("validation.msg_cards_duplicate_unit_id", bus=bus, unit=unit, cards=", ".join(sorted(card_ids))),
+            "cards", "select_card", sorted(card_ids)[0],
+        ))
+
+    # 14) ADA Secure address range. SEC01 rev. A reads its address from
+    # three DIP switches, so 1-7 is everything it can be; 8 is the
+    # factory/service address the module answers on when the switches
+    # are all off and must never be a project address. Checked through
+    # the catalogue's own valid_sec_unit_id(), never by comparing
+    # numbers here - the range is a property of the module.
+    for card in project.cards:
+        if (card.model or "").upper() != MODEL_SEC:
+            continue
+        if card.modbus_unit_id is None:
+            continue
+        if not valid_sec_unit_id(card.modbus_unit_id):
+            issues.append(ValidationIssue(
+                "error",
+                tr("validation.msg_sec_address_out_of_range", card=card.id, unit=card.modbus_unit_id,
+                   lo=SEC_MIN_UNIT_ID, hi=SEC_MAX_UNIT_ID),
+                "cards", "select_card", card.id,
+            ))
+
+    # 15) More channels than the model has. A catalogue model's channel
+    # counts are fixed by its hardware; a card claiming more DI than the
+    # board carries would make the controller poll registers that do not
+    # exist. Models outside the catalogue (the old ELA / ADA / EPM
+    # cards) have no declared counts and are left alone.
+    for card in project.cards:
+        model = (card.model or "").upper()
+        if not is_catalog_model(model):
+            continue
+        declared = module_spec(model).channel_kinds
+        for kind, count in (card.channel_kinds or {}).items():
+            limit = declared.get(kind)
+            if limit is None:
+                issues.append(ValidationIssue(
+                    "error",
+                    tr("validation.msg_card_kind_not_on_model", card=card.id, model=model, kind=kind),
+                    "cards", "select_card", card.id,
+                ))
+            elif int(count or 0) > limit:
+                issues.append(ValidationIssue(
+                    "error",
+                    tr("validation.msg_card_too_many_channels", card=card.id, model=model, kind=kind,
+                       n=int(count or 0), limit=limit),
+                    "cards", "select_card", card.id,
+                ))
+
+    # 16) Etap D - a catalogue module's address must be 1-127 (the
+    # firmware contract); the catalogue's module_unit_id_issues() is the
+    # one place that knows the bound.
+    for card_id, unit in module_unit_id_issues(project):
+        issues.append(ValidationIssue(
+            "error",
+            tr("validation.msg_module_address_out_of_range", card=card_id, unit=unit, lo=MIN_UNIT_ID, hi=MAX_UNIT_ID),
+            "cards", "select_card", card_id,
+        ))
+
+    # 17) Etap D - a KARIS-8 input without a signal type. The controller
+    # derives the channel's mode (0-10 V / 4-20 mA) from the point's
+    # signal type; without one the channel is configured OFF and never
+    # read. A silent zero on an analogue input is the wrong kind of
+    # quiet, so this is an ERROR, pointing at the card.
+    for card in project.cards:
+        if (card.model or "").upper() != MODEL_KARIS8:
+            continue
+        for point in project.points:
+            if point.address.startswith(f"{card.id}.AI.") and not (point.signal_type or "").strip():
+                issues.append(ValidationIssue(
+                    "error",
+                    tr("validation.msg_karis_input_without_signal_type", address=point.address, card=card.id),
+                    "cards", "select_card", card.id,
+                ))
+
+    # 18) Etap D - a card on bus B while bus B is not configured: the
+    # controller refuses to start the module ("startup.modbus_bus_b_missing").
+    # The thing to fix is the BUS, so the target is the Buses tab of
+    # the assembly page, not the card row.
+    if any((c.bus or BUS_A) == BUS_B for c in project.cards) and not project.modbus_bus_b.configured:
+        first = next(c for c in project.cards if (c.bus or BUS_A) == BUS_B)
+        issues.append(ValidationIssue(
+            "error", tr("validation.msg_bus_b_unconfigured", card=first.id), "buses", "show_buses", BUS_B,
+        ))
+
+    # 19) Etap D - the same serial port for a module bus and an EPW
+    # Connect RTU device. Two masters on one wire talk over each other;
+    # the controller cannot open the port twice either.
+    bus_ports = {}
+    for name, bus in ((BUS_A, project.modbus_bus), (BUS_B, project.modbus_bus_b)):
+        if bus.configured and bus.transport == "RTU" and bus.port.strip():
+            bus_ports[bus.port.strip()] = name
+    for device in project.connect.devices:
+        conn = device.connection or {}
+        port = str(conn.get("port") or "").strip()
+        if str(conn.get("transport", "TCP")).upper() == "RTU" and port in bus_ports:
+            issues.append(ValidationIssue(
+                "error",
+                tr("validation.msg_connect_shares_bus_port", device=device.id, port=port, bus=bus_ports[port]),
+                "connect", "select_device", device.id,
+            ))
+
+    # 20) Etap D - a Connect device with a profile nobody has. Checked
+    # only when the runtime's profiles are readable at all (Studio
+    # installed next to the runtime); a profile file missing is a
+    # WARNING - the controller may carry one Studio does not see.
+    try:
+        from studio.shell import runtime_contracts
+        known = runtime_contracts.connect_profiles() if runtime_contracts.connect_profiles_available() else None
+    except Exception:  # pragma: no cover - a broken runtime tree is not this check's business
+        known = None
+    if known is not None:
+        for device in project.connect.devices:
+            if device.profile and device.profile not in known:
+                issues.append(ValidationIssue(
+                    "warning",
+                    tr("validation.msg_connect_unknown_profile", device=device.id, profile=device.profile),
+                    "connect", "select_device", device.id,
+                ))
+
+    # 21a) User report 2026-12-30 - the power supervision reads a LOGICAL
+    # state (intrusion_manager: bool(value) == ok_state on a tag). An
+    # analog point there is the old picker's mistake; a tag the project
+    # does not know is read as "OK" by the controller until it appears -
+    # said out loud, not refused, because CORE and bit tags live in the
+    # controller, not in the file.
+    ps = project.power_supervision
+    for which, tag in (("mains", ps.mains_tag), ("battery", ps.battery_tag)):
+        if not tag:
+            continue
+        kind = power_source_kind(project, tag)
+        if kind == "analog":
+            issues.append(ValidationIssue(
+                "error", tr("validation.msg_power_tag_analog", tag=tag, which=tr(f"zones.{which}_tag").rstrip(":")),
+                "zones", None, None))
+        elif kind is None:
+            issues.append(ValidationIssue(
+                "warning", tr("validation.msg_power_tag_unknown", tag=tag, which=tr(f"zones.{which}_tag").rstrip(":")),
+                "zones", None, None))
+
+    # 21) Etap D - the Energy section as the controller would read it.
+    # runtime/epw_os/energy/config.py's normalize() is THE rule; what it
+    # refuses, the controller refuses at start. Only an enabled section
+    # is checked - a disabled one is ignored by the runtime too.
+    if project.energy.enabled:
+        try:
+            from studio.shell import runtime_contracts
+            from studio.shell.project_format import energy_section
+            fault = runtime_contracts.energy_check(energy_section(project))
+        except Exception as exc:  # pragma: no cover
+            fault = str(exc)
+        if fault:
+            issues.append(ValidationIssue(
+                "error", tr("validation.msg_energy_refused_by_runtime", text=fault), "energy", None, None,
             ))
 
     # 7) "moduł ma dane, ale nie jest w składzie urządzenia"

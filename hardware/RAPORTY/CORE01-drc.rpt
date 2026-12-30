@@ -1,0 +1,193 @@
+** Drc report for CORE01.kicad_pcb **
+** Created on 2026-12-29T15:53:53+0100 **
+
+** Found 47 DRC violations **
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(21.3900 mm, 42.0500 mm): Segment of D203 on F.Silkscreen
+    @(21.3500 mm, 39.7600 mm): Segment of L201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(21.3900 mm, 42.0500 mm): Segment of D203 on F.Silkscreen
+    @(21.3500 mm, 39.7600 mm): Segment of L201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(41.7500 mm, 72.4000 mm): Segment of PS601 on F.Silkscreen
+    @(40.6000 mm, 60.9000 mm): PCB text 'rev. E 2026-12' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(41.7500 mm, 72.4000 mm): Segment of PS601 on F.Silkscreen
+    @(40.6000 mm, 59.4000 mm): PCB text 'EPW CORE01' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(71.2725 mm, 40.9873 mm): Segment of R410 on F.Silkscreen
+    @(70.9000 mm, 40.5000 mm): PCB text 'FRONT, TASMA TYP A' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(70.9000 mm, 40.5000 mm): PCB text 'FRONT, TASMA TYP A' on F.Silkscreen
+    @(71.2725 mm, 37.4873 mm): Segment of R603 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.1200 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 10.9110 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.2400 mm, 10.9110 mm): Segment of X201 on F.Silkscreen
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.1200 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 7.9510 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.2400 mm, 7.9510 mm): Segment of X201 on F.Silkscreen
+    @(54.4000 mm, 7.9510 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.1200 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 0.9900 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 0.9900 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 0.9900 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.1200 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 3.0500 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 3.0500 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 3.0500 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.1200 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 1.5500 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 1.5500 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 1.5500 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 3.0500 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 10.9110 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 1.5500 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 10.9110 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 0.9900 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 10.9110 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(44.2400 mm, 10.9110 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(44.2400 mm, 10.9110 mm): Segment of X201 on F.Silkscreen
+    @(54.4000 mm, 7.9510 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.6400 mm, 1.4900 mm): Segment of X901 on F.Silkscreen
+    @(69.6400 mm, 1.5500 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.6400 mm, 1.4900 mm): Segment of X901 on F.Silkscreen
+    @(69.6400 mm, 0.9900 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 3.0500 mm): Segment of X901 on F.Silkscreen
+    @(54.2800 mm, 10.9110 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 3.0500 mm): Segment of X901 on F.Silkscreen
+    @(69.6400 mm, 3.0500 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 1.5500 mm): Segment of X901 on F.Silkscreen
+    @(44.4800 mm, 1.4900 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 1.5500 mm): Segment of X901 on F.Silkscreen
+    @(54.2800 mm, 10.9110 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 1.5500 mm): Segment of X901 on F.Silkscreen
+    @(69.6400 mm, 1.5500 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 0.9900 mm): Segment of X901 on F.Silkscreen
+    @(44.4800 mm, 1.4900 mm): Segment of X201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 0.9900 mm): Segment of X901 on F.Silkscreen
+    @(54.2800 mm, 10.9110 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 0.9900 mm): Segment of X901 on F.Silkscreen
+    @(69.6400 mm, 0.9900 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(69.6400 mm, 1.5500 mm): Segment of X701 on F.Silkscreen
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(69.6400 mm, 0.9900 mm): Segment of X701 on F.Silkscreen
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(69.6400 mm, 10.9110 mm): Segment of X701 on F.Silkscreen
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(69.6400 mm, 7.9510 mm): Segment of X701 on F.Silkscreen
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(69.6400 mm, 3.0500 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+    @(54.2800 mm, 10.9110 mm): Segment of X701 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(54.2800 mm, 10.9110 mm): Segment of X701 on F.Silkscreen
+    @(54.4000 mm, 7.9510 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(69.6400 mm, 10.9110 mm): Segment of X701 on F.Silkscreen
+    @(54.4000 mm, 10.9110 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(69.6400 mm, 7.9510 mm): Segment of X701 on F.Silkscreen
+    @(54.4000 mm, 7.9510 mm): Segment of X901 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(58.6000 mm, 70.7050 mm): Reference field of F601
+    @(60.8771 mm, 70.3100 mm): Segment of R605 on B.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(32.6000 mm, 70.7050 mm): Reference field of F501
+    @(35.1771 mm, 70.3100 mm): Segment of R505 on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(70.9000 mm, 40.5000 mm): PCB text 'FRONT, TASMA TYP A' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(58.6800 mm, 75.2000 mm): PCB text 'B' on F.Silkscreen
+[lib_footprint_mismatch]: Footprint 'IDC-Header_2x20_P2.54mm_Vertical' does not match copy in library 'Connector_IDC'.
+    Local override; warning
+    @(4.1000 mm, 13.0000 mm): Footprint J301
+[lib_footprint_mismatch]: Footprint 'TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal' does not match copy in library 'TerminalBlock_Phoenix'.
+    Local override; warning
+    @(51.8000 mm, 5.6500 mm): Footprint X901
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(8.8000 mm, 58.8000 mm): Track [+3V3] on F.Cu, length 0.1000 mm
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **

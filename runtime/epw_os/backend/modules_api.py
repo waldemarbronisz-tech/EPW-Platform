@@ -2,7 +2,9 @@
 
   GET  /api/v1/modules            every bus and every card as the drivers
                                   see them: identity, settings state,
-                                  voltages, analog input status
+                                  voltages, analog input status, and
+                                  "front" - the readings a module's front
+                                  is drawn from (etap D, Studio)
   POST /api/v1/modules/discover   {bus, first, last}: sweep the unit ids of
                                   one bus for modules (Engineer). Runs in
                                   that bus's own polling thread between
@@ -46,10 +48,17 @@ def _drivers(core) -> dict:
 @router.get("/modules")
 def modules(core=Depends(get_core), reader: Identity = Depends(_require_reader)):
     drivers = _drivers(core)
-    return {
-        "buses": [d.bus_state() for d in drivers.values()],
-        "modules": [m for d in drivers.values() for m in d.module_status()],
-    }
+    modules = []
+    for driver in drivers.values():
+        for report in driver.module_status():
+            # Etap D: what Studio's fronts are drawn from - the module's image
+            # words, its voltage words, the decoded LED image and the
+            # traffic stamps (ModbusDriver.led_image()). None until the
+            # module has answered; nothing in it comes from a rule sent.
+            front = getattr(driver, "led_image", None)
+            report["front"] = front(report["id"]) if callable(front) else None
+            modules.append(report)
+    return {"buses": [d.bus_state() for d in drivers.values()], "modules": modules}
 
 
 @router.post("/modules/discover")

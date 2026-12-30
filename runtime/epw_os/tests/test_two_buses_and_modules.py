@@ -530,6 +530,10 @@ def test_the_api_exposes_the_modules_and_runs_a_discovery_for_an_engineer(tmp_pa
         modules = {m["id"]: m for m in body["modules"]}
         assert modules["ADA1"]["bus"] == "A" and modules["K1"]["bus"] == "B"
         assert modules["ADA1"]["ident"]["model"] == "ADA-16" and modules["K1"]["settings_state"] == "OK"
+        # Etap D: the front picture Studio draws from - image words, LED image, traffic.
+        front = modules["ADA1"]["front"]
+        assert front["online"] is True and str(MC.IMAGE_DI) in {str(k) for k in front["image"]}
+        assert front["leds"] is not None and set(front["traffic"]) == {"tx", "rx"}
 
         assert client.post("/api/v1/modules/discover", json={"bus": "A", "first": 1, "last": 2}).status_code == 401
         assert client.post("/api/v1/modules/discover", json={"bus": "C"}, headers=headers).status_code == 404

@@ -1,0 +1,13 @@
+Elementy lutowane ręcznie (przewlekane):
+C507  1 nF Y1 250 V AC, dyskowy, raster 10 mm
+J401  listwa kołkowa 1x2 2,54 mm + zworka
+PS401  F0505S-1WR3
+PS501  F0505S-1WR3
+X201  MKDS 1,5/9-5,08
+X1101  MKDS 1,5/9-5,08
+X1102  MKDS 1,5/9-5,08
+X1201  MKDS 1,5/9-5,08
+X1202  MKDS 1,5/9-5,08
+X1203  MKDS 1,5/9-5,08
+
+UWAGA: montaż z OBU stron. Obroty w CPL są z KiCada; dla spodu sprawdzić w podglądzie JLCPCB każdy układ.

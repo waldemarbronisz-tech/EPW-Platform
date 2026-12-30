@@ -1,0 +1,16 @@
+Elementy lutowane ręcznie (przewlekane):
+J301  gniazdo kołkowe IDC 2x20 2,54 mm, proste
+J302  listwa kołkowa 1x2 2,54 mm + zworka
+J303  B2P-VH
+J501  listwa kołkowa 1x2 2,54 mm + zworka
+J601  listwa kołkowa 1x2 2,54 mm + zworka
+J801  B3B-XH-A
+PS501  F0505S-1WR3
+PS601  F0505S-1WR3
+X201  MKDS 1,5/4-5,08
+X501  MKDS 1,5/4-5,08
+X601  MKDS 1,5/4-5,08
+X701  MKDS 1,5/3-5,08
+X901  MKDS 1,5/2-5,08
+
+UWAGA: montaż z OBU stron. Obroty w CPL są z KiCada; dla spodu sprawdzić w podglądzie JLCPCB każdy układ.

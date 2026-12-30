@@ -153,6 +153,7 @@ _ROUTERS_THAT_MUST_BE_MOUNTED = {
     "backend/api.py": ("/api/v1/tags", "/api/v1/alarms", "/api/v1/commands", "/api/v1/session"),
     "backend/connect_api.py": ("/api/v1/connect", "/api/v1/energy"),
     "backend/modules_api.py": ("/api/v1/modules", "/api/v1/modules/discover"),
+    "backend/blackbox_api.py": ("/api/v1/blackbox", "/api/v1/blackbox/state", "/api/v1/blackbox/dump"),
 }
 
 

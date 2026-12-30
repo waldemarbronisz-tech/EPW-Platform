@@ -42,8 +42,10 @@ class MainWindow(QMainWindow):
                  startup_issues=None, force_manager=None, forces_changed_signal=None,
                  operating_mode=None, internal_bits=None,
                  logic_engine=None, logic_reload_callback=None, project_reload_callback=None,
-                 controller_backup_core=None, connect_manager=None, energy_manager=None):
+                 controller_backup_core=None, connect_manager=None, energy_manager=None,
+                 black_box=None):
         super().__init__()
+        self.black_box = black_box                  # etap G: the synoptic's time slider reads it
         # EPWCore.reload_logic - the one operation that puts a NEW logic
         # program into the running scan (Project menu). A callback rather
         # than a core reference: this window deliberately holds only the
@@ -414,7 +416,7 @@ class MainWindow(QMainWindow):
         from epw_os.gui.pages.page_protection_electrical import PageProtectionElectrical
         from epw_os.gui.pages.page_protection_process import PageProtectionProcess
         from epw_os.gui.pages.page_event_recorder import PageEventRecorder
-        from epw_os.gui.pages.page_system_topology import PageSystemTopology
+        from epw_os.gui.pages.page_device_network import PageDeviceNetwork
         from epw_os.gui.pages.page_audit_log import PageAuditLog
         from epw_os.gui.pages.page_alarms import PageAlarms
         from epw_os.gui.pages.page_trends import PageTrends
@@ -454,7 +456,9 @@ class MainWindow(QMainWindow):
                                           apparatus_registry=self.apparatus_registry,
                                           access_manager=self.access_manager,
                                           command_manager=self.command_manager,
-                                          internal_bits=self.internal_bits)
+                                          internal_bits=self.internal_bits,
+                                          intrusion_manager=self.intrusion_manager,
+                                          black_box=self.black_box)
         _add_page("main_view", self.page_synoptic)
 
         # ALWAYS ON.
@@ -491,6 +495,9 @@ class MainWindow(QMainWindow):
         self.page_intrusion_history = None
         self.page_intrusion_config = None
         if is_feature_enabled(self.enabled_features, "intrusion"):
+            # Etap C: the page reads the ADA Secure module's own state off
+            # the manager (EPWCore sets it there); passing None here keeps
+            # the lookup in one place rather than two.
             self.page_intrusion_overview = PageIntrusionOverview(
                 self.intrusion_manager, self.access_manager, audit_logger=self.audit_logger)
             _add_page("intrusion_overview", self.page_intrusion_overview)
@@ -525,7 +532,17 @@ class MainWindow(QMainWindow):
 
         self.page_topology = None
         if is_feature_enabled(self.enabled_features, "system_topology"):
-            self.page_topology = PageSystemTopology(self.tag_manager, project_manager=project_manager)
+            # Etap H: fronty urządzeń zamiast rysunku topologii. Ta sama
+            # lista kart co drzewko i jak dotąd - z projektu.
+            # Rozszerzenie H: diody z odczytów sterownika (obraz diod
+            # modułu, odczyt pinów CORE), nie z reguł. Rdzeń jest tu
+            # tylko źródłem dwóch czytników - strona nie dostaje go całego.
+            core = getattr(self, "_controller_backup_core", None)
+            self.page_topology = PageDeviceNetwork(
+                project_manager=project_manager, tag_manager=self.tag_manager,
+                device_manager=self.device_manager,
+                module_images=getattr(core, "module_led_image", None),
+                core_image=getattr(core, "core_led_image", None))
             _add_page("system_topology", self.page_topology)
 
         self.page_energy = PageEnergy(connect_manager, energy_manager, self.access_manager)

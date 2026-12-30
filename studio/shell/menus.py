@@ -410,6 +410,36 @@ def build_cards_toolbar(toolbar, panel, _studio_window):
     _add(toolbar, tr("cards.remove_card"), panel.remove_selected_card, icon_name="remove_row")
 
 
+def build_assembly_toolbar(toolbar, panel, _studio_window):
+    """Etap D - "Konfiguracja zespołu urządzeń": the card registry's
+    add/remove, reached through DeviceAssemblyPanel (which forwards to
+    its embedded CardsPanel), so the toolbar is the same two buttons the
+    registry always had."""
+    toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+    _add(toolbar, tr("cards.add_card"), panel.add_card, icon_name="add_row")
+    _add(toolbar, tr("cards.remove_card"), panel.remove_selected_card, icon_name="remove_row")
+
+
+def build_core_board_toolbar(toolbar, _panel, _studio_window):
+    """"Płyta CORE" - one board, nothing to add or remove; the panel's
+    own "Odśwież" is its only button."""
+    toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+
+
+def build_connect_toolbar(toolbar, panel, _studio_window):
+    """"EPW Connect" - add/remove a third-party device."""
+    toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+    _add(toolbar, tr("connect.add_device"), panel.add_device, icon_name="add_row")
+    _add(toolbar, tr("connect.remove_device"), panel.remove_selected_device, icon_name="remove_row")
+
+
+def build_energy_toolbar(toolbar, panel, _studio_window):
+    """"Energia" - add/remove a load the Energy Manager may switch."""
+    toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+    _add(toolbar, tr("energy.add_load"), panel.add_load, icon_name="add_row")
+    _add(toolbar, tr("energy.remove_load"), panel.remove_selected_load, icon_name="remove_row")
+
+
 def build_locations_toolbar(toolbar, panel, _studio_window):
     """"Lokalizacje" - its own toolbar now (task "ostatnie dwa działy"),
     Locations having moved out of CardsPanel into its own tree branch."""

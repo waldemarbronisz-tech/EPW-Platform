@@ -1,0 +1,80 @@
+﻿Ilosc;Oznaczenia;Wartosc;Producent;Typ/MPN;Opis;Footprint;Montaz
+1;U201;TPS54560B;Texas Instruments;TPS54560BDDAR;Przetwornica obniżająca 4,5-60 V / 5 A;Texas_R-PDSO-G8_EP2.95x4.9mm_Mask2.4x3.1mm_ThermalVias;TAK
+3;U202, U402, U501;AP2112K-3.3;Diodes Inc.;AP2112K-3.3TRG1;Stabilizator LDO 3,3 V / 600 mA, stabilny z ceramiką 1 µF;SOT-23-5;TAK
+1;U301;TPS2553;Texas Instruments;TPS2553DBVR;Klucz 5 V z ograniczeniem prądu, osłania +5 V przed zwarciem na froncie;SOT-23-6;TAK
+1;U401;ISO7731F;Texas Instruments;ISO7731FDWR;Izolator 3 kanały (2/1), 5 kV, stan domyślny niski: bez zasilania DE = 0;SOIC-16W_7.5x10.3mm_P1.27mm;TAK
+1;U403;THVD2410;Texas Instruments;THVD2410DR;Nadajnik-odbiornik RS-485 500 kb/s, linie wytrzymują trwale +-70 V;SOIC-8_3.9x4.9mm_P1.27mm;TAK
+1;U502;MAX809S;onsemi / Diodes (APX809);MAX809STRG;Nadzór napięcia 2,93 V, wyjście aktywne niskie, ok. 200 ms;SOT-23;TAK
+3;U601-U603;ISO7760;Texas Instruments;ISO7760DWR;Izolator 6 kanałów w jedną stronę, 100 Mbit/s, stan domyślny wysoki;SOIC-16W_7.5x10.3mm_P1.27mm;TAK
+4;U701, U801, U901, U1001;ADE9000;Analog Devices;ADE9000ACPZ;Miernik energii 3 fazy, 7 przetworników 24 bit, bufor przebiegów;LFCSP-40-1EP_6x6mm_P0.5mm_EP4.65x4.65mm_ThermalVias;TAK
+1;U1251;74LVC08A;Nexperia / TI;74LVC08APW;4 bramki AND;TSSOP-14_4.4x5mm_P0.65mm;TAK
+2;U1301, U1309;74HC14;Nexperia / TI;74HC14PW;6 inwerterów Schmitta;TSSOP-14_4.4x5mm_P0.65mm;TAK
+3;U1302-U1304;74HC03;Nexperia / TI;74HC03PW;4 bramki NAND z otwartym drenem;TSSOP-14_4.4x5mm_P0.65mm;TAK
+3;U1307, U1308, U1310;74HC00;Nexperia / TI;74HC00PW;4 bramki NAND;TSSOP-14_4.4x5mm_P0.65mm;TAK
+1;U1401;TPS4H160B;Texas Instruments;TPS4H160BQPWPRQ1;4 klucze od plusa 40 V / 160 mΩ z pomiarem i ograniczeniem prądu;HTSSOP-28-1EP_4.4x9.7mm_P0.65mm_EP2.85x5.4mm_ThermalVias;TAK
+1;U1501;ADS7828;Texas Instruments;ADS7828E/2K5;ADC 8 kanałów 12 bitów I2C;TSSOP-16_4.4x5mm_P0.65mm;TAK
+1;U1502;TCA9539;Texas Instruments;TCA9539PWR;Ekspander I2C 16 linii z wejściem zerującym;TSSOP-24_4.4x7.8mm_P0.65mm;TAK
+1;U1503;24LC32;Microchip;24LC32A-I/SN;Pamięć identyfikacyjna płytki;SOIC-8_3.9x4.9mm_P1.27mm;TAK
+2;PS401, PS501;F0505S-1WR3;EVISUN / Mornsun;F0505S-1WR3;Izolowana przetwornica 5 V / 5 V 1 W, 3 kV DC, SIP-7;Mornsun_F_S-1WR3_SIP7;TAK
+4;RN1501-RN1504;4x100k;dowolny;4 x 100 kΩ, 0603x4;Drabinka 4 rezystorów SMD;R_Array_Convex_4x0603;TAK
+1;R201;887k;dowolny;887 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R202;76k8;dowolny;76,8 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R203;243k;dowolny;243 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R204;16k9;dowolny;16,9 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R205;10k;dowolny;10 kΩ 0,125 W 1 %, 0805;Rezystor SMD;R_0805_2012Metric;TAK
+1;R206;4k7;dowolny;4,7 kΩ 0,25 W 1 %, 1206;Rezystor SMD;R_1206_3216Metric;TAK
+1;R207;54k9;dowolny;54,9 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R208;10k2;dowolny;10,2 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R210;1k5;dowolny;1,5 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+9;R301-R304, R601, R1251-R1254;33R;dowolny;33 Ω 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+33;R311-R313, R317, R402-R404, R406, R602-R607, R1255, R1321-R1323, R1361-R1363, R1403-R1405, R1431-R1434, R1502, R1504-R1507;10k;dowolny;10 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+6;R314, R315, R321-R324;4k7;dowolny;4,7 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R316;24k3;dowolny;24,3 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R401;270R;dowolny;270 Ω 0,25 W 1 %, 1206;Rezystor SMD - obciążenie wstępne przetwornicy;R_1206_3216Metric;TAK
+1;R405;100R 2W;dowolny;100 Ω 2 W 1 %, 2512;Terminator: 100 Ω + 4-20 Ω bezpiecznika samoczynnego = 104-120 Ω;R_2512_6332Metric;TAK
+24;R710, R711, R720, R721, R730, R731, R810, R811, R820, R821, R830, R831, R910, R911, R920, R921, R930, R931, R1010, R1011, R1020, R1021, R1030, R1031;5R1;dowolny;5,1 Ω 1 % 50 ppm 1 W, 2512;Rezystor SMD;R_2512_6332Metric;TAK
+24;R712, R713, R722, R723, R732, R733, R812, R813, R822, R823, R832, R833, R912, R913, R922, R923, R932, R933, R1012, R1013, R1022, R1023, R1032, R1033;100R;dowolny;100 Ω 0,25 W 1 %, 1206;Rezystor SMD;R_1206_3216Metric;TAK
+38;R714, R715, R724, R725, R734, R735, R814, R815, R824, R825, R834, R835, R914, R915, R924, R925, R934, R935, R1014, R1015, R1024, R1025, R1034, R1035, R1109, R1119, R1129, R1149, R1159, R1169, R1179, R1189, R1199, R1209, R1229, R1239, R1249, R1259;1k 0,1%;dowolny;1 kΩ 0,1 % 25 ppm, 0603;Rezystor dokładny, wzmocnienie toru prądu;R_0603_1608Metric;TAK
+44;R1101-R1106, R1111-R1116, R1121-R1126, R1136-R1139, R1181-R1186, R1191-R1196, R1201-R1206, R1216-R1219;820k;Panasonic;ERJP08F8203V;Rezystor odporny na udary, 1206, 500 V ciągle, 1000 V przeciążenie;R_1206_3216Metric;TAK
+10;R1131-R1135, R1211-R1215;205k;Panasonic;ERJP08F2053V;Rezystor odporny na udary, 1206, 500 V;R_1206_3216Metric;TAK
+11;R1301-R1303, R1311-R1313, R1421-R1424, R1501;150k;dowolny;150 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+7;R1331-R1333, R1341-R1343, R1508;1k;dowolny;1 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+4;R1351-R1354;47k;dowolny;47 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R1401;430R;dowolny;430 Ω 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R1402;300R;dowolny;300 Ω 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+3;R1411-R1413;22k;dowolny;22 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R1503;33k;dowolny;33 kΩ 0,1 W 1 %, 0603;Dzielnik pomiarowy linii;R_0603_1608Metric;TAK
+2;C201, C1401;47uF/50V;dowolny;47 µF 50 V 105 °C, SMD 6,3x7,7;Kondensator elektrolityczny - wejście przetwornicy;CP_Elec_6.3x7.7;TAK
+3;C202, C203, C1402;4,7uF;dowolny;4,7 µF 100 V X7R, 1210;Kondensator ceramiczny 100 V, wejścia przetwornic i tor czujników;C_1210_3225Metric;TAK
+55;C204, C211, C303, C405, C406, C408, C506, C508, C601-C606, C701, C703, C705, C707, C801, C803, C805, C807, C901, C903, C905, C907, C1001, C1003, C1005, C1007, C1251, C1252, C1320-C1327, C1351-C1354, C1403, C1411-C1414, C1501-C1503, C1505-C1507;100nF;dowolny;100 nF 100 V X7R, 0603;Kondensator odsprzęgający;C_0603_1608Metric;TAK
+2;C205, C206;47uF/10V;dowolny;47 µF 10 V X7R, 1210;Kondensator wyjściowy przetwornicy;C_1210_3225Metric;TAK
+1;C207;4,7nF;dowolny;4,7 nF 50 V X7R, 0603;Kondensator kompensacji;C_0603_1608Metric;TAK
+1;C208;47pF;dowolny;47 pF 50 V C0G, 0603;Kondensator kompensacji;C_0603_1608Metric;TAK
+3;C209, C403, C503;1uF;dowolny;1 µF 50 V X7R, 0805;Kondensator ceramiczny;C_0805_2012Metric;TAK
+14;C210, C302, C401, C402, C404, C501, C502, C504, C505, C702, C802, C902, C1002, C1504;10uF;dowolny;10 µF 16 V X7R, 0805;Kondensator ceramiczny;C_0805_2012Metric;TAK
+1;C301;22uF;dowolny;22 µF 16 V X7R, 1210;Kondensator wyjściowy przetwornicy;C_1210_3225Metric;TAK
+1;C507;1nF Y1;Murata / Vishay;1 nF Y1 250 V AC, dyskowy, raster 10 mm;Kondensator bezpieczeństwa między masą pomiarową a logiką;C_Disc_D9.0mm_W5.0mm_P10.00mm;TAK
+18;C704, C706, C708, C804, C806, C808, C904, C906, C908, C1004, C1006, C1008, C1301-C1303, C1311-C1313;4,7uF;dowolny;4,7 µF 16 V X7R, 0805;Kondensator SMD;C_0805_2012Metric;TAK
+38;C712, C713, C722, C723, C732, C733, C812, C813, C822, C823, C832, C833, C912, C913, C922, C923, C932, C933, C1012, C1013, C1022, C1023, C1032, C1033, C1107, C1117, C1127, C1147, C1157, C1167, C1177, C1187, C1197, C1207, C1227, C1237, C1247, C1257;22nF C0G;dowolny;22 nF 25 V C0G, 0603;Kondensator filtru;C_0603_1608Metric;TAK
+1;C1404;10nF;dowolny;10 nF 50 V X7R, 0603;Kondensator odsprzęgający;C_0603_1608Metric;TAK
+24;C710, C711, C720, C721, C730, C731, C810, C811, C820, C821, C830, C831, C910, C911, C920, C921, C930, C931, C1010, C1011, C1020, C1021, C1030, C1031;22nF C0G;dowolny;22 nF 25 V C0G, 0603;Kondensator filtru;C_0603_1608Metric;NIE
+1;D201;SS110;dowolny (np. Taiwan Semi.);SS110;Dioda Schottky 100 V / 1 A, SMA - ochrona przed odwrotną polaryzacją (wytrzymuje udar ujemny);D_SMA;TAK
+1;D202;SMAJ30CA;Littelfuse / dowolny;SMAJ30CA;Transil dwukierunkowy 30 V / 400 W, SMA - ochrona przepięciowa;D_SMA;TAK
+1;D203;B360A;Diodes Inc.;B360A-13-F;Dioda Schottky 60 V / 3 A, SMA;D_SMA;TAK
+1;D204;zielona;dowolny;LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN);Dioda LED;LED_0603_1608Metric;TAK
+1;D205;BAV21WS;dowolny;BAV21WS-7-F;Dioda szybka 200 V / 200 mA, SOD-323;D_SOD-323;TAK
+1;D401;NUP3105L;onsemi;NUP3105LT1G;Tłumik przepięć dwóch linii, praca do 32 V, SOT-23;SOT-23;TAK
+4;D701, D801, D901, D1001;BAT54WS;dowolny;BAT54WS;Dioda Schottky 30 V / 200 mA;D_SOD-323;TAK
+12;D710, D720, D730, D810, D820, D830, D910, D920, D930, D1010, D1020, D1030;SMF5.0CA;Littelfuse / zamiennik;SMF5.0CA;Transil dwukierunkowy przy zacisku przekładnika, niski (pod płytką jest ok. 2,5 mm);D_SOD-123F;TAK
+38;D711, D712, D721, D722, D731, D732, D811, D812, D821, D822, D831, D832, D911, D912, D921, D922, D931, D932, D1011, D1012, D1021, D1022, D1031, D1032, D1107, D1117, D1127, D1147, D1157, D1167, D1177, D1187, D1197, D1207, D1227, D1237, D1247, D1257;BAV99;Nexperia / dowolny;BAV99;Dwie diody: ograniczenie do szyn +-5 V;SOT-23;TAK
+1;D1401;SMCJ30CA;Littelfuse / dowolny;SMCJ30CA;Transil dwukierunkowy 28 V / 1500 W, SMC - ochrona szyny COM;D_SMC;TAK
+1;D1402;SK510;dowolny;SK510C (100 V / 5 A, SMC);Dioda Schottky 100 V / 5 A - odwrotna polaryzacja, wytrzymuje udar ujemny;D_SMC;TAK
+3;D1403-D1405;SMF30A;Littelfuse / dowolny;SMF30A;"Transil jednokierunkowy 30 V / 200 W, SOD-123FL; pola porównać z kartą";D_SOD-123F;TAK
+1;F201;T1A;Littelfuse;0452001.MRL (NANO2 zwłoczny 1 A);Bezpiecznik topikowy zwłoczny SMD 1 A / 125 V;Fuse_Littelfuse-NANO2-451_453;TAK
+1;F401;PTC 50mA 60V;Littelfuse;1206L005/60WR;Bezpiecznik samoczynny terminatora, 0,05 / 0,15 A, 60 V;Fuse_1206_3216Metric;TAK
+4;X201, X1201-X1203;ZACISK 9;Phoenix Contact / zamiennik;MKDS 1,5/9-5,08;"Zacisk śrubowy 9-torowy 5,08 mm; wysokość i śruby dopasować do osłon D9MG";TerminalBlock_Phoenix_MKDS-1,5-9-5.08_1x09_P5.08mm_Horizontal;TAK
+2;X1101, X1102;ZACISK 9;Phoenix Contact / zamiennik;MKDS 1,5/9-5,08;"Zacisk śrubowy 9-torowy 5,08 mm; pola 2,0 mm dla odstępu 3 mm N-PE";MKDS-1,5-9_pola_owalne;TAK
+2;J301, J302;FFC 20;Molex;200528-0200;Złącze ZIF taśmy FFC 20 żył, raster 1 mm, styki od dołu (od strony płytki);Molex_200528-0200_1x20-1MP_P1.00mm_Horizontal;TAK
+1;J401;zworka;dowolny;listwa kołkowa 1x2 2,54 mm + zworka;Zworka terminatora RS-485;PinHeader_1x02_P2.54mm_Vertical;TAK
+1;L201;8,2uH;Coilcraft / zamiennik;XAL6060-822MEC;Dławik 8,2 µH, 6,4x6,6 mm;L_Coilcraft_XAL6060-XXX;TAK
+1;Y1251;24,576 MHz;YXC;OT2EL4C4JI-111OLP-24.576M;Generator CMOS 3,3 V, wspólny zegar czterech mierników;Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm;TAK

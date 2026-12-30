@@ -1,0 +1,4 @@
+(version 1)
+(rule "ekran RJ45"
+  (condition "A.NetClass == 'EKRAN' && B.NetClass != 'EKRAN' && B.NetName != ''")
+  (constraint clearance (min 1.45mm)))

@@ -1,7 +1,8 @@
-# ADA-16 i KARIS-8 — mapa rejestrów modułów (kontrakt, PROPOZYCJA)
+# ADA-16, KARIS-8 i ADA Secure — mapa rejestrów modułów (kontrakt, PROPOZYCJA)
 
 **Kontrakt dla firmware, którego jeszcze nie ma.** Płytek ADA01 rev. G
-(ADA-16) i KARIS-8 też jeszcze nie ma. Wszystko poniżej jest sprawdzone
+(ADA-16), KARIS01 rev. A (KARIS-8) i SEC01 rev. A (ADA Secure) też jeszcze
+nie ma. Wszystko poniżej jest sprawdzone
 wyłącznie na symulatorze (`runtime/tools/modbus_sim.py`), niczego nie
 sprawdzono na sprzęcie. Wersja wykonywalna mapy: `shared/module_catalog.py`
 — jedno źródło prawdy dla Studia, EPW OS i symulatora. Ten dokument i tamten
@@ -21,11 +22,15 @@ sposobu odczytu (osobne zapytania DI/DO/AI).
 | model w projekcie | moduł | kanały | typ (rej. 902) |
 |---|---|---:|---:|
 | `ADA-16` | ADA01 rev. G, 16 DI + 16 DO | `{"DI": 16, "DO": 16}` | 1 |
-| `KARIS-8` | KARIS-8, 8 wejść analogowych | `{"AI": 8}` | 2 |
+| `KARIS-8` | KARIS01 rev. A, 8 wejść analogowych | `{"AI": 8}` | 2 |
+| `ADA-SEC` | SEC01 rev. A, 24 linie dozorowe | `{"DI": 24}` | 3 |
 
 `ADA` (bez przyrostka) to **stara karta 16 DO + 8 AO** z istniejących
-projektów — to inny moduł i nie jest w katalogu. ADA Secure i EPM nie mają
-jeszcze schematów, więc też ich tu nie ma.
+projektów — to inny moduł i nie jest w katalogu; nazwa `ADA-SEC` jest osobna
+właśnie po to, żeby stare projekty dalej znaczyły to, co znaczyły. EPM ma
+schematy, ale nie ma płytki drukowanej, więc nie ma potwierdzonego
+rozmieszczenia rejestrów i **nie wchodzi do katalogu** — `module_spec("EPM")`
+zwraca `None` i ma zwracać. Szczegóły na końcu tego dokumentu.
 
 ## IDENT, FC4, 900–911
 
@@ -33,7 +38,7 @@ jeszcze schematów, więc też ich tu nie ma.
 |---:|---|
 | 900 | znacznik `0x4550` („EP") |
 | 901 | wersja mapy = 1 |
-| 902 | typ modułu: 1 = ADA-16, 2 = KARIS-8 |
+| 902 | typ modułu: 1 = ADA-16, 2 = KARIS-8, 3 = ADA-SEC |
 | 903 | rewizja płytki: 1 = A … 7 = G (KARIS: do potwierdzenia) |
 | 904 | firmware `główna << 8 \| poboczna` |
 | 905–908 | liczba DI, DO, AI, AO |
@@ -151,6 +156,202 @@ Funkcja: `shared.module_catalog.do_output_settings()`.
 Wejście KARIS bez typu sygnału to błąd sprawdzania projektu w Studiu
 (etap 5); moduł dostaje wtedy tryb 0.
 
+## ADA Secure (SEC01 rev. A)
+
+Moduł alarmowy: **24 linie dozorowe**, 4 wyjścia zasilania czujek,
+3 nadzorowane wyjścia sygnalizatorów, 2 przekaźniki. Adres z trzech
+mikroprzełączników (S301), więc **tylko 1–7**; 8 to adres fabryczny/serwisowy
+i nie wolno go wpisać w projekcie. Sprawdza to
+`shared.module_catalog.valid_sec_unit_id()`, nie porównanie liczb w UI.
+
+### Czyje jest zdanie o alarmie
+
+**Autorytetem systemu alarmowego jest moduł.** EPW OS czyta jego stan i prosi
+o uzbrojenie, rozbrojenie, blokadę i test — nigdy sam nie decyduje, czy
+alarmować, i nigdy nie trzyma stanu uzbrojenia jako własnego zapisu.
+To ta sama zasada co „ekran informuje, sprzęt chroni" w zabezpieczeniach.
+
+### NASTAWY ADA Secure, FC3/FC16, 300–303, 340–387, 388–396
+
+| adres | zawartość | skąd w projekcie |
+|---:|---|---|
+| 300 | wersja układu nastaw = 1 | stała |
+| 301 | czas utraty łączności × 100 ms | `Card.link_loss_ms` |
+| 302–303 | rezerwa = 0 | — |
+| 340–363 | typ linii 1–24: 0 NC, 1 NO, 2 EOL, 3 2EOL | linia projektu wskazująca `<karta>.DI.<n>` — `sec_line_type()` |
+| 364–387 | numer strefy linii 1–24, 0 = brak | pozycja `Zone` w `project.zones`, licząc od 1 — `sec_zone_number()` |
+| 388–391 | zasilanie czujek 1–4: 1 = załączone | `Card.sec_detector_supply[n-1]` |
+| 392–394 | sygnalizatory 1–3: 1 = używany | `Card.sec_sounders[n-1]` |
+| 395 | czas rozgrzewania czujek w s, 0 = wyłączone | `Card.sec_detector_warmup_s` |
+| 396 | rezerwa = 0 | — |
+
+Typ linii bierze się z opisu linii w projekcie, nie z osobnego pola:
+`CONTACT` + `NC` → NC, `CONTACT` + `NO` → NO, `PARAMETRIZED` + `EOL` → EOL,
+`PARAMETRIZED` + `DEOL` → 2EOL. Linia parametryczna bez podanej
+parametryzacji schodzi do NC (przecięty kabel nadal czyta się jako
+naruszenie) — to jest błąd sprawdzania projektu, nie zgadywanie rezystancji.
+
+Zacisk, do którego nie przypisano żadnej linii, dostaje typ NC i strefę 0.
+Nie jest „wyłączony": moduł nadzoruje wszystkie 24 obwody niezależnie od
+projektu, a pusty zacisk czyta się jako FAULT_OPEN. To prawda o nieużywanym
+zacisku, nie usterka do schowania.
+
+**Zworki 12 V / 24 V (J601 czujki, J602 sygnalizatory) to zworki fizyczne** —
+moduł ich nie odczytuje, więc nie ma dla nich rejestru.
+`Card.sec_detector_volts` i `Card.sec_sounder_volts` to **deklaracja** tego,
+jak płytkę zworkowano; `None` = nie zadeklarowano i nigdy nie znaczy żadnego
+z napięć.
+
+CRC-16 nastaw liczy się z rejestrów 300–303, 340–387 i 388–396 w kolejności
+rosnących adresów, tak samo jak dla pozostałych modułów.
+
+### OBRAZ ADA Secure, FC4, 1000–1040
+
+| adres | zawartość |
+|---:|---|
+| 1000 | słowo stanu (wspólne, tabela wyżej) |
+| 1001 | CRC-16 przyjętych nastaw |
+| 1002 | czas pracy w sekundach |
+| 1003 | stan systemu: 0 rozbrojony, 1 uzbrojony, 2 odliczanie wejścia, 3 odliczanie wyjścia, 4 alarm |
+| 1004 | flagi alarmu (bity niżej) |
+| 1005 | blokady linii 1–16, bit 0 = linia 1 |
+| 1006 | blokady linii 17–24, bit 0 = linia 17 |
+| 1007 | pozostały czas rozgrzewania czujek w s |
+| 1008–1031 | stan linii 1–24 (tabela niżej) |
+| 1032–1034 | nadzór sygnalizatorów 1–3: 0 w porządku, 1 przerwa, 2 zwarcie, 3 przeciążenie |
+| 1035–1038 | nadzór zasilania czujek 1–4, te same kody |
+| 1039–1040 | stan przekaźników 1–2 |
+
+### Stan linii (1008–1031)
+
+| wartość | znaczenie | wartość w tagu |
+|---:|---|---|
+| 0 | dozorowana | dobra |
+| 1 | naruszona | dobra |
+| 2 | sabotaż | dobra |
+| 3 | zwarcie linii | dobra |
+| 4 | przerwa linii | dobra |
+| 5 | nieokreślony | **zła jakość, nigdy „dozorowana"** |
+
+Nazwy stanów są dosłownie te, których używa
+`runtime/epw_os/core/intrusion_manager.py` (`LineState`) — mapa i runtime
+mówią o tym samym jednym słownikiem. Przy utracie łączności z modułem stan
+linii staje się **złej jakości**, nie „dozorowana": ekran nie ma prawa pokazać
+spokojnego obiektu tam, gdzie leży komunikacja.
+
+### Flagi alarmu (1004)
+
+| bit | znaczenie |
+|---:|---|
+| 0 | alarm włamaniowy |
+| 1 | sabotaż |
+| 2 | napad |
+| 3 | usterka linii |
+| 4 | usterka zasilania |
+| 5 | usterka sygnalizatora |
+| 6 | utracone nastawy |
+
+### Blokady linii
+
+**Blokada spada przy rozbrojeniu** — obowiązuje jeden cykl uzbrojenia. Decyzja
+projektowa Waldka, nie wybór modułu: blokada, która przeżywa rozbrojenie, to
+linia cicho wyłączona z dozoru na zawsze, o której nikt już nie pamięta.
+Lista blokad ma być **widoczna zawsze**, nie schowana pod zakładką.
+
+### Kolejność zrzucania obciążenia
+
+Przy zbyt niskim napięciu moduł wyłącza odbiory w kolejności
+`sygnalizator wewnętrzny`, potem `sygnalizator optyczny`
+(`SEC_LOAD_SHED_ORDER`) — syrena zewnętrzna gaśnie ostatnia.
+
+### ŻĄDANIA ADA Secure, FC16, 400–402, odpowiedź FC3 403 (etap F, 2026-12-30)
+
+| adres | zawartość |
+|---:|---|
+| 400 | kod żądania: 1 uzbrój, 2 uzbrój nocą, 3 rozbrój, 4 zablokuj linię, 5 odblokuj linię, 6 test start, 7 test stop, 8 wycisz, 9 skasuj pamięć alarmu (`SEC_CMD_*`) |
+| 401 | argument: numer strefy z 364–387 (0 = cały system) albo numer linii 1–24 |
+| 402 | numer sekwencji; **moduł działa przy ZMIANIE tego słowa**, dwa identyczne żądania pod rząd to dwa żądania |
+| 403 | odpowiedź dla sekwencji z 402: 0 w toku, 1 przyjęte, 2 odrzucone — nie gotowy (otwarta linia, rozgrzewanie), 3 odrzucone — nieznana strefa/linia/kod, 4 odrzucone — klawiatura trzyma system |
+
+EPW OS pisze 400–402 **jednym FC16** (`sec_command_words()`), zawsze po
+przejściu żądania przez `CommandManager`, i czyta 400–403 co obieg. Odmowa
+z 403 kończy żądanie po stronie EPW OS: wpis `SEC_MODULE_REFUSED` w dzienniku,
+tag `Security.Module.<karta>.LastRequestResult`, **żadnej lokalnej zmiany**
+i żadnego alarmu rozbieżności — moduł powiedział „nie”, to jego prawo.
+Przyjęcie nie znaczy „uzbrojone”: stan ocenia się z 1003 jak dotąd.
+
+**Status: PROPOSED — NOT IMPLEMENTED** (firmware nie ma; emulator
+`tools/device_emulation.SecEmulator` odpowiada tak, jak opisano wyżej).
+
+### Diody linii, FC3/FC16, 1100 + 5·(n−1)
+
+24 diody, ten sam układ pięciu rejestrów co diody modułu (710). Baza jest
+1100, a nie 710 + 5·24, bo tamten zakres wchodziłby na filtry AI KARIS-8
+(830–837).
+
+## OBRAZ DIOD, FC4, 1300+ — **PROPOSED — NOT IMPLEMENTED** (rozszerzenie etapu H, 2026-12-30)
+
+**Nowy dodatek do kontraktu.** Firmware nie istnieje; żaden moduł tego dziś
+nie publikuje. Wszystko sprawdzone wyłącznie na emulatorach
+(`runtime/tools/device_emulation.py`), które ten blok wystawiają.
+
+Po co: to, co widać fizycznie w szafie, ma być na ekranie **w tym samym
+czasie i w tym samym kolorze**. Sterownik wysyła do modułu *regułę* efektu
+(710+, 1100+), a kolor w danej chwili wylicza **moduł** — z reguły, ze stanu
+taga i z **własnej fazy migania**. Gdyby EPW OS odtwarzał kolor po swojej
+stronie, faza rozjechałaby się z modułem w kilka sekund i ekran mrugałby
+w swoim rytmie: podróbka, która wygląda przekonująco. Dlatego moduł
+**publikuje kolor, który w tej chwili wyświetla**, a ekran pokazuje
+**wyłącznie odczyt** — ten sam wzorzec co przy nastawach: wyślij, odczytaj
+z powrotem, porównaj. Rozjazd między regułą a raportowanym kolorem jest
+informacją, nie rzeczą do wygładzenia.
+
+| adres | zawartość |
+|---:|---|
+| 1300 | słowo diod jednokolorowych sterowanych przez firmware: bit 0 = RUN świeci, bit 1 = ERR świeci |
+| 1301 | liczba diod kolorowych w bloku (N; sprawdzenie zgodności z katalogiem) |
+| 1302 + 2·(k−1) | dioda kolorowa k: `R << 8 \| G` |
+| 1303 + 2·(k−1) | dioda kolorowa k: `B << 8 \| poziom` — poziom 0–255, z jakim dioda jest **w tej chwili** wysterowana; 0 = ciemna, niezależnie od słów koloru |
+
+Sloty k: najpierw cztery diody ogólne RGB (k = 1–4, te same co 710+),
+potem diody kanałowe, które są diodami RGB: KARIS-8 AI1–AI8 (k = 5–12),
+ADA Secure linie 1–24 (k = 5–28). ADA-16 ma tylko cztery (DI/DO to diody
+jednokolorowe, ich stan jest w OBRAZIE 1003/1004).
+
+| model | blok | N |
+|---|---|---:|
+| ADA-16 | 1300–1309 | 4 |
+| KARIS-8 | 1300–1325 | 12 |
+| ADA Secure | 1300–1357 | 28 |
+
+Czytany **co obieg, po wysłaniu reguł**. Moduł bez bloku (wyjątek 2) jest
+pytany ponownie po 30 s; do tego czasu każda jego dioda kolorowa, RUN i ERR
+są na ekranie „nie wiadomo" — **nie** w kolorze reguły.
+Kod: `module_catalog.LEDS_*`, `ModuleSpec.leds_block`,
+`decode_led_image()`, `led_image_slot()`; sterownik
+`ModbusDriver._read_leds()`, raport w `GET /api/v1/modules` (`leds`,
+`traffic`).
+
+**Czego w tym bloku celowo nie ma i dlaczego:**
+
+- **24V, ZŁA POLARYZACJA 24 V, ZŁA POLARYZACJA COM** świecą wprost z szyny
+  — firmware ich nie widzi (`hardware/PODGLAD/FRONTY/README.md`). Ekran
+  **nie pokazuje ich jako zmierzonych**: są *wnioskowane* (24V z pomiaru
+  w bloku NAPIĘCIA; polaryzacja 24 V z faktu, że moduł odpowiada; COM
+  z bitów 4–5 słowa stanu), rysowane z przerywaną obwódką i opisane
+  w legendzie jako wnioskowane.
+- **TX i RX** migają w rytmie ramek, czyli w milisekundach; odpytywanie
+  idzie 2–3 razy na sekundę. **Wiernego odwzorowania tego mrugania nie da
+  się zrobić** i widok tego nie udaje: pokazuje „był ruch na magistrali
+  według odpytywania" (sterownik wysłał ramkę / dostał odpowiedź w ostatnim
+  obiegu), nazwany tak na ekranie i oznaczony jako wnioskowany. Własnego
+  mrugania nie rysuje — wyglądałoby na wierne, a nie byłoby.
+
+Kolory, jakie emulatory przyjmują dla diod kanałowych (kanał pracuje =
+zielony, bez kalibracji = bursztyn, usterka = czerwony, wyłączony = ciemny),
+są **założeniem atrapy**, nie kontraktem — firmware może przyjąć inne.
+Sterownik ich nie zna i znać nie musi: czyta wynik.
+
 ## ZATWIERDZENIE, FC6, 399
 
 Zapis `0xA55A` do rejestru 399: moduł sprawdza nastawy, zapisuje je w pamięci
@@ -209,6 +410,9 @@ jest pomiarem.
 | zmiana efektu diody (reguła lub tag) albo powrót modułu | FC16 cztery rejestry diody; inaczej nic |
 | moduł milczy | kolejna próba po przerwie podwajanej do `silent_retry_max_s`; powrót wykryty przy pierwszej udanej |
 | wyjątek Modbus na bloku | blok nieobsługiwany na 30 s; OBRAZ/IDENT nieobsługiwany = odczyt po staremu (FC2/FC1/FC4 od adresu 0) |
+| ADA Secure, każdy obieg (etap F) | OBRAZ 1000–1040 → `SecModuleAuthority` (stan systemu, flagi, blokady, stan linii jako tagi `Security.Module.<karta>.*`), 24 linie jako `<karta>.DI.<n>` (styk z typu linii i stanu; TAMPER/SHORT/PRZERWA = zła jakość), ŻĄDANIA 400–403 (odpowiedź modułu) |
+| ADA Secure, żądanie z `CommandManager` | jeden FC16 400–402 ze słowami przygotowanymi przez `SecModuleAuthority` (kod, argument, sekwencja); nic więcej o alarmie nie jest zapisywane |
+| ADA Secure milczy | każdy tag modułu zła jakość, alarm `SEC_LINK_<karta>`; powrót = dobra jakość z pierwszym obrazem |
 
 Tagi modułu: `Device.<karta>.Supply24V`, `Supply5V`, `Supply3V3` (V),
 `ComAReversed`, `ComBReversed`, `LinkLossState`, `SettingsOk` (BOOL),
@@ -220,15 +424,48 @@ odpytywanie trwa dalej), `GET /api/v1/modules/discover` (postęp i wynik:
 moduły z IDENT, karty bez IDENT, które odpowiadają), `GET /api/v1/modules`
 (każda karta: tożsamość, stan nastaw, CRC, napięcia, stan AI).
 
-Symulator: `python tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8`
-albo `--project projekt.epw` (karty katalogowe dostają emulatory same);
-polecenia `silence`, `forget` (zgubione nastawy), `loop <unit> <ch> open`
-(przerwa pętli 4–20 mA), `ai` w µA/mV. Kod: `tools/device_emulation.py`
-(`Ada16Emulator`, `Karis8Emulator`).
+Symulator: `python tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8
+--emulate 3:ADA-SEC` albo `--project projekt.epw` (karty katalogowe dostają
+emulatory same); polecenia `silence`, `forget` (zgubione nastawy), `loop <unit>
+<ch> open` (przerwa pętli 4–20 mA), `ai` w µA/mV, `contact <unit> <linia>
+open|close` (styk linii ADA Secure), `local <unit> on|off` (klawiatura trzyma
+system: każde żądanie odrzucone jako LOCAL). Kod: `tools/device_emulation.py`
+(`Ada16Emulator`, `Karis8Emulator`, `SecEmulator`).
 
 ## Do potwierdzenia
 
+- **OBRAZ DIOD (1300+)**: układ bloku, znaczenie bitów RUN/ERR, czy
+  diody kanałowe KARIS-8 i SEC publikują kolor tak jak diody ogólne —
+  z firmware, którego nie ma;
 - rewizja płytki KARIS-8 (rejestr 903);
 - domyślny czas utraty łączności 5 s i zasada „impuls zawsze OFF";
 - czy nastawy modułu (czas utraty łączności, wydłużanie DI, filtr AI) mają
-  być nastawami zmienialnymi z panelu (dziś: struktura, tylko Studio).
+  być nastawami zmienialnymi z panelu (dziś: struktura, tylko Studio);
+- **flagi alarmu ADA Secure (1004), bity 2–6 — sprzeczność** (etap F,
+  2026-12-30): tabela wyżej mówi 2 napad, 3 usterka linii, 4 usterka
+  zasilania, 5 usterka sygnalizatora, 6 utracone nastawy;
+  `module_catalog.SEC_ALARM_*` mówi 2 techniczny, 3 pamięć alarmu, 4 usterka
+  linii, 5 przeciążenie zasilania, 6 test. Bity 0 (włamanie) i 1 (sabotaż)
+  zgadzają się i tylko ich używa emulator. Które znaczenie obowiązuje —
+  decyzja właściciela przed firmware; do tego czasu runtime czyta flagi jako
+  liczbę (`AlarmFlags`) i „Alarm” = dowolny bit.
+
+## EPM — BLOCKED, MISSING SOURCE
+
+EPM01 rev. A **nie wchodzi do katalogu modułów**. Powód jest konkretny: są
+schematy, nie ma płytki drukowanej. Bez płytki nie ma potwierdzonego
+rozmieszczenia wejść pomiarowych ani tego, co moduł naprawdę wystawia, a mapa
+rejestrów zmyślona na podstawie samego schematu utrwaliłaby zgadywanie
+w plikach projektów, w nastawach i w sumach kontrolnych.
+
+- `shared.module_catalog.module_spec("EPM")` zwraca `None` i ma zwracać.
+- `MODEL_EPM` i `EPM_BLOCKED` istnieją tylko po to, żeby kod mógł nazwać ten
+  stan wprost, zamiast milczeć.
+- Istniejące karty `EPM` w starych projektach **działają jak dotąd** — czyta
+  je `EPM_REGISTER_MAP.md` (rejestry 500–504, 600), nietknięty.
+- Protokołu przesyłania przebiegów EPM nikt nie projektuje. To osobne
+  zadanie, poza tym celem.
+
+Czego brakuje, żeby to odblokować: płytka SEC01-podobnego rodzaju, czyli
+rewizja z rozprowadzonymi ścieżkami, plus README modułu z blokiem rejestrów.
+Dopóki ich nie ma, status zostaje **BLOCKED — MISSING SOURCE**.

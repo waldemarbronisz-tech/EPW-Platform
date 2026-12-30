@@ -26,6 +26,12 @@ class FakeBackend(HardwareBackend):
         self.rgb_lost = False              # a test sets it: "the watchdog reset the LED driver"
         self.rgb_inits = 0
         self._power_callback = None
+        # Read-back (etap H): by default the pins and the chip report what
+        # was written. A test sets `readback_leds` / `readback_rgb` to
+        # something ELSE to prove the screen follows the reading, not the
+        # intent - or to an Exception to make the read fail.
+        self.readback_leds = None
+        self.readback_rgb = None
 
     def open(self):
         self.opened = True
@@ -53,9 +59,20 @@ class FakeBackend(HardwareBackend):
         self.leds[name] = bool(on)
         self.led_writes.append((name, bool(on)))
 
+    def read_leds(self) -> dict:
+        if isinstance(self.readback_leds, Exception):
+            raise self.readback_leds
+        return dict(self.readback_leds if self.readback_leds is not None else self.leds)
+
     def set_rgb(self, index: int, red: int, green: int, blue: int, brightness: int):
         self.rgb[index] = (red, green, blue, brightness)
         self.rgb_writes.append((index, red, green, blue, brightness))
+
+    def read_rgb(self) -> dict:
+        if isinstance(self.readback_rgb, Exception):
+            raise self.readback_rgb
+        source = self.readback_rgb if self.readback_rgb is not None else self.rgb
+        return {n: (tuple(v) if v is not None else (0, 0, 0, 0)) for n, v in source.items()}
 
     def rgb_needs_init(self) -> bool:
         return self.rgb_lost

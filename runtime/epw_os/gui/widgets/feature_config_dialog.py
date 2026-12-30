@@ -40,7 +40,7 @@ _FEATURE_LABELS = [
     ("trends", "nav.trends"),
     ("protection_settings", "nav.protection_electrical"),
     ("protection_process", "nav.protection_process"),
-    ("system_topology", "nav.system_topology"),
+    ("system_topology", "nav.device_network"),
     ("bus_diagnostics", "nav.bus_diagnostics"),
     ("engineer_mode", "nav.engineer_mode"),
     ("switching_counters", "feature_config.lbl_switching_counters"),

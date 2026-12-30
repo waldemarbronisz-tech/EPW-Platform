@@ -1,0 +1,67 @@
+ERC report (2026-12-29T15:54:00+0100, Encoding UTF8)
+
+***** Sheet /
+
+***** Sheet /Zasilanie/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(165.10 mm, 243.84 mm): Global Label 'M_5V'
+    @(99.06 mm, 50.80 mm): Label 'M_5V'
+
+***** Sheet /Sterownik/
+
+***** Sheet /Watchdog i front/
+
+***** Sheet /Komunikacja RS-485/
+
+***** Sheet /Zasilanie 12 V/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(312.42 mm, 154.94 mm): Global Label 'V_CZ'
+    @(78.74 mm, 66.04 mm): Label 'V_CZ'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(312.42 mm, 180.34 mm): Global Label 'V_SYG'
+    @(274.32 mm, 66.04 mm): Label 'V_SYG'
+
+***** Sheet /Linie 1-8/
+
+***** Sheet /Linie 9-16/
+
+***** Sheet /Linie 17-24/
+
+***** Sheet /Pomiary i ekspander/
+
+***** Sheet /Wyjścia/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(134.62 mm, 125.73 mm): Global Label 'U1'
+    @(111.76 mm, 99.06 mm): Label 'U1'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(152.40 mm, 125.73 mm): Global Label 'U2'
+    @(111.76 mm, 91.44 mm): Label 'U2'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(170.18 mm, 125.73 mm): Global Label 'U3'
+    @(111.76 mm, 83.82 mm): Label 'U3'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(187.96 mm, 125.73 mm): Global Label 'U4'
+    @(111.76 mm, 76.20 mm): Label 'U4'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(330.20 mm, 125.73 mm): Global Label 'DZW'
+    @(307.34 mm, 99.06 mm): Label 'DZW'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(347.98 mm, 125.73 mm): Global Label 'SWI'
+    @(307.34 mm, 91.44 mm): Label 'SWI'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(365.76 mm, 125.73 mm): Global Label 'WEW'
+    @(307.34 mm, 83.82 mm): Label 'WEW'
+
+***** Sheet /Magistrala alarmowa i zaciski/
+
+ ** ERC messages: 10  Errors 0  Warnings 10

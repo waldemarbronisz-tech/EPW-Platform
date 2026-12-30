@@ -1,0 +1,13 @@
+** Drc report for SEC01.kicad_pcb **
+** Created on 2026-12-29T15:54:04+0100 **
+
+** Found 1 DRC violations **
+[lib_footprint_mismatch]: Footprint 'Fuse_1206_3216Metric' does not match copy in library 'Fuse'.
+    Local override; warning
+    @(128.7500 mm, 37.2500 mm): Footprint F1202
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **

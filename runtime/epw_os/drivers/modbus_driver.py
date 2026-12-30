@@ -483,11 +483,14 @@ class ModbusDriver(BaseDriver):
     controller-local polling settings; `start()` never fails on an
     unplugged bus, only on a bus this controller cannot open at all."""
 
-    def __init__(self, event_bus, bus_name: str = "A", tag_reader=None):
+    def __init__(self, event_bus, bus_name: str = "A", tag_reader=None, sec_request_reader=None):
         self.bus_name = str(bus_name or "A").upper()
         self.driver_id = driver_id_for_bus(self.bus_name)
         super().__init__("ModbusDriver" if self.bus_name == "A" else f"ModbusDriver{self.bus_name}", event_bus)
         self._tag_reader = tag_reader      # callable(tag name) -> value, for tag-driven RGB rules
+        # Etap F: callable(card id) -> (code, argument, sequence) of the ADA
+        # Secure request being handed over (SecModuleAuthority.outgoing_request)
+        self._sec_request_reader = sec_request_reader
         self._thread = None
         self._lock = threading.RLock()
         self._client = None
@@ -591,6 +594,11 @@ class ModbusDriver(BaseDriver):
             "settings_state": SETTINGS_UNKNOWN, "settings_retry_at": 0.0, "settings_retry_s": 2.0,
             "module_crc": None, "status_word": None, "diag_at": 0.0, "voltages": None,
             "rgb_sent": {}, "last_ai": {}, "ai_status": {},
+            # Etap H (rozszerzenie): the LED image the module reports (what
+            # its LEDs show NOW), and when we last sent it a frame / got
+            # one back - the TX/RX indicator on the screen is inferred
+            # from these two stamps and says so.
+            "image": None, "leds": None, "sent_at": 0.0, "answered_at": 0.0,
         }
 
     def polled_card_ids(self) -> list:
@@ -653,9 +661,9 @@ class ModbusDriver(BaseDriver):
         requests = 0
         for card in cards:
             if card.get("spec") is not None:
-                # IDENT, IMAGE, settings blocks + commit + read-back, voltages, the configured LEDs
+                # IDENT, IMAGE, LED image, settings blocks + commit + read-back, voltages, the configured LEDs
                 blocks = len(card["spec"].settings_blocks)
-                requests += 2 + 2 * blocks + 1 + 1 + min(MC.RGB_COUNT, len(rgb_rules.get(card["id"]) or []))
+                requests += 3 + 2 * blocks + 1 + 1 + min(MC.RGB_COUNT, len(rgb_rules.get(card["id"]) or []))
             else:
                 from epw_os.drivers import device_blocks as B
                 requests += len([k for k in card["kinds"] if k in ("DI", "DO", "AI")]) + len(B.blocks_for_model(card["model"]))
@@ -723,6 +731,11 @@ class ModbusDriver(BaseDriver):
             state["online"], state["failures"], state["backoff"], state["next_poll"] = True, 0, 0.0, 0.0
             return
         state["failures"] += 1
+        if (state["online"] or state["failures"] == 1) and card.get("spec") is not None \
+                and card["spec"].model == MC.MODEL_SEC:
+            # Etap F: the alarm module fell silent - its authority (core)
+            # drops every tag to BAD quality; "calm" is not an answer.
+            self.event_bus.emit("sec_module_link_lost", card["id"], "no answer on the bus")
         if state["online"] or state["failures"] == 1:
             # Whatever we knew about the module may be stale after a
             # power cycle: identity, settings, LEDs - and whether it is a
@@ -745,6 +758,7 @@ class ModbusDriver(BaseDriver):
         from epw_os.core.addressing import format_address
         updates, blocks = [], []
         self._comm_diagnostics.record_frame_sent(card_id)
+        state["sent_at"] = time.monotonic()
         t0 = time.perf_counter()
         try:
             handled = False
@@ -873,8 +887,21 @@ class ModbusDriver(BaseDriver):
         status = image[MC.IMAGE_STATUS - MC.IMAGE_BASE]
         state["status_word"] = status
         state["module_crc"] = image[MC.IMAGE_SETTINGS_CRC - MC.IMAGE_BASE]
+        state["image"] = {MC.IMAGE_BASE + i: int(w) for i, w in enumerate(image)}
+        state["answered_at"] = time.monotonic()
         kinds = card["kinds"]
-        if kinds.get("DI"):
+        if spec.model == MC.MODEL_SEC:
+            # Etap F: the 24 alarm lines as DI tags (what the contact reads,
+            # from the module's own line state and the line type it runs),
+            # the whole image plus the command block for SecModuleAuthority
+            # (core) - the module's word about the alarm, never this
+            # driver's. Word 1003 here is the system state, not DI bits.
+            updates.extend(self._sec_line_updates(card, image))
+            self._read_sec_command_block(card, state, client)
+            words = dict(state["image"])
+            words.update(state.get("sec_command") or {})
+            self.event_bus.emit("sec_module_image", card_id, words)
+        elif kinds.get("DI"):
             bits = word_bits(image[MC.IMAGE_DI - MC.IMAGE_BASE], min(16, kinds["DI"]))
             updates.extend((format_address(card_id, "DI", n + 1), value, "GOOD") for n, value in enumerate(bits))
         if kinds.get("DO") and self._read_back_outputs:
@@ -920,7 +947,116 @@ class ModbusDriver(BaseDriver):
         updates.append((module_tag(card_id, "SettingsOk"), state["settings_state"] == SETTINGS_OK, "GOOD"))
         updates.extend(self._read_voltages(card, state, client))
         self._update_rgb(card, state, client)
+        self._read_leds(card, state, client)
         return updates
+
+    def _sec_line_updates(self, card: dict, image: list) -> list:
+        """`<card>.DI.<n>` for the 24 lines of an ADA Secure: TRUE = the
+        contact is closed. The module reports a STATE (SECURE, VIOLATED,
+        TAMPER...) and runs a line TYPE (NC/NO, from the settings this
+        driver sent), so the contact reading is derived: an NC line is
+        closed while SECURE, an NO line while VIOLATED. TAMPER, SHORT,
+        FAULT_OPEN and UNDETERMINED are not a contact reading - the tag
+        keeps the "secure" value at BAD quality so the intrusion page's
+        line shows what the module says, not a guess."""
+        from epw_os.core.addressing import format_address
+        settings = self._modules["settings"].get(card["id"], {})
+        updates = []
+        for line in range(1, MC.SEC_LINE_COUNT + 1):
+            code = image[MC.IMAGE_SEC_LINE_STATE_BASE - MC.IMAGE_BASE + line - 1]
+            line_type = settings.get(MC.SETTINGS_SEC_LINE_TYPE_BASE + line - 1, MC.SEC_LINE_NC)
+            normally_open = line_type == MC.SEC_LINE_NO
+            if code == MC.SEC_STATE_SECURE:
+                closed, quality = (not normally_open), "GOOD"
+            elif code == MC.SEC_STATE_VIOLATED:
+                closed, quality = normally_open, "GOOD"
+            else:
+                closed, quality = (not normally_open), "BAD"
+            updates.append((format_address(card["id"], "DI", line), closed, quality))
+        return updates
+
+    def _read_sec_command_block(self, card: dict, state: dict, client):
+        """400-403 (FC3): the module's answer (403) to the request whose
+        sequence is in 402. Read every cycle - four words - so a refusal
+        reaches the authority on the next poll rather than never. A
+        firmware without the block is left alone for a while."""
+        key = (card["id"], "SEC_COMMAND")
+        now = time.monotonic()
+        if self._unsupported_blocks.get(key, 0.0) > now:
+            return
+        try:
+            words = client.read_registers(card["unit"], FC_READ_HOLDING_REGISTERS, *MC.COMMAND_BLOCK_SEC)
+        except ModbusError as e:
+            if e.is_missing_block:
+                self._unsupported_blocks[key] = now + UNSUPPORTED_BLOCK_RETRY_S
+                state["sec_command"] = None
+                log.info(f"{self.name}: card {card['id']} has no SEC command block ({e}) - not asked again for "
+                         f"{UNSUPPORTED_BLOCK_RETRY_S:.0f} s.")
+                return
+            raise
+        state["sec_command"] = {MC.COMMAND_SEC_CODE + i: int(w) for i, w in enumerate(words)}
+
+    def _write_sec_request(self, card: dict, code: int, client) -> bool:
+        """Etap F: one FC16 of 400-402 - code, argument, sequence - as
+        SecModuleAuthority set them up just before asking CommandManager
+        (the one road every alarm request takes; `code` is what
+        CommandManager hands over, the authority's words must agree).
+        Nothing else about the alarm is ever written from here."""
+        outgoing = self._sec_request_reader(card["id"]) if self._sec_request_reader is not None else None
+        if not outgoing:
+            log.error(f"{self.name}: {card['id']}: no request words from the module's authority - nothing written.")
+            return False
+        out_code, argument, sequence = outgoing
+        if int(out_code) != int(code):
+            log.error(f"{self.name}: {card['id']}: CommandManager hands code {code!r}, the authority prepared "
+                      f"{out_code!r} - nothing written.")
+            return False
+        words = MC.sec_command_words(int(code), int(argument), int(sequence))
+        client.write_registers(card["unit"], MC.COMMAND_SEC_CODE, words)
+        log.info(f"{self.name}: {card['id']} <- SEC request {MC.SEC_CMD_NAMES[int(code)]} "
+                 f"argument {int(argument)} sequence {int(sequence)}")
+        return True
+
+    def _read_leds(self, card: dict, state: dict, client):
+        """The LED IMAGE block (module_catalog LEDS_BASE, etap H): what the
+        module's LEDs SHOW at this moment, as the module itself drives
+        them - colour, level, blink phase included. Read every cycle,
+        AFTER the rules were sent, so the screen can show the colour that
+        is actually lit and never the one we asked for. A module without
+        the block (a firmware older than the contract) is asked again
+        after UNSUPPORTED_BLOCK_RETRY_S; meanwhile its colour LEDs are
+        "unknown" on screen, not the rule's colour."""
+        card_id, unit, spec = card["id"], card["unit"], card["spec"]
+        now = time.monotonic()
+        if self._unsupported_blocks.get((card_id, "LEDS"), 0.0) > now:
+            state["leds"] = None
+            return
+        try:
+            words = client.read_registers(unit, FC_READ_INPUT_REGISTERS, *spec.leds_block)
+        except ModbusError as e:
+            if not e.is_missing_block:
+                raise
+            self._unsupported_blocks[(card_id, "LEDS")] = now + UNSUPPORTED_BLOCK_RETRY_S
+            state["leds"] = None
+            log.info(f"{self.name}: card {card_id} has no LED image block ({e}) - its colour LEDs stay unknown.")
+            return
+        decoded = MC.decode_led_image(words, spec)
+        if decoded is not None and decoded["count"] != spec.colour_led_count:
+            log.warning(f"{self.name}: card {card_id} reports {decoded['count']} colour LEDs, the catalogue says "
+                        f"{spec.colour_led_count} - showing the catalogue's slots as read.")
+        state["leds"] = decoded
+
+    def _traffic(self, state: dict, now: float = None) -> dict:
+        """{"tx": bool|None, "rx": bool|None}: did we send this module a
+        frame, and did one come back, within the last cycle or so. This
+        is NOT the TX/RX lamp - that flickers with every frame - it is
+        what the controller can honestly say from its own polling, and
+        the screen marks it as inferred."""
+        now = time.monotonic() if now is None else now
+        window = max(1.0, 3.0 * self._poll_interval + self._request_time_s())
+        if not state["sent_at"]:
+            return {"tx": None, "rx": None}
+        return {"tx": now - state["sent_at"] <= window, "rx": now - state["answered_at"] <= window}
 
     def _reconcile_settings(self, card: dict, state: dict, client, accepted: bool):
         """The settings cycle: the module's checksum (and its ACCEPTED bit)
@@ -1036,7 +1172,41 @@ class ModbusDriver(BaseDriver):
             "settings_crc_project": MC.settings_crc(words) if words else None,
             "settings_crc_module": state["module_crc"], "status_word": state["status_word"],
             "voltages": state["voltages"], "ai_status": dict(state["ai_status"]),
+            "leds": state["leds"], "traffic": self._traffic(state),
         }
+
+    def led_image(self, card_id: str):
+        """What the device-network page (and Studio, through /modules)
+        needs to draw one module's front from READINGS: the module's
+        image words, its voltage words, the decoded LED image and the
+        traffic stamps. None for a card this bus does not poll or one
+        that has not answered yet. Nothing in here comes from the rules
+        the controller sent."""
+        with self._lock:
+            state = self._state.get(card_id)
+            if state is None or not state["online"] or state["image"] is None:
+                return None
+            voltages = state["voltages"] or {}
+            return {
+                "id": card_id, "bus": self.bus_name, "online": True,
+                "image": dict(state["image"]),
+                "voltages": {MC.VOLTAGE_24V: int(voltages["v24"] * 1000), MC.VOLTAGE_5V: int(voltages["v5"] * 1000),
+                             MC.VOLTAGE_3V3: int(voltages["v3v3"] * 1000), MC.VOLTAGE_FAULTS: voltages["faults"]}
+                if voltages else {},
+                "leds": state["leds"], "traffic": self._traffic(state),
+            }
+
+    def bus_traffic(self) -> dict:
+        """{"tx": bool|None, "rx": bool|None} for the whole bus - the CORE
+        front's TX A / RX A lamps, inferred the same way."""
+        with self._lock:
+            states = list(self._state.values())
+        if not self.is_running or self._client is None or not states:
+            return {"tx": None, "rx": None}
+        now = time.monotonic()
+        parts = [self._traffic(s, now) for s in states]
+        return {"tx": any(p["tx"] for p in parts if p["tx"] is not None) if any(p["tx"] is not None for p in parts) else None,
+                "rx": any(p["rx"] for p in parts if p["rx"] is not None) if any(p["rx"] is not None for p in parts) else None}
 
     def module_status(self) -> list:
         """Every card of this bus as the API shows it (GET /api/v1/modules)."""
@@ -1163,6 +1333,22 @@ class ModbusDriver(BaseDriver):
                 return False
         return True
 
+    def _sec_request_card(self, tag_name: str):
+        """The ADA Secure card whose request tag this is
+        (sec_module_authority.command_tag), or None."""
+        from epw_os.core.sec_module_authority import TAG_PREFIX as SEC_TAG_PREFIX
+        prefix, suffix = SEC_TAG_PREFIX + ".", ".CommandRequest"
+        name = str(tag_name or "")
+        if not (name.startswith(prefix) and name.endswith(suffix)):
+            return None
+        card_id = name[len(prefix):-len(suffix)]
+        if not card_id or "." in card_id:
+            return None
+        card = self._card_for(card_id)
+        if card is None or card.get("spec") is None or card["spec"].model != MC.MODEL_SEC:
+            return None
+        return card
+
     def _card_for(self, card_id: str):
         with self._lock:
             for card in self._cards:
@@ -1175,6 +1361,22 @@ class ModbusDriver(BaseDriver):
 
     def write_tag(self, tag_name: str, value) -> bool:
         from epw_os.core.addressing import try_parse_address
+        sec_card = self._sec_request_card(tag_name)
+        if sec_card is not None:
+            with self._lock:
+                client = self._client
+            if client is None:
+                log.error(f"{self.name}: {tag_name} - bus {self.bus_name} is not open - nothing written.")
+                return False
+            try:
+                written = self._write_sec_request(sec_card, value, client)
+            except (ModbusError, TypeError, ValueError) as e:
+                self._comm_diagnostics.record_error(sec_card["id"], getattr(e, "kind", ERROR_INVALID_RESPONSE), str(e))
+                log.error(f"{self.name}: SEC request {tag_name} = {value!r} failed - {e}")
+                return False
+            if written:
+                self.event_bus.emit("driver_update", tag_name, int(value), "GOOD")
+            return written
         parsed = try_parse_address(tag_name)
         if parsed is None:
             log.error(f"{self.name}: {tag_name!r} is not a channel address - nothing written.")

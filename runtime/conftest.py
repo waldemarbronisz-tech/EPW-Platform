@@ -14,3 +14,17 @@ from pathlib import Path
 _RUNTIME_ROOT = str(Path(__file__).resolve().parent)
 if _RUNTIME_ROOT not in sys.path:
     sys.path.insert(0, _RUNTIME_ROOT)
+
+# The repository root too, APPENDED (never inserted, so it can never
+# shadow a runtime module): runtime modules import `shared` by package
+# name (intrusion_manager, modbus_driver, device_signals, ...) and rely
+# on epw_os/core/logic_runtime.py having appended the root first - true
+# in the controller (epw_core imports the logic engine early), false for
+# a test module collected before anything imported logic_runtime. CI
+# runs `pytest -q gui_smoke/` from runtime/ with PYTHONPATH=. and the
+# first two gui_smoke modules alphabetically after the etap C/E work
+# import intrusion_manager -> `from shared import alarm_buttons` ->
+# ModuleNotFoundError at collection. Same rule as logic_runtime's own.
+_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in sys.path:
+    sys.path.append(_REPO_ROOT)

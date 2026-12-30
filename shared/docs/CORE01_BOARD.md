@@ -109,6 +109,30 @@ wentylator 40–60 °C, min. 300 obr/min, akumulator 300 s.
 | BUS A / BUS B | sterownik magistrali żyje, port otwarty, wszystkie jej karty ONLINE |
 | RGB1–4 | reguły `core.rgb` z projektu (stałe albo od tagu BOOL); tryby OFF, ON, BLINK, PULSE, PATTERN, HEARTBEAT liczone w EPW OS; rejestry pisane tylko przy zmianie i po wykrytym resecie LP5012. Tag nieznany, nieodczytany albo o złej jakości = dioda **zgaszona** (nie `on_false`) — tak samo na modułach |
 
+### Odczyt diod z powrotem (rozszerzenie etapu H, 2026-12-30)
+
+Front CORE na ekranie („Device network" w EPW OS, w Studiu po etapie D) jest
+rysowany z tego, co usługa **odczytała z powrotem**, nie z tego, co chciała
+ustawić: raz na sekundę (`LED_READBACK_PERIOD_S`) czyta wysterowany poziom
+każdego pinu diod (`gpiod` zwraca poziom, na jaki wyjście jest wysterowane)
+i rejestry `OUTx_COLOR` / `LEDx_BRIGHTNESS` układu LP5012
+(`HardwareBackend.read_leds()`, `read_rgb()`; `CoreBoardService.led_image()`;
+`shared.front_view.led_states_for_core()`). Pin, który mówi co innego niż
+zamiar usługi, jest na ekranie taki, jak mówi pin — rozjazd jest widoczny,
+nie wygładzony. Nieudany odczyt = cały front „nie wiadomo" (nie ostatnia
+wartość). Gdy WD_KICK nie pracuje, płytka przejmuje diody (niżej) i układ
+LP5012 nie ma zasilania: nic nie jest czytane i front mówi „nie wiadomo".
+
+Diody CORE, których usługa nie steruje, są **wnioskowane** i tak oznaczone
+na ekranie (przerywana obwódka, legenda): RUN z faktu, że WD_KICK pracuje
+(wyjście watchdoga płytki); 24V i 5V z pomiarów szyn w granicach `v24_*`
+i `v5_*`; ZŁA POLARYZACJA 24 V z PWR_OK; TX A / RX A / TX B / RX B z
+odpytywania magistral (ruch w ostatnim obiegu — rzeczywiste mruganie w
+rytmie ramek nie jest do odwzorowania i nie jest udawane).
+**Do potwierdzenia na sprzęcie:** czy odczyt wyjścia przez `gpiod`
+odzwierciedla stan pinu także przy zwarciu diody; czy LP5012 zwraca
+rejestry koloru po zapisie z włączonym auto-increment.
+
 Po zatrzymaniu programu wentylator idzie na pełne obroty (`close()` i
 `ExecStopPost` usługi, także po awarii procesu). Układ PWM wybierany po
 urządzeniu `1f00098000.pwm` (RP1 PWM0), nie po kolejności — Raspberry Pi 5

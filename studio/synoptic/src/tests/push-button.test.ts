@@ -112,3 +112,43 @@ describe('the panel preview', () => {
     expect(liveStatesFor([button()], [], {})).toEqual({});
   });
 });
+
+// Etap E, "pięć płytek": the button's second job - an ALARM ACTION on a
+// zone or a line, asked of the alarm system from the panel. Studio
+// configures it and relays nothing for it.
+import { ALARM_ACTIONS, alarmButtonAction, alarmButtonTarget, alarmTargetKind } from '../store/previewSlice';
+import plDictionary from '../i18n/locales/pl.json';
+import enDictionary from '../i18n/locales/en.json';
+
+describe('an alarm button', () => {
+  it('offers the eight actions of shared/alarm_buttons.py, each with a target kind and a label in both languages', () => {
+    expect([...ALARM_ACTIONS]).toEqual(['ARM_FULL', 'ARM_NIGHT', 'DISARM', 'BYPASS_LINE', 'UNBYPASS_LINE',
+      'WALK_TEST_START', 'WALK_TEST_STOP', 'SILENCE']);
+    expect(ALARM_ACTIONS.map(alarmTargetKind)).toEqual(['zone', 'zone', 'zone', 'line', 'line', 'zone', 'zone', 'system']);
+    expect(alarmTargetKind('CLEAR_ALARM_MEMORY')).toBe('');
+    const pl = (plDictionary as unknown as Record<string, Record<string, string>>).push_button;
+    const en = (enDictionary as unknown as Record<string, Record<string, string>>).push_button;
+    for (const action of ALARM_ACTIONS) {
+      expect(pl[`action_${action.toLowerCase()}`]).toMatch(/^Alarm: /);
+      expect(en[`action_${action.toLowerCase()}`]).toMatch(/^Alarm: /);
+    }
+    expect(pl.action_disarm).toBe('Alarm: rozbrój strefę');
+    expect(en.action_bypass_line).toBe('Alarm: bypass line');
+  });
+
+  it('is read from bindings.command.action and .target, upper-cased and trimmed', () => {
+    const arm = button({ bindings: { command: { tag: '', action: ' disarm ', target: ' PARTER ' } } });
+    expect(alarmButtonAction(arm)).toBe('DISARM');
+    expect(alarmButtonTarget(arm)).toBe('PARTER');
+    expect(alarmButtonAction(button())).toBe('');
+    expect(isPushButton(arm)).toBe(true);
+  });
+
+  it('relays nothing from the preview - the panel asks the alarm system, Studio does not arm or disarm', () => {
+    const arm = button({ bindings: { command: { tag: 'M.START', action: 'ARM_FULL', target: 'PARTER' } } });
+    expect(pushButtonCommands(arm, { 'M.START': false })).toEqual([]);
+    useStore.setState({ objects: [arm], devices: [], liveValues: { 'M.START': false }, pendingCommands: [] });
+    expect(useStore.getState().commandAt('B1')).toBeNull();
+    expect(useStore.getState().pendingCommands).toEqual([]);
+  });
+});

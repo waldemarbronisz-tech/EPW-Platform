@@ -56,6 +56,9 @@ runtime/epw_os/config/window_state.local.json
 # Archiwa retencji dziennika audytowego (datowane pliki CSV)
 /audit_archive/
 runtime/audit_archive/
+# Czarna skrzynka (etap G) - zrzuty JSON, dane runtime, nigdy w repozytorium.
+/blackbox/
+runtime/blackbox/
 
 # ---------- Edytory i system ----------
 .vscode/*

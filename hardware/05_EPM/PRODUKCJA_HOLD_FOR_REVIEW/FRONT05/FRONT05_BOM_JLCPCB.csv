@@ -1,0 +1,45 @@
+Comment,Designator,Footprint,LCSC Part #,Producent,Uwagi
+10uF 16V X7R 0805,"C201,C202,C308,C309,C401,C502,C603,C604",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
+22uF 16V X7R 1210,"C203,C204",C_1210_3225Metric,,dowolny,dobrać w koszyku po typie i obudowie
+22pF 50V C0G 0603,C205,C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+100nF 100V X7R 0603,"C301,C302,C303,C304,C305,C310,C312,C313,C402,C403,C404,C411,C412,C501,C503,C504,C506",C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+2.2uF 16V X7R 0805,"C306,C307",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1uF 50V X7R 0805,"C311,C405,C505,C601,C602",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
+12pF 50V C0G 0603,"C314,C315,C407,C408",C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+470pF 50V C0G 0603,C406,C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1nF 2 kV X7R 1206,C413,C_1206_3216Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1N4148WS,"D501,D502",D_SOD-323,,dowolny,dobrać w koszyku po typie i obudowie
+61-238/RSGCBKC-B02/ET,"D601,D602,D603,D604,D605,D606,D607,D608",LED_RGB_61-238,C111658,Everlight,
+LED 0603 green Vf max 2.2V,"D611,D612,D614",LED_0603_1608Metric,,dowolny,"zielona o napięciu maks. 2,2 V, nie 3 V"
+LED 0603 yellow,D613,LED_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+LED 0603 red,"D615,D616",LED_0603_1608Metric,C2286,dowolny,
+200528-0200,"J201,J202",Molex_200528-0200_1x20-1MP_P1.00mm_Horizontal,,Molex,dobrać w koszyku po typie i obudowie
+DM3AT-SF-PEJM5,J501,microSD_HC_Hirose_DM3AT-SF-PEJM5,,Hirose,dobrać w koszyku po typie i obudowie
+SWPA4030S2R2MT,L201,L_Sunlord_SWPA4030S,,Sunlord,dobrać w koszyku po typie i obudowie
+ferrite bead 600R @ 100 MHz 0603,"L301,L401",L_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+BC857B,Q501,SOT-23,,dowolny,dobrać w koszyku po typie i obudowie
+BSS138,"Q601,Q602,Q603,Q604,Q606",SOT-23,,onsemi / dowolny,dobrać w koszyku po typie i obudowie
+AO3401A,Q605,SOT-23,,AOS / dowolny,dobrać w koszyku po typie i obudowie
+33R 0.1W 1% 0603,"R201,R202,R203,R204,R205,R206,R207,R208,R405",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+100k 0.1W 1% 0603,"R210,R603,R616,R617",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+45.3k 0.1W 1% 0603,R211,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+10k 0.1W 1% 0603,"R212,R301,R402,R404,R501,R511,R514,R515,R516,R615",R_0603_1608Metric,C25804,dowolny,
+12.1k 0.1W 1% 0603,R401,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1.5k 0.1W 1% 0603,R403,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+330R 0.1W 1% 0603,"R406,R407",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+49.9R 0.1W 1% 0603,"R411,R412,R413,R414",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1M 0.5W 1% 2010,R415,R_2010_5025Metric,,dowolny,dobrać w koszyku po typie i obudowie
+47k 0.1W 1% 0603,"R502,R503,R504,R505,R506,R507,R509,R512",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1k 0.1W 1% 0603,"R508,R614",R_0603_1608Metric,C21190,dowolny,
+220k 0.1W 1% 0603,R510,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1M 0.1W 1% 0603,R513,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+20k 0.1W 1% 0603,"R601,R602",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+680R 0.1W 1% 0603,"R611,R612,R613",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+DSHP08TS,S501,SW_DIP_SPSTx08_Slide_KingTek_DSHP08TS_W7.62mm_P1.27mm,,KingTek,dobrać w koszyku po typie i obudowie
+TLV62569DBVR,U201,SOT-23-5,,Texas Instruments,dobrać w koszyku po typie i obudowie
+STM32H723VGT6,U301,LQFP-100_14x14mm_P0.5mm,,STMicroelectronics,dobrać w koszyku po typie i obudowie
+LAN8742Ai-CZ-TR,U401,QFN-24-1EP_4x4mm_P0.5mm_EP2.6x2.6mm_ThermalVias,,Microchip,dobrać w koszyku po typie i obudowie
+APS6404L-3SQR-SN,U501,SOIC-8_3.9x4.9mm_P1.27mm,,AP Memory,dobrać w koszyku po typie i obudowie
+74LVC08APW,U502,TSSOP-14_4.4x5mm_P0.65mm,,Nexperia / TI,dobrać w koszyku po typie i obudowie
+TLC59711PWPR,"U601,U602",HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.75x3.43mm,C116842,Texas Instruments,
+25 MHz CL 8-10pF +-30 ppm 3225,"Y301,Y401",Crystal_SMD_3225-4Pin_3.2x2.5mm,,dowolny,dobrać w koszyku po typie i obudowie

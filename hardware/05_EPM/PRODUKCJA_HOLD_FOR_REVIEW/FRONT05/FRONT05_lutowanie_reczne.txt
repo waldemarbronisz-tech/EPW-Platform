@@ -1,0 +1,5 @@
+Elementy lutowane ręcznie (przewlekane):
+J301  listwa kołkowa 1x5 2,54 mm
+J401  HR911105A
+
+UWAGA: montaż z OBU stron. Obroty w CPL są z KiCada; dla spodu sprawdzić w podglądzie JLCPCB każdy układ.
