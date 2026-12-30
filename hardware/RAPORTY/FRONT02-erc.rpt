@@ -1,0 +1,17 @@
+ERC report (2026-12-29T15:53:54+0100, Encoding UTF8)
+
+***** Sheet /
+
+***** Sheet /Diody i rejestry/
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(55.88 mm, 88.90 mm): Global Label 'F_OK'
+    @(116.84 mm, 259.08 mm): Label 'F_OK'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(55.88 mm, 99.06 mm): Global Label 'F_SCK'
+    @(152.40 mm, 76.20 mm): Label 'F_SCK'
+
+***** Sheet /Diody RGB i zła polaryzacja/
+
+ ** ERC messages: 2  Errors 0  Warnings 2

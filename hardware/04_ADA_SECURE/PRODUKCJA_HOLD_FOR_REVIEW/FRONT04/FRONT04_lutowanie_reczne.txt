@@ -1,0 +1,4 @@
+Elementy, których JLCPCB nie montuje w tym zamówieniu (przewlekane albo od spodu):
+J201  200528-0200
+
+UWAGA: obroty w pliku CPL są z KiCada. W podglądzie JLCPCB sprawdzić styk 1 i katodę każdego układu, tranzystora, diody oraz C201.

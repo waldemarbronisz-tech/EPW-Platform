@@ -1,0 +1,34 @@
+(version 1)
+(rule "izolacja POMIAR-Default"
+  (condition "A.NetClass == 'POMIAR' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja MAGISTRALA-Default"
+  (condition "A.NetClass == 'MAGISTRALA' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.35mm)))
+(rule "izolacja MAGISTRALA-POMIAR"
+  (condition "A.NetClass == 'MAGISTRALA' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja HV230-Default"
+  (condition "A.NetClass == 'HV230' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja HV230-POMIAR"
+  (condition "A.NetClass == 'HV230' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja HV230-MAGISTRALA"
+  (condition "A.NetClass == 'HV230' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'MAGISTRALA' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja DZIELNIK-Default"
+  (condition "A.NetClass == 'DZIELNIK' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja DZIELNIK-POMIAR"
+  (condition "A.NetClass == 'DZIELNIK' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 1.45mm)))
+(rule "izolacja NEUTRALNY-Default"
+  (condition "A.NetClass == 'NEUTRALNY' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja NEUTRALNY-POMIAR"
+  (condition "A.NetClass == 'NEUTRALNY' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.99mm)))
+(rule "izolacja NEUTRALNY-HV230"
+  (condition "A.NetClass == 'NEUTRALNY' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'HV230' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))

@@ -1,0 +1,397 @@
+** Drc report for EPM01.kicad_pcb **
+** Created on 2026-12-29T17:18:40+0100 **
+
+** Found 89 DRC violations **
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(5.0000 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(10.0800 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(15.1600 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(25.3200 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(20.2400 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(30.4000 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(35.4800 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(40.5600 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(45.6400 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(18.8000 mm, 25.5000 mm): PCB text 'NIEBEZPIECZNE NAPIĘCIE' on F.Silkscreen
+    @(19.3300 mm, 32.3529 mm): Segment of R1115 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(18.8000 mm, 25.5000 mm): PCB text 'NIEBEZPIECZNE NAPIĘCIE' on F.Silkscreen
+    @(19.3300 mm, 27.7829 mm): Segment of R1114 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(18.8000 mm, 25.5000 mm): PCB text 'NIEBEZPIECZNE NAPIĘCIE' on F.Silkscreen
+    @(19.3300 mm, 23.2129 mm): Segment of R1113 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(18.8000 mm, 25.5000 mm): PCB text 'NIEBEZPIECZNE NAPIĘCIE' on F.Silkscreen
+    @(19.3300 mm, 18.6429 mm): Segment of R1112 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(16.7000 mm, 56.5000 mm): Rectangle on F.Silkscreen
+    @(17.2275 mm, 58.4873 mm): Segment of R714 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(25.3200 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+    @(25.3200 mm, 74.9900 mm): Reference field of X1201
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(67.9600 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+    @(62.8800 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+    @(57.8000 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(125.8400 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(115.6800 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(120.7600 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(110.6000 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(130.9200 mm, 74.9900 mm): Reference field of X1203
+    @(130.9200 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(130.9200 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(119.5100 mm, 42.4000 mm): Segment of D201 on F.Silkscreen
+    @(118.4000 mm, 42.3900 mm): Reference field of J301
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(119.5100 mm, 42.4000 mm): Segment of D201 on F.Silkscreen
+    @(118.4000 mm, 42.3900 mm): Reference field of J301
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(136.0000 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(141.0800 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(146.1600 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(151.2400 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(88.2800 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+    @(93.3600 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(98.4400 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(73.0400 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(78.1200 mm, 74.9900 mm): Reference field of X1202
+    @(78.1200 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(78.1200 mm, 75.8000 mm): PCB text 'P' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(83.2000 mm, 75.8000 mm): PCB text 'N' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(145.2700 mm, 12.6700 mm): Segment of J401 on F.Silkscreen
+    @(146.1600 mm, 12.3000 mm): PCB text 'B' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(146.6000 mm, 11.6700 mm): Reference field of J401
+    @(146.1600 mm, 12.3000 mm): PCB text 'B' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(141.0800 mm, 12.3000 mm): PCB text 'A' on F.Silkscreen
+    @(140.5000 mm, 12.1900 mm): Segment of U402 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(112.2373 mm, 12.2275 mm): Segment of R1363 on F.Silkscreen
+    @(110.6000 mm, 12.3000 mm): PCB text '24V' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(130.9200 mm, 12.3000 mm): PCB text 'W2' on F.Silkscreen
+    @(130.9200 mm, 11.9100 mm): Reference field of X201
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(114.4000 mm, 26.7900 mm): Reference field of J302
+    @(115.7373 mm, 27.0225 mm): Segment of R1424 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(130.0000 mm, 8.5400 mm): Segment of D1404 on B.Silkscreen
+    @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(126.7500 mm, 8.5400 mm): Segment of D1403 on B.Silkscreen
+    @(125.8400 mm, 9.6000 mm): PCB text 'W1' on B.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(136.0000 mm, 9.6000 mm): PCB text 'W3' on B.Silkscreen
+    @(136.5000 mm, 8.5400 mm): Segment of D1405 on B.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(132.0000 mm, 8.5400 mm): Segment of D1404 on B.Silkscreen
+    @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(13.1000 mm, 59.2000 mm): Rectangle on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(16.7000 mm, 56.5000 mm): Rectangle on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(136.0000 mm, 9.6000 mm): PCB text 'W3' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(136.0000 mm, 77.4000 mm): PCB text 'N' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(120.7600 mm, 77.4000 mm): PCB text 'P' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(125.8400 mm, 9.6000 mm): PCB text 'W1' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(125.8400 mm, 12.3000 mm): PCB text 'W1' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(83.2000 mm, 12.3000 mm): PCB text 'L2' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(73.0400 mm, 12.3000 mm): PCB text 'L1' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(141.0800 mm, 12.3000 mm): PCB text 'A' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(20.2400 mm, 12.3000 mm): PCB text 'L2' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(62.8800 mm, 12.3000 mm): PCB text 'N' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(93.3600 mm, 12.3000 mm): PCB text 'L3' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(30.4000 mm, 12.3000 mm): PCB text 'L1' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(120.7600 mm, 12.3000 mm): PCB text 'TR+' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(40.5600 mm, 12.3000 mm): PCB text 'N' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(110.6000 mm, 12.3000 mm): PCB text '24V' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(78.1200 mm, 74.9900 mm): Reference field of X1202
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(114.4000 mm, 26.7900 mm): Reference field of J302
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(84.0000 mm, 55.5000 mm): Reference field of U1001
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(25.0000 mm, 55.5000 mm): Reference field of U701
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(77.5000 mm, 53.7500 mm): Reference field of U502
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(25.3200 mm, 74.9900 mm): Reference field of X1201
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(138.9000 mm, 40.3000 mm): Reference field of U201
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(109.5000 mm, 38.2500 mm): Reference field of U1503
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(149.0000 mm, 41.6000 mm): Reference field of L201
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(130.9200 mm, 74.9900 mm): Reference field of X1203
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(113.2000 mm, 20.5000 mm): Reference field of U1401
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(60.0000 mm, 55.5000 mm): Reference field of U801
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(140.5000 mm, 13.7500 mm): Reference field of U402
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(139.2500 mm, 65.5000 mm): Reference field of U501
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(148.7500 mm, 45.5000 mm): Reference field of U202
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(148.5000 mm, 21.7500 mm): Reference field of F401
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(112.0000 mm, 37.0000 mm): Reference field of U301
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(125.0000 mm, 65.0000 mm): Reference field of U901
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; warning
+    @(151.2000 mm, 15.0000 mm): Footprint H2
+    @(146.6000 mm, 14.0000 mm): Footprint J401
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(106.5000 mm, 12.1000 mm): Track [/Logika wyłączania/FN3] on B.Cu, length 0.1000 mm
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(108.4000 mm, 15.8000 mm): Track [EN31] on In2.Cu, length 0.5000 mm
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(108.4000 mm, 15.8000 mm): Track [EN31] on In3.Cu, length 0.5000 mm
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(108.4000 mm, 15.8000 mm): Track [EN31] on B.Cu, length 0.5000 mm
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(108.4000 mm, 15.8000 mm): Track [EN31] on B.Cu, length 0.5000 mm
+
+** Found 0 unconnected pads **
+
+** Found 24 Footprint errors **
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(18.7500 mm, 65.5000 mm): Footprint C710
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(52.2500 mm, 54.7500 mm): Footprint C711
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(26.0000 mm, 65.5000 mm): Footprint C720
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(54.0000 mm, 43.5000 mm): Footprint C721
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(89.5000 mm, 44.2500 mm): Footprint C730
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(30.5000 mm, 65.0000 mm): Footprint C731
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(71.0000 mm, 46.2500 mm): Footprint C810
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(60.5000 mm, 46.2500 mm): Footprint C811
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(54.7500 mm, 47.7500 mm): Footprint C820
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(74.7500 mm, 46.2500 mm): Footprint C821
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(90.5000 mm, 47.7500 mm): Footprint C830
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(61.0000 mm, 63.5000 mm): Footprint C831
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(65.5000 mm, 46.2500 mm): Footprint C910
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(92.7500 mm, 53.5000 mm): Footprint C911
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(91.0000 mm, 58.7500 mm): Footprint C920
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(73.0000 mm, 65.0000 mm): Footprint C921
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(76.7500 mm, 65.0000 mm): Footprint C930
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(89.5000 mm, 65.5000 mm): Footprint C931
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(53.0000 mm, 66.2500 mm): Footprint C1010
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(50.5000 mm, 46.5000 mm): Footprint C1011
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(51.5000 mm, 42.2500 mm): Footprint C1020
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(55.7500 mm, 39.2500 mm): Footprint C1021
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(96.2500 mm, 65.5000 mm): Footprint C1030
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Do not populate' settings differ.
+    Local override; warning
+    @(80.0000 mm, 39.2500 mm): Footprint C1031
+
+** End of Report **

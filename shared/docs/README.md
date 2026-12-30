@@ -9,6 +9,7 @@ tutaj dotyczy wszystkich trzech części platformy i wymaga uzgodnienia.
 | `SPEC_PROJEKT_EPW.md` | Obowiązujący kontrakt pliku `projekt.epw` (Studio — runtime) |
 | `PROJEKT_EPW_ZADANIA.md` | Jak runtime czyta `projekt.epw`, na czym opiera się kontrola składu, zadania do zgłoszenia i dług |
 | `MODULE_REGISTER_MAP.md` | Mapa rejestrów modułów ADA-16 i KARIS-8 (propozycja, kontrakt dla firmware); kod: `shared/module_catalog.py` |
+| `MAPA_REJESTROW_EPW.xlsx` | Jedna tabela wszystkich rejestrów Modbus (ADA-16, KARIS-8, ADA Secure, EPM i stare karty) z filtrami. Tworzy ją `generate_register_table.py`: zmiany wpisywać tam, nie w arkuszu. Kolumna Status mówi, co jest w kodzie, a co do zatwierdzenia |
 | `CORE01_BOARD.md` | Płyta CORE01 rev. D w EPW OS: piny, układy, watchdog, zasilanie, czujniki, diody (propozycja, niesprawdzone na sprzęcie) |
 | `REMOTE_ACCESS.md` | Dostęp zdalny: konta i trzy drogi wejścia, logowanie na odczytach, nasłuch i VPN, panel w przeglądarce |
 | `RUNTIME_CONTRACT.md` | Kontrakt między edytorem ekranów a runtime'em |

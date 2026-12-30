@@ -1,0 +1,22 @@
+(version 1)
+(rule "izolacja BUS"
+  (condition "A.NetClass == 'BUS' && B.NetClass != 'BUS' && B.NetClass != 'FE' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.5mm)))
+(rule "izolacja TRIP"
+  (condition "A.NetClass == 'TRIP' && B.NetClass != 'TRIP' && B.NetClass != 'FE' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.5mm)))
+(rule "izolacja DO_A"
+  (condition "A.NetClass == 'DO_A' && B.NetClass != 'DO_A' && B.NetClass != 'FE' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.5mm)))
+(rule "izolacja DO_B"
+  (condition "A.NetClass == 'DO_B' && B.NetClass != 'DO_B' && B.NetClass != 'FE' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.5mm)))
+(rule "izolacja DI_A"
+  (condition "A.NetClass == 'DI_A' && B.NetClass != 'DI_A' && B.NetClass != 'FE' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.5mm)))
+(rule "izolacja DI_B"
+  (condition "A.NetClass == 'DI_B' && B.NetClass != 'DI_B' && B.NetClass != 'FE' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 2.5mm)))
+(rule "odstep FE"
+  (condition "A.NetClass == 'FE' && B.NetClass != 'FE' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 1.5mm)))

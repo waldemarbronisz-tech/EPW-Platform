@@ -1,0 +1,15 @@
+Elementy lutowane ręcznie (przewlekane):
+J301  listwa kołkowa 1x5 2,54 mm
+J501  listwa kołkowa 1x2 2,54 mm + zworka
+J601  listwa kołkowa 1x3 2,54 mm + zworka 3 A
+J602  listwa kołkowa 1x3 2,54 mm + zworka 3 A
+J1201  listwa kołkowa 1x2 2,54 mm + zworka
+PS501  F0505S-1WR3
+X501  MKDS 1,5/9-5,08
+X701  MKDS 1,5/9-5,08
+X801  MKDS 1,5/9-5,08
+X901  MKDS 1,5/9-5,08
+X1101  MKDS 1,5/9-5,08
+X1201  MKDS 1,5/9-5,08
+
+UWAGA: montaż z OBU stron. Obroty w CPL są z KiCada; dla spodu sprawdzić w podglądzie JLCPCB każdy układ.

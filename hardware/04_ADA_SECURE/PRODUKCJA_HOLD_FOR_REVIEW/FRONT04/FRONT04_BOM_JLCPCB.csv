@@ -1,0 +1,16 @@
+Comment,Designator,Footprint,LCSC Part #,Producent,Uwagi
+10uF 16V X7R 0805,"C205,C207,C208,C209",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1uF 50V X7R 0805,"C211,C212,C213,C214,C215,C216,C217",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
+61-238/RSGCBKC-B02/ET,"D201,D202,D203,D204,D205,D206,D207,D208,D209,D210,D211,D212,D213,D214,D215,D216,D217,D218,D219,D220,D221,D222,D223,D224,D225,D226,D227,D228",LED_RGB_61-238,C111658,Everlight,
+LED 0603 green Vf max 2.2V,"D233,D234,D236",LED_0603_1608Metric,,dowolny,"zielona o napięciu maks. 2,2 V, nie 3 V"
+LED 0603 yellow,D235,LED_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+LED 0603 red,"D237,D241",LED_0603_1608Metric,C2286,dowolny,
+BSS138,"Q201,Q202,Q203,Q204,Q206",SOT-23,,onsemi / dowolny,dobrać w koszyku po typie i obudowie
+AO3401A,Q205,SOT-23,,AOS / dowolny,dobrać w koszyku po typie i obudowie
+680R 0.1W 1% 0603,"R201,R202,R203",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1k 0.1W 1% 0603,R204,R_0603_1608Metric,C21190,dowolny,
+10k 0.1W 1% 0603,R205,R_0603_1608Metric,C25804,dowolny,
+1M 0.1W 1% 0603,R206,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+100k 0.1W 1% 0603,"R207,R209,R210",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+20k 0.1W 1% 0603,"R211,R212,R213,R214,R215,R216,R217",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+TLC59711PWPR,"U201,U202,U203,U204,U205,U206,U207",HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.75x3.43mm,C116842,Texas Instruments,
