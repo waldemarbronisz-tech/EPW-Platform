@@ -327,7 +327,9 @@ from epw_os.drivers.modbus_driver import MC  # noqa: E402 - shared.module_catalo
 # The LED image (1300+) is the highest input block: the status word, the
 # count and two words per colour LED, up to the SEC's 28.
 _MODULE_INPUT_REGISTERS = MC.LEDS_COLOUR_BASE + MC.LEDS_WORDS_PER_LED * (MC.LEDS_GENERAL_SLOTS + MC.SEC_LINE_COUNT)
-_MODULE_HOLDING_REGISTERS = MC.SETTINGS_AI_FILTER_BASE + 8
+_MODULE_HOLDING_REGISTERS = max(MC.SETTINGS_AI_FILTER_BASE + 8,
+                                MC.RGB_SEC_LINE_BASE + MC.RGB_STRIDE * MC.SEC_LINE_COUNT,
+                                MC.COMMAND_SEC_RESULT + 1)
 _TICK_S = 0.02
 
 
@@ -797,4 +799,248 @@ class Karis8Emulator(_ModuleEmulator):
         out.update(ai=[self.values[n] for n in range(1, 9)], ai_status=[self.ai_status(n) for n in range(1, 9)],
                    mode=[self.mode(n) for n in range(1, 9)],
                    filter_ms=[self.applied.get(MC.SETTINGS_AI_FILTER_BASE + i, 0) for i in range(8)])
+        return out
+
+
+class SecEmulator(_ModuleEmulator):
+    """ADA Secure (SEC01 rev. A) on the bench - etap F, "pięć płytek".
+
+    24 supervised lines: the unit's discrete inputs are the CONTACTS
+    (set_contact(n, closed)); the line TYPE the controller committed
+    (340-363) turns a contact into a line state - NC closed = SECURE,
+    NO closed = VIOLATED; EOL/2EOL are read like NC here (the emulator
+    has no resistances to measure). set_line_state(n, code) forces
+    TAMPER / SHORT / FAULT_OPEN / UNDETERMINED for a test.
+
+    The module is the AUTHORITY: arming, bypasses, the walk test and
+    the alarm live here and survive a controller restart. Requests come
+    as one FC16 of 400-402 and are acted on when the SEQUENCE word
+    changes; the answer goes to 403 (SEC_CMD_RESULT_*). Refusals:
+    NOT_READY for an arm with an open or faulted non-bypassed line (and
+    for a silence with nothing sounding), UNKNOWN for a zone or line the
+    module does not have or a code it does not know, LOCAL while
+    `local_hold` is set (a keypad holds the system).
+
+    Alarm flags: only bits 0 (intrusion) and 1 (tamper) are raised - the
+    bits above them mean different things in MODULE_REGISTER_MAP.md and
+    in module_catalog.py (recorded in POSTEP_GOAL.md as an open
+    question), so the emulator does not pick a side. The alarm memory,
+    the walk test and the sounder are kept as plain attributes and shown
+    in describe().
+
+    A bypass drops when its zone is disarmed (the owner's rule in the
+    register map). Everything here is the emulator's assumption about a
+    firmware that does not exist; what matters is that the controller
+    READS it and ASKS it, never decides for it.
+    """
+
+    MODEL = MC.MODEL_SEC
+    LED_BYPASS_COLOUR = (255, 180, 0)
+    LED_ALARM_COLOUR = (255, 0, 0)
+
+    def __init__(self, bus, unit: int, **kwargs):
+        unit_tables = bus.units[int(unit)]
+        if len(unit_tables.inputs) < MC.SEC_LINE_COUNT:
+            unit_tables.inputs.extend([False] * (MC.SEC_LINE_COUNT - len(unit_tables.inputs)))
+        for line in range(MC.SEC_LINE_COUNT):
+            unit_tables.inputs[line] = True          # every contact closed: every NC line secure
+        self.armed_zones = set()                     # zone numbers (364-387's numbering) currently armed
+        self.alarm = False                           # the system is in ALARM
+        self.alarm_memory = False
+        self.bypassed = set()                        # line numbers
+        self.walk_test_zones = set()
+        self.sounder_on = False
+        self.forced_state = {}                       # line -> SEC_STATE_* (None = from the contact)
+        self.local_hold = False                      # a keypad holds the system: every request REFUSED_LOCAL
+        self.warmup_remaining = 0
+        self.requests = []                           # [(code, argument, sequence, result)] in order
+        self._last_sequence = None
+        super().__init__(bus, unit, **kwargs)
+
+    # -- the lines ---------------------------------------------------------------------------------
+
+    def line_type(self, line: int) -> int:
+        return self.applied.get(MC.SETTINGS_SEC_LINE_TYPE_BASE + line - 1, MC.SEC_LINE_NC)
+
+    def line_zone(self, line: int) -> int:
+        return self.applied.get(MC.SETTINGS_SEC_LINE_ZONE_BASE + line - 1, 0)
+
+    def contact_closed(self, line: int) -> bool:
+        return bool(self.bus.units[self.unit].inputs[line - 1])
+
+    def line_state(self, line: int) -> int:
+        forced = self.forced_state.get(line)
+        if forced is not None:
+            return forced
+        closed = self.contact_closed(line)
+        if self.line_type(line) == MC.SEC_LINE_NO:
+            return MC.SEC_STATE_VIOLATED if closed else MC.SEC_STATE_SECURE
+        return MC.SEC_STATE_SECURE if closed else MC.SEC_STATE_VIOLATED
+
+    def set_contact(self, line: int, closed: bool):
+        self.bus.set_input(self.unit, line, bool(closed))
+        with self._lock:
+            self._watch_lines()
+            self._publish()
+
+    def set_line_state(self, line: int, code):
+        with self._lock:
+            if code is None:
+                self.forced_state.pop(line, None)
+            else:
+                self.forced_state[line] = int(code)
+            self._watch_lines()
+            self._publish()
+
+    def zones(self) -> set:
+        return {self.line_zone(n) for n in range(1, MC.SEC_LINE_COUNT + 1)} - {0}
+
+    def _lines_of(self, zone: int) -> list:
+        """The lines of `zone`; 0 = every line that belongs to any zone."""
+        return [n for n in range(1, MC.SEC_LINE_COUNT + 1)
+                if self.line_zone(n) and (zone == 0 or self.line_zone(n) == zone)]
+
+    def _not_ready(self, zone: int) -> list:
+        return [n for n in self._lines_of(zone)
+                if n not in self.bypassed and self.line_state(n) != MC.SEC_STATE_SECURE]
+
+    def _watch_lines(self):
+        """An armed zone with a non-bypassed line that is not SECURE
+        alarms - unless that zone is in a walk test. Called under the
+        lock whenever a line or the arming changed."""
+        if self.alarm:
+            return
+        for zone in self.armed_zones:
+            if zone in self.walk_test_zones:
+                continue
+            if self._not_ready(zone):
+                self.alarm = True
+                self.alarm_memory = True
+                self.sounder_on = True
+                return
+
+    # -- the requests (400-403) ------------------------------------------------------------------
+
+    def on_write(self, kind, address, value):
+        if kind == "register" and address == MC.COMMAND_SEC_SEQUENCE:
+            holding = self.bus.units[self.unit].holding
+            with self._lock:
+                if value == self._last_sequence:
+                    return                            # the same sequence again is not a new request
+                self._last_sequence = value
+                code, argument = holding[MC.COMMAND_SEC_CODE], holding[MC.COMMAND_SEC_ARGUMENT]
+                result = self._act(code, argument)
+                holding[MC.COMMAND_SEC_RESULT] = result
+                self.requests.append((code, argument, value, result))
+                self._watch_lines()
+                self._publish()
+            return
+        if kind == "register" and address in (MC.COMMAND_SEC_CODE, MC.COMMAND_SEC_ARGUMENT):
+            return
+        super().on_write(kind, address, value)
+
+    def _act(self, code: int, argument: int) -> int:
+        if self.local_hold:
+            return MC.SEC_CMD_RESULT_REFUSED_LOCAL
+        if code not in MC.SEC_CMD_NAMES or code == MC.SEC_CMD_NONE:
+            return MC.SEC_CMD_RESULT_REFUSED_UNKNOWN
+        if code in MC.SEC_CMD_ZONE_SCOPED and argument != 0 and argument not in self.zones():
+            return MC.SEC_CMD_RESULT_REFUSED_UNKNOWN
+        if code in MC.SEC_CMD_LINE_SCOPED and not 1 <= argument <= MC.SEC_LINE_COUNT:
+            return MC.SEC_CMD_RESULT_REFUSED_UNKNOWN
+        targets = {argument} if argument else self.zones()
+        if code in (MC.SEC_CMD_ARM_FULL, MC.SEC_CMD_ARM_NIGHT):
+            if self.warmup_remaining > 0 or self._not_ready(argument):
+                return MC.SEC_CMD_RESULT_REFUSED_NOT_READY
+            self.armed_zones |= targets
+        elif code == MC.SEC_CMD_DISARM:
+            self.armed_zones -= targets
+            # A bypass holds for one arming cycle: it drops with the disarm.
+            self.bypassed -= set(self._lines_of(argument))
+            self.walk_test_zones -= targets
+            if not self.armed_zones:
+                self.alarm = False
+                self.sounder_on = False
+        elif code == MC.SEC_CMD_BYPASS_LINE:
+            self.bypassed.add(argument)
+        elif code == MC.SEC_CMD_UNBYPASS_LINE:
+            self.bypassed.discard(argument)
+        elif code == MC.SEC_CMD_WALK_TEST_START:
+            self.walk_test_zones |= targets
+        elif code == MC.SEC_CMD_WALK_TEST_STOP:
+            self.walk_test_zones -= targets
+        elif code == MC.SEC_CMD_SILENCE:
+            if not self.sounder_on:
+                return MC.SEC_CMD_RESULT_REFUSED_NOT_READY
+            self.sounder_on = False
+        elif code == MC.SEC_CMD_CLEAR_ALARM_MEMORY:
+            self.alarm_memory = False
+        return MC.SEC_CMD_RESULT_ACCEPTED
+
+    # -- the image -----------------------------------------------------------------------------------
+
+    def system_state(self) -> int:
+        if self.alarm:
+            return MC.SEC_SYSTEM_ALARM
+        return MC.SEC_SYSTEM_ARMED if self.armed_zones else MC.SEC_SYSTEM_DISARMED
+
+    def alarm_flags(self) -> int:
+        flags = MC.SEC_ALARM_INTRUSION if self.alarm else 0
+        if any(self.line_state(n) == MC.SEC_STATE_TAMPER for n in range(1, MC.SEC_LINE_COUNT + 1)):
+            flags |= MC.SEC_ALARM_TAMPER
+        return flags
+
+    def _publish_image(self):
+        self._set(MC.IMAGE_SEC_SYSTEM_STATE, self.system_state())
+        self._set(MC.IMAGE_SEC_ALARM_FLAGS, self.alarm_flags())
+        low = sum(1 << (n - 1) for n in self.bypassed if n <= 16)
+        high = sum(1 << (n - 17) for n in self.bypassed if n > 16)
+        self._set(MC.IMAGE_SEC_BYPASS_LOW, low)
+        self._set(MC.IMAGE_SEC_BYPASS_HIGH, high)
+        self._set(MC.IMAGE_SEC_WARMUP_REMAINING, self.warmup_remaining)
+        for n in range(1, MC.SEC_LINE_COUNT + 1):
+            self._set(MC.IMAGE_SEC_LINE_STATE_BASE + n - 1, self.line_state(n))
+        for i in range(MC.SEC_SOUNDER_COUNT):
+            self._set(MC.IMAGE_SEC_SOUNDER_STATUS_BASE + i, MC.SEC_OUTPUT_OK)
+        for i in range(MC.SEC_DETECTOR_SUPPLY_COUNT):
+            self._set(MC.IMAGE_SEC_DETECTOR_SUPPLY_BASE + i, MC.SEC_OUTPUT_OK)
+        self._set(MC.IMAGE_SEC_RELAY_BASE, 1 if self.alarm else 0)
+        self._set(MC.IMAGE_SEC_RELAY_BASE + 1, 1 if self.armed_zones else 0)
+
+    def _on_settings_applied(self):
+        with self._lock:
+            self.warmup_remaining = 0
+            self._watch_lines()
+        self._publish_image()
+
+    def _tick(self):
+        super()._tick()
+        with self._lock:
+            self._watch_lines()
+            self._publish_image()
+
+    def channel_led_colours(self) -> list:
+        """One RGB part per line (FRONT04): dark for a line of no zone,
+        amber while bypassed, green while secure, red otherwise."""
+        out = []
+        for n in range(1, MC.SEC_LINE_COUNT + 1):
+            if self.line_zone(n) == 0:
+                out.append((0, 0, 0, 0))
+            elif n in self.bypassed:
+                out.append(self.LED_BYPASS_COLOUR + (255,))
+            elif self.line_state(n) == MC.SEC_STATE_SECURE:
+                out.append(self.LED_OK_COLOUR + (255,))
+            else:
+                out.append(self.LED_ALARM_COLOUR + (255,))
+        return out
+
+    def describe(self) -> dict:
+        out = super().describe()
+        out.update(system_state=MC.SEC_SYSTEM_STATE_NAMES.get(self.system_state()),
+                   armed_zones=sorted(self.armed_zones), alarm=self.alarm, alarm_memory=self.alarm_memory,
+                   sounder_on=self.sounder_on, bypassed=sorted(self.bypassed),
+                   walk_test_zones=sorted(self.walk_test_zones), local_hold=self.local_hold,
+                   lines={n: MC.SEC_STATE_NAMES[self.line_state(n)] for n in range(1, MC.SEC_LINE_COUNT + 1)
+                          if self.line_zone(n)},
+                   requests=len(self.requests))
         return out

@@ -1255,6 +1255,13 @@ class IntrusionManager:
         if level is not None and _level_rank(level) < _level_rank(needed):
             return ActionResult(False, reason=f"Access denied - {needed} level or higher required.")
         self._last_module_answer = None
+        if self.module_is_authority() and action in (AB.WALK_TEST_START, AB.WALK_TEST_STOP, AB.SILENCE):
+            # Etap F: with ADA Secure the walk test and the sounder are the
+            # module's too - start_walk_test()/silence() keep their software
+            # bookkeeping for the software alarm; here the request goes
+            # straight out, the same road as an arm.
+            _handled, accepted, reason = self._delegate_to_module(action, target_id if kind == "zone" else None, actor)
+            return ActionResult(accepted, reason=reason)
 
         if action in (AB.ARM_FULL, AB.ARM_NIGHT):
             result = self.arm_zone(target_id, actor, level=level, force=force,

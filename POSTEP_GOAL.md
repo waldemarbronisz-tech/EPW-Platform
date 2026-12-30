@@ -20,8 +20,8 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 | B — katalog modułów | **zrobione** | `965890e` | `ADA-SEC` typ 3 w katalogu, nastawy i obraz SEC, deklaracje karty w formacie projektu (schemat 4), trzy kontrole magistrali w Studiu, mapa rejestrów SEC i EPM jako BLOCKED |
 | C — alarm: moduł rządzi | **zrobione** | `48dae33` | autorytet w module, żądania przez `CommandManager`, zero zapisu uzbrojenia i blokad w `runtime_state.json`, lista blokad i stan modułu widoczne stale, rozbieżność = alarm |
 | D — EPW Studio | **zrobione** (profile Connect prawdziwych urządzeń: BLOCKED — MISSING SOURCE) | `2b827d6` | „Konfiguracja zespołu urządzeń" z frontami na żywo i zakładkami ADA-16 / KARIS-8 / ADA-SEC, nastawy modułu, wartości z aparatów jako wyliczone, linie SEC, dwie magistrale, wykrywanie modułów z rozjazdem, gałęzie „Płyta CORE", „EPW Connect", „Energia" z podglądem na żywo, sześć nowych kontroli projektu, pomoc i tłumaczenia; dwa małe dodatki REST w runtime (`/core-board`, pole `front` w `/modules`) |
-| E — przyciski w synoptyce | **zrobione** | *(numer w następnym commicie)* | przycisk synoptyki z działaniem alarmowym (uzbrój / uzbrój nocą / rozbrój / zablokuj / odblokuj / test start / test stop / wycisz) na strefie lub linii; kliknięcie = pytanie + żądanie przez `IntrusionManager.request_action()` → z `ADA-SEC` przez `CommandManager`; każda odmowa z powodem; edytor synoptyki i kontrola projektu w Studiu; słownik wspólny `shared/alarm_buttons.py` |
-| F — próba na symulatorze | nietknięte | — | symulator `ADA-SEC`, pełna próba od projektu do panelu |
+| E — przyciski w synoptyce | **zrobione** | `7ef59b1` | przycisk synoptyki z działaniem alarmowym (uzbrój / uzbrój nocą / rozbrój / zablokuj / odblokuj / test start / test stop / wycisz) na strefie lub linii; kliknięcie = pytanie + żądanie przez `IntrusionManager.request_action()` → z `ADA-SEC` przez `CommandManager`; każda odmowa z powodem; edytor synoptyki i kontrola projektu w Studiu; słownik wspólny `shared/alarm_buttons.py` |
+| F — próba na symulatorze | **zrobione** | *(numer w następnym commicie)* | zapis żądań 400–402 jednym FC16 i odczyt odpowiedzi 403 w sterowniku Modbus; obraz i linie `ADA-SEC` jako tagi co obieg; `SecEmulator` w `tools/device_emulation.py`, `modbus_sim.py --emulate 3:ADA-SEC` z `contact` i `local`; pełna próba projekt → EPWCore → przycisk synoptyki → moduł → tagi, z odmowami modułu i restartem sterownika |
 | G — czarna skrzynka i odtwarzanie | nietknięte | — | stan w chwili T, bufor kołowy, suwak czasu na synoptyce |
 | H — widok frontów urządzeń | **runtime zrobiony, Studio czeka na D** | `8feecc0` + `bf9446a` | opis frontów w katalogu prosto z plików KiCada, jedna implementacja rysowania (`shared/front_view.py`), zakładka „Device network" zastąpiła Topologię w EPW OS. **Punkt 2 dokumentu — widok frontów w Studiu — robię w etapie D**, bo to ta sama strona |
 | H+ — diody świecą naprawdę (rozszerzenie, 2026-12-30) | **zrobione** (runtime; Studio w D) | `051618f` | kolor diody RGB ODCZYTANY z modułu (nowy blok OBRAZ DIOD 1300+, PROPOSED — NOT IMPLEMENTED), nigdy z reguły; kolor bez odczytu = „nie wiadomo"; front CORE z odczytu pinów i LP5012 z powrotem; TX/RX, 24V, zła polaryzacja jako stany wnioskowane i tak rysowane; opis frontów sprawdzony z renderami; gałąź sprzętowa scalona |
@@ -721,6 +721,138 @@ dokładnie tym, czym był.
   w teście atrapą `CommandManager`; zapis Modbus do rejestrów 400–403 i
   symulator `ADA-SEC` to etap F.
 
+## Etap F — próba na symulatorze (2026-12-30, druga maszyna)
+
+Etap C zostawił dwie dziury, nazwane wtedy wprost: żądanie do modułu
+`ADA-SEC` kończyło się w `CommandManager`, bo **nie było zapisu Modbus do
+rejestrów 400–403**, a `apply_module_image()` nikt nie wołał cyklicznie.
+Etap F je zamyka i dokłada symulator, żeby cała droga — projekt ze Studia,
+sterownik, przycisk na synoptyce, moduł — dała się przejść bez sprzętu.
+
+### Co powstało
+
+**Sterownik Modbus** (`drivers/modbus_driver.py`):
+- karta `ADA-SEC` jest odpytywana jak każdy moduł (IDENT, nastawy z CRC,
+  OBRAZ 1000–1040), a do tego czyta **blok żądań 400–403** co obieg
+  i oddaje cały obraz zdarzeniem `sec_module_image(karta, słowa)`;
+- 24 linie stają się tagami `<karta>.DI.<n>`: styk z typu linii i stanu
+  (NC: SECURE = zamknięty; NO: VIOLATED = zamknięty); TAMPER / SHORT /
+  PRZERWA = zła jakość, bo to nie jest odczyt styku;
+- zapis tagu `Security.Module.<karta>.CommandRequest` to **jeden FC16
+  400–402** ze słowami, o które sterownik pyta `sec_request_reader(karta)`
+  (kod, argument, sekwencja). Sterownik nie zna treści żądania — przenosi
+  to, co `SecModuleAuthority` przygotował po przejściu przez
+  `CommandManager`;
+- milczenie karty `ADA-SEC` = zdarzenie `sec_module_link_lost`, pełny
+  powrót z pierwszym obrazem.
+
+**`SecModuleAuthority`**: `request()` odkłada `(kod, argument, sekwencja)`
+jako `outgoing_request()` zanim zawoła `request_command_ex()` — żadnych
+tagów pomocniczych na magistrali; `apply_module_image()` czyta słowa 402
+i 403 i kończy żądanie według odpowiedzi modułu: ACCEPTED → tag
+`LastRequestResult`, każda odmowa (`REFUSED_NOT_READY`,
+`REFUSED_UNKNOWN`, `REFUSED_LOCAL`) → wpis `SEC_MODULE_REFUSED` w dzienniku,
+tag z nazwą odmowy, **zero zmian lokalnych i żadnego alarmu rozbieżności**.
+Stan systemu nadal wyłącznie z 1003.
+
+**`EPWCore`**: subskrybuje oba zdarzenia, podaje sterownikom
+`sec_request_reader`, a definicje komend `<karta>.SEC` kieruje do
+sterownika tej magistrali, na której karta siedzi (`_driver_id_for_card`).
+`IntrusionManager.request_action()`: z modułem jako autorytetem także
+WALK_TEST_START / WALK_TEST_STOP / SILENCE idą prosto do modułu (dotąd
+ścieżka programowa odmawiała „No zone is in alarm”, bo lokalnie alarmu
+nie ma — alarm jest w module).
+
+**Symulator** (`tools/device_emulation.SecEmulator`, `tools/modbus_sim.py
+--emulate 3:ADA-SEC`): 24 styki (domyślnie zamknięte), typ i strefa
+linii z nastaw, strefy z 364–387, żądania wykonywane **przy zmianie
+sekwencji** w 402, odpowiedź w 403, uzbrojenie odmówione przy otwartej
+niezablokowanej linii albo w rozgrzewaniu, blokada linii gaśnie z
+rozbrojeniem, alarm i sygnalizator z pilnowania linii, `local <unit>
+on|off` = klawiatura trzyma system (każde żądanie REFUSED_LOCAL),
+`contact <unit> <linia> open|close`. Obraz 1003–1040 włącznie z diodami
+linii.
+
+**Dokument**: `MODULE_REGISTER_MAP.md` — blok 400–403 opisany jako
+kontrakt (PROPOSED — NOT IMPLEMENTED), trzy wiersze „Co robi EPW OS” dla
+`ADA-SEC`, polecenia symulatora, i nowa pozycja „Do potwierdzenia” —
+sprzeczność bitów flag 1004 (niżej).
+
+### Czym udowodnione
+
+`runtime/epw_os/tests/test_sec_simulator_trial.py` (4 testy, wirtualna
+magistrala TCP z `SecEmulator`):
+- `test_the_project_is_one_studio_accepts` — projekt próby (karta `SEC1`
+  `ADA-SEC` adres 3, 24 punkty, strefy PARTER / GARAŻ, linie NC / NC / NO,
+  ekran z przyciskami UZBRÓJ / ROZBRÓJ) przechodzi czytnik formatu bez
+  ostrzeżeń i kontrolę projektu Studia bez błędów. **DOWÓD 1**.
+- `test_settings_reach_the_module_and_its_image_comes_back_as_tags` —
+  nastawy wyliczone z projektu lądują w module (typy linii, strefy,
+  `link_loss` = 6 × 100 ms), obraz wraca jako tagi: linia NO z zamkniętym
+  stykiem to VIOLATED (mówi moduł, nie sterownik), otwarte drzwi → VIOLATED,
+  sabotaż → `Line.2.State = TAMPER`, DI złej jakości, flaga alarmu; cisza
+  modułu → każdy tag BAD, `LinkOk = False`, `SEC_MODULE_LINK_LOST`
+  w dzienniku; powrót → GOOD. **DOWÓD 4**.
+- `test_the_controller_asks_the_module_and_reads_what_it_decided` — pełny
+  `EPWCore` z pliku projektu: UZBRÓJ to dokładnie jeden FC16 401–403
+  (adresy 1-based na magistrali) z kodem 1, strefą 1 i sekwencją; moduł
+  uzbraja, `SystemState = ARMED`, `LastRequestResult = ACCEPTED`,
+  `Discrepancy = False`, a **stan strefy w oprogramowaniu zostaje
+  DISARMED** — autorytetem jest moduł. Otwarte drzwi na uzbrojonej strefie:
+  alarm i sygnalizator w module, EPW OS to czyta; WYCISZ i ROZBRÓJ przez
+  moduł. **DOWÓD 3**: uzbrojenie przy otwartych drzwiach — `CommandManager`
+  przepuszcza, moduł odmawia `REFUSED_NOT_READY`, tag mówi to samo,
+  `_pending` pusty, nic nie uzbrojone; po BYPASS linii 1 uzbrojenie
+  przyjęte, `BypassedLines = "1"`; klawiatura trzyma system →
+  `REFUSED_LOCAL`, stan bez zmian. **DOWÓD 6**: kliknięcie przycisku
+  ROZBRÓJ na `PageSynoptic` zbudowanej na prawdziwym rdzeniu kończy się
+  komendą DISARM w module i stanem DISARMED w tagach; blokada linii
+  zgasła z rozbrojeniem, więc kolejne UZBRÓJ przy wciąż otwartych drzwiach
+  moduł znowu odmawia (to był błąd pierwszej wersji testu, nie emulatora).
+  **DOWÓD 5**: restart sterownika przy uzbrojonym module — zero żądań,
+  zero drugiego zatwierdzenia nastaw, `ARMED` odczytane z modułu.
+- `test_the_simulator_cli_knows_the_module_and_its_prompt_commands` —
+  `--emulate 3:ADA-SEC` buduje `SecEmulator`, polecenia `contact` i `local`
+  działają z wiersza poleceń, pomoc je wymienia.
+
+Istniejące zestawy modułu i przycisków (`test_sec_module_authority`,
+`test_two_buses_and_modules`, `test_led_colours_runtime`,
+`test_synoptic_alarm_buttons`, `test_intrusion_manager`) przechodzą bez
+zmian — w szczególności test etapu C, że żądanie rozbrojenia nie dotyka
+żadnego wyjścia, przeszedł **nietknięty** po przeprojektowaniu na
+`outgoing_request()` (pierwsza wersja publikowała słowa żądania jako tagi
+i ten test ją odrzucił).
+
+### Pełne zestawy po F (z korzenia repo, Python 3.12.10, przypięte wersje)
+
+| zestaw | wynik |
+|---|---|
+| `runtime/epw_os/tests` | 2032 passed, 334 skipped, 3 failed: `pty` i `safety_kernel` (Windows, „Znane tło”) oraz `test_software_commissioning…studio_sends_the_project` — **mój wyciek**: pierwsza wersja `test_the_project_is_one_studio_accepts` przestawiała język Studia na polski i go nie oddawała; poprawione w tym samym commicie (`try/finally` przywraca język), para testów przechodzi razem (5 passed) |
+| `runtime/gui_smoke` | 158 passed |
+| `shared` | 257 passed |
+| `studio/shell` (cały katalog) | 378 passed |
+| `studio/logic` | 2319 passed, 1 skipped |
+| Synoptic (TypeScript) | nietknięty w F — stan z E (lint czysty, 1466 testów, build czysty) |
+| `test_pinned_versions_are_what_is_installed.py` | 6 passed |
+
+### Zmienione istniejące testy i dlaczego
+
+Żadnego.
+
+### Czego nie zrobiłem w F i dlaczego
+
+- **Nic na sprzęcie.** `SecEmulator` odpowiada tak, jak mapa rejestrów
+  każe; firmware nie istnieje. Blok 400–403 to kontrakt
+  PROPOSED — NOT IMPLEMENTED.
+- **Bity flag alarmu 1004 (2–6) są sprzeczne** między
+  `MODULE_REGISTER_MAP.md` a `module_catalog.SEC_ALARM_*`. Emulator używa
+  tylko bitów 0 i 1, które się zgadzają. Nie rozstrzygałem — pytanie niżej.
+- Emulator czyta linie EOL / 2EOL jak NC (zwarcie i przerwa tylko przez
+  `set_line_state`), rozgrzewanie jest statyczne (`warmup_remaining`
+  ustawiane ręcznie). Wystarcza na próbę, nie udaje modułu.
+- Zrzutów dla F nie ma: próba jest w logu testu, a ekrany są te same co
+  w E (`docs/screenshots/stage_e/`).
+
 ## Środowisko
 
 Druga maszyna (2026-12-30): Python **3.12.10** zainstalowany przez
@@ -798,6 +930,14 @@ wykracza poza etap A. Wykracza.
 
 ## Otwarte pytania do właściciela
 
+- **Bity flag alarmu ADA Secure (rejestr 1004), bity 2–6 — sprzeczność**
+  (etap F, 2026-12-30). `MODULE_REGISTER_MAP.md`: 2 napad, 3 usterka linii,
+  4 usterka zasilania, 5 usterka sygnalizatora, 6 utracone nastawy.
+  `module_catalog.SEC_ALARM_*`: 2 techniczny, 3 pamięć alarmu, 4 usterka
+  linii, 5 przeciążenie zasilania, 6 test. Bity 0 (włamanie) i 1 (sabotaż)
+  zgadzają się i tylko ich używa emulator; runtime czyta flagi jako liczbę
+  i „Alarm” = dowolny bit. Które znaczenie obowiązuje — decyzja przed
+  firmware. Wpisane też w „Do potwierdzenia” mapy rejestrów.
 - **Brak `GOAL_EPW_do_konca.md` w repozytorium** (2026-12-30). Prompt
   wznowienia odsyła do niego po szczegóły etapów D–G; nie ma go na żadnej
   gałęzi zdalnej ani lokalnie. Etap D zrobiłem według masterpromptu

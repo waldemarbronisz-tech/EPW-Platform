@@ -483,11 +483,14 @@ class ModbusDriver(BaseDriver):
     controller-local polling settings; `start()` never fails on an
     unplugged bus, only on a bus this controller cannot open at all."""
 
-    def __init__(self, event_bus, bus_name: str = "A", tag_reader=None):
+    def __init__(self, event_bus, bus_name: str = "A", tag_reader=None, sec_request_reader=None):
         self.bus_name = str(bus_name or "A").upper()
         self.driver_id = driver_id_for_bus(self.bus_name)
         super().__init__("ModbusDriver" if self.bus_name == "A" else f"ModbusDriver{self.bus_name}", event_bus)
         self._tag_reader = tag_reader      # callable(tag name) -> value, for tag-driven RGB rules
+        # Etap F: callable(card id) -> (code, argument, sequence) of the ADA
+        # Secure request being handed over (SecModuleAuthority.outgoing_request)
+        self._sec_request_reader = sec_request_reader
         self._thread = None
         self._lock = threading.RLock()
         self._client = None
@@ -728,6 +731,11 @@ class ModbusDriver(BaseDriver):
             state["online"], state["failures"], state["backoff"], state["next_poll"] = True, 0, 0.0, 0.0
             return
         state["failures"] += 1
+        if (state["online"] or state["failures"] == 1) and card.get("spec") is not None \
+                and card["spec"].model == MC.MODEL_SEC:
+            # Etap F: the alarm module fell silent - its authority (core)
+            # drops every tag to BAD quality; "calm" is not an answer.
+            self.event_bus.emit("sec_module_link_lost", card["id"], "no answer on the bus")
         if state["online"] or state["failures"] == 1:
             # Whatever we knew about the module may be stale after a
             # power cycle: identity, settings, LEDs - and whether it is a
@@ -882,7 +890,18 @@ class ModbusDriver(BaseDriver):
         state["image"] = {MC.IMAGE_BASE + i: int(w) for i, w in enumerate(image)}
         state["answered_at"] = time.monotonic()
         kinds = card["kinds"]
-        if kinds.get("DI"):
+        if spec.model == MC.MODEL_SEC:
+            # Etap F: the 24 alarm lines as DI tags (what the contact reads,
+            # from the module's own line state and the line type it runs),
+            # the whole image plus the command block for SecModuleAuthority
+            # (core) - the module's word about the alarm, never this
+            # driver's. Word 1003 here is the system state, not DI bits.
+            updates.extend(self._sec_line_updates(card, image))
+            self._read_sec_command_block(card, state, client)
+            words = dict(state["image"])
+            words.update(state.get("sec_command") or {})
+            self.event_bus.emit("sec_module_image", card_id, words)
+        elif kinds.get("DI"):
             bits = word_bits(image[MC.IMAGE_DI - MC.IMAGE_BASE], min(16, kinds["DI"]))
             updates.extend((format_address(card_id, "DI", n + 1), value, "GOOD") for n, value in enumerate(bits))
         if kinds.get("DO") and self._read_back_outputs:
@@ -930,6 +949,73 @@ class ModbusDriver(BaseDriver):
         self._update_rgb(card, state, client)
         self._read_leds(card, state, client)
         return updates
+
+    def _sec_line_updates(self, card: dict, image: list) -> list:
+        """`<card>.DI.<n>` for the 24 lines of an ADA Secure: TRUE = the
+        contact is closed. The module reports a STATE (SECURE, VIOLATED,
+        TAMPER...) and runs a line TYPE (NC/NO, from the settings this
+        driver sent), so the contact reading is derived: an NC line is
+        closed while SECURE, an NO line while VIOLATED. TAMPER, SHORT,
+        FAULT_OPEN and UNDETERMINED are not a contact reading - the tag
+        keeps the "secure" value at BAD quality so the intrusion page's
+        line shows what the module says, not a guess."""
+        from epw_os.core.addressing import format_address
+        settings = self._modules["settings"].get(card["id"], {})
+        updates = []
+        for line in range(1, MC.SEC_LINE_COUNT + 1):
+            code = image[MC.IMAGE_SEC_LINE_STATE_BASE - MC.IMAGE_BASE + line - 1]
+            line_type = settings.get(MC.SETTINGS_SEC_LINE_TYPE_BASE + line - 1, MC.SEC_LINE_NC)
+            normally_open = line_type == MC.SEC_LINE_NO
+            if code == MC.SEC_STATE_SECURE:
+                closed, quality = (not normally_open), "GOOD"
+            elif code == MC.SEC_STATE_VIOLATED:
+                closed, quality = normally_open, "GOOD"
+            else:
+                closed, quality = (not normally_open), "BAD"
+            updates.append((format_address(card["id"], "DI", line), closed, quality))
+        return updates
+
+    def _read_sec_command_block(self, card: dict, state: dict, client):
+        """400-403 (FC3): the module's answer (403) to the request whose
+        sequence is in 402. Read every cycle - four words - so a refusal
+        reaches the authority on the next poll rather than never. A
+        firmware without the block is left alone for a while."""
+        key = (card["id"], "SEC_COMMAND")
+        now = time.monotonic()
+        if self._unsupported_blocks.get(key, 0.0) > now:
+            return
+        try:
+            words = client.read_registers(card["unit"], FC_READ_HOLDING_REGISTERS, *MC.COMMAND_BLOCK_SEC)
+        except ModbusError as e:
+            if e.is_missing_block:
+                self._unsupported_blocks[key] = now + UNSUPPORTED_BLOCK_RETRY_S
+                state["sec_command"] = None
+                log.info(f"{self.name}: card {card['id']} has no SEC command block ({e}) - not asked again for "
+                         f"{UNSUPPORTED_BLOCK_RETRY_S:.0f} s.")
+                return
+            raise
+        state["sec_command"] = {MC.COMMAND_SEC_CODE + i: int(w) for i, w in enumerate(words)}
+
+    def _write_sec_request(self, card: dict, code: int, client) -> bool:
+        """Etap F: one FC16 of 400-402 - code, argument, sequence - as
+        SecModuleAuthority set them up just before asking CommandManager
+        (the one road every alarm request takes; `code` is what
+        CommandManager hands over, the authority's words must agree).
+        Nothing else about the alarm is ever written from here."""
+        outgoing = self._sec_request_reader(card["id"]) if self._sec_request_reader is not None else None
+        if not outgoing:
+            log.error(f"{self.name}: {card['id']}: no request words from the module's authority - nothing written.")
+            return False
+        out_code, argument, sequence = outgoing
+        if int(out_code) != int(code):
+            log.error(f"{self.name}: {card['id']}: CommandManager hands code {code!r}, the authority prepared "
+                      f"{out_code!r} - nothing written.")
+            return False
+        words = MC.sec_command_words(int(code), int(argument), int(sequence))
+        client.write_registers(card["unit"], MC.COMMAND_SEC_CODE, words)
+        log.info(f"{self.name}: {card['id']} <- SEC request {MC.SEC_CMD_NAMES[int(code)]} "
+                 f"argument {int(argument)} sequence {int(sequence)}")
+        return True
 
     def _read_leds(self, card: dict, state: dict, client):
         """The LED IMAGE block (module_catalog LEDS_BASE, etap H): what the
@@ -1247,6 +1333,22 @@ class ModbusDriver(BaseDriver):
                 return False
         return True
 
+    def _sec_request_card(self, tag_name: str):
+        """The ADA Secure card whose request tag this is
+        (sec_module_authority.command_tag), or None."""
+        from epw_os.core.sec_module_authority import TAG_PREFIX as SEC_TAG_PREFIX
+        prefix, suffix = SEC_TAG_PREFIX + ".", ".CommandRequest"
+        name = str(tag_name or "")
+        if not (name.startswith(prefix) and name.endswith(suffix)):
+            return None
+        card_id = name[len(prefix):-len(suffix)]
+        if not card_id or "." in card_id:
+            return None
+        card = self._card_for(card_id)
+        if card is None or card.get("spec") is None or card["spec"].model != MC.MODEL_SEC:
+            return None
+        return card
+
     def _card_for(self, card_id: str):
         with self._lock:
             for card in self._cards:
@@ -1259,6 +1361,22 @@ class ModbusDriver(BaseDriver):
 
     def write_tag(self, tag_name: str, value) -> bool:
         from epw_os.core.addressing import try_parse_address
+        sec_card = self._sec_request_card(tag_name)
+        if sec_card is not None:
+            with self._lock:
+                client = self._client
+            if client is None:
+                log.error(f"{self.name}: {tag_name} - bus {self.bus_name} is not open - nothing written.")
+                return False
+            try:
+                written = self._write_sec_request(sec_card, value, client)
+            except (ModbusError, TypeError, ValueError) as e:
+                self._comm_diagnostics.record_error(sec_card["id"], getattr(e, "kind", ERROR_INVALID_RESPONSE), str(e))
+                log.error(f"{self.name}: SEC request {tag_name} = {value!r} failed - {e}")
+                return False
+            if written:
+                self.event_bus.emit("driver_update", tag_name, int(value), "GOOD")
+            return written
         parsed = try_parse_address(tag_name)
         if parsed is None:
             log.error(f"{self.name}: {tag_name!r} is not a channel address - nothing written.")

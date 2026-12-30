@@ -275,14 +275,14 @@ def attach_module_emulators(bus: VirtualBus, models: dict):
     """One Ada16Emulator / Karis8Emulator per {unit: model}; returns
     (dispatcher, {unit: emulator}). A unit the bus does not have yet is
     created empty - the emulator sizes its tables itself."""
-    from device_emulation import EmulationDispatcher, Ada16Emulator, Karis8Emulator
+    from device_emulation import EmulationDispatcher, Ada16Emulator, Karis8Emulator, SecEmulator
     dispatcher = EmulationDispatcher(bus)
     emulators = {}
     for unit, model in models.items():
         unit = int(unit)
         if unit not in bus.units:
             bus.units[unit] = VirtualUnit()
-        cls = Ada16Emulator if str(model).upper() == "ADA-16" else Karis8Emulator
+        cls = {"ADA-16": Ada16Emulator, "ADA-SEC": SecEmulator}.get(str(model).upper(), Karis8Emulator)
         emulators[unit] = cls(bus, unit)
         dispatcher.attach(emulators[unit])
     return dispatcher, emulators
@@ -337,7 +337,8 @@ def run_prompt(bus: VirtualBus, stdin=sys.stdin, out=print, emulators: dict = No
                   + (f" [{emulators[u].MODEL}]" if u in emulators else "")
                   for u, v in sorted(bus.units.items())))
     out("Commands: di <unit> <ch> on|off | ai <unit> <ch> <value> | show <unit> | silence <unit> on|off | "
-        "forget <unit> | loop <unit> <ch> open|close | quit")
+        "forget <unit> | loop <unit> <ch> open|close | contact <unit> <line> open|close | "
+        "local <unit> on|off | quit")
     on = ("1", "on", "true", "open")
     for line in stdin:
         parts = line.split()
@@ -364,6 +365,12 @@ def run_prompt(bus: VirtualBus, stdin=sys.stdin, out=print, emulators: dict = No
                 out("ok - settings back to factory, checksum changed")
             elif parts[0] == "loop":
                 emulators[int(parts[1])].open_loop(int(parts[2]), parts[3].lower() in on)
+            elif parts[0] == "contact":
+                # an ADA Secure line's contact: "open" breaks an NC loop
+                emulators[int(parts[1])].set_contact(int(parts[2]), parts[3].lower() not in ("open", "off"))
+            elif parts[0] == "local":
+                # a keypad holds the system: every request is REFUSED_LOCAL
+                emulators[int(parts[1])].local_hold = parts[2].lower() in on
                 out("ok")
             elif parts[0] == "show":
                 unit = bus.units[int(parts[1])]
@@ -375,7 +382,7 @@ def run_prompt(bus: VirtualBus, stdin=sys.stdin, out=print, emulators: dict = No
                     out(f"ai {unit.input_registers}")
                     out(f"ao {unit.holding}")
             else:
-                out("? di/ai/show/silence/forget/loop/quit")
+                out("? di/ai/show/silence/forget/loop/contact/local/quit")
         except (KeyError, IndexError, ValueError, AttributeError) as e:
             out(f"error: {e}")
 

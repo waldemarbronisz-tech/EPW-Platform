@@ -264,6 +264,25 @@ Przy zbyt niskim napięciu moduł wyłącza odbiory w kolejności
 `sygnalizator wewnętrzny`, potem `sygnalizator optyczny`
 (`SEC_LOAD_SHED_ORDER`) — syrena zewnętrzna gaśnie ostatnia.
 
+### ŻĄDANIA ADA Secure, FC16, 400–402, odpowiedź FC3 403 (etap F, 2026-12-30)
+
+| adres | zawartość |
+|---:|---|
+| 400 | kod żądania: 1 uzbrój, 2 uzbrój nocą, 3 rozbrój, 4 zablokuj linię, 5 odblokuj linię, 6 test start, 7 test stop, 8 wycisz, 9 skasuj pamięć alarmu (`SEC_CMD_*`) |
+| 401 | argument: numer strefy z 364–387 (0 = cały system) albo numer linii 1–24 |
+| 402 | numer sekwencji; **moduł działa przy ZMIANIE tego słowa**, dwa identyczne żądania pod rząd to dwa żądania |
+| 403 | odpowiedź dla sekwencji z 402: 0 w toku, 1 przyjęte, 2 odrzucone — nie gotowy (otwarta linia, rozgrzewanie), 3 odrzucone — nieznana strefa/linia/kod, 4 odrzucone — klawiatura trzyma system |
+
+EPW OS pisze 400–402 **jednym FC16** (`sec_command_words()`), zawsze po
+przejściu żądania przez `CommandManager`, i czyta 400–403 co obieg. Odmowa
+z 403 kończy żądanie po stronie EPW OS: wpis `SEC_MODULE_REFUSED` w dzienniku,
+tag `Security.Module.<karta>.LastRequestResult`, **żadnej lokalnej zmiany**
+i żadnego alarmu rozbieżności — moduł powiedział „nie”, to jego prawo.
+Przyjęcie nie znaczy „uzbrojone”: stan ocenia się z 1003 jak dotąd.
+
+**Status: PROPOSED — NOT IMPLEMENTED** (firmware nie ma; emulator
+`tools/device_emulation.SecEmulator` odpowiada tak, jak opisano wyżej).
+
 ### Diody linii, FC3/FC16, 1100 + 5·(n−1)
 
 24 diody, ten sam układ pięciu rejestrów co diody modułu (710). Baza jest
@@ -391,6 +410,9 @@ jest pomiarem.
 | zmiana efektu diody (reguła lub tag) albo powrót modułu | FC16 cztery rejestry diody; inaczej nic |
 | moduł milczy | kolejna próba po przerwie podwajanej do `silent_retry_max_s`; powrót wykryty przy pierwszej udanej |
 | wyjątek Modbus na bloku | blok nieobsługiwany na 30 s; OBRAZ/IDENT nieobsługiwany = odczyt po staremu (FC2/FC1/FC4 od adresu 0) |
+| ADA Secure, każdy obieg (etap F) | OBRAZ 1000–1040 → `SecModuleAuthority` (stan systemu, flagi, blokady, stan linii jako tagi `Security.Module.<karta>.*`), 24 linie jako `<karta>.DI.<n>` (styk z typu linii i stanu; TAMPER/SHORT/PRZERWA = zła jakość), ŻĄDANIA 400–403 (odpowiedź modułu) |
+| ADA Secure, żądanie z `CommandManager` | jeden FC16 400–402 ze słowami przygotowanymi przez `SecModuleAuthority` (kod, argument, sekwencja); nic więcej o alarmie nie jest zapisywane |
+| ADA Secure milczy | każdy tag modułu zła jakość, alarm `SEC_LINK_<karta>`; powrót = dobra jakość z pierwszym obrazem |
 
 Tagi modułu: `Device.<karta>.Supply24V`, `Supply5V`, `Supply3V3` (V),
 `ComAReversed`, `ComBReversed`, `LinkLossState`, `SettingsOk` (BOOL),
@@ -402,11 +424,13 @@ odpytywanie trwa dalej), `GET /api/v1/modules/discover` (postęp i wynik:
 moduły z IDENT, karty bez IDENT, które odpowiadają), `GET /api/v1/modules`
 (każda karta: tożsamość, stan nastaw, CRC, napięcia, stan AI).
 
-Symulator: `python tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8`
-albo `--project projekt.epw` (karty katalogowe dostają emulatory same);
-polecenia `silence`, `forget` (zgubione nastawy), `loop <unit> <ch> open`
-(przerwa pętli 4–20 mA), `ai` w µA/mV. Kod: `tools/device_emulation.py`
-(`Ada16Emulator`, `Karis8Emulator`).
+Symulator: `python tools/modbus_sim.py --emulate 1:ADA-16 --emulate 2:KARIS-8
+--emulate 3:ADA-SEC` albo `--project projekt.epw` (karty katalogowe dostają
+emulatory same); polecenia `silence`, `forget` (zgubione nastawy), `loop <unit>
+<ch> open` (przerwa pętli 4–20 mA), `ai` w µA/mV, `contact <unit> <linia>
+open|close` (styk linii ADA Secure), `local <unit> on|off` (klawiatura trzyma
+system: każde żądanie odrzucone jako LOCAL). Kod: `tools/device_emulation.py`
+(`Ada16Emulator`, `Karis8Emulator`, `SecEmulator`).
 
 ## Do potwierdzenia
 
@@ -416,7 +440,15 @@ polecenia `silence`, `forget` (zgubione nastawy), `loop <unit> <ch> open`
 - rewizja płytki KARIS-8 (rejestr 903);
 - domyślny czas utraty łączności 5 s i zasada „impuls zawsze OFF";
 - czy nastawy modułu (czas utraty łączności, wydłużanie DI, filtr AI) mają
-  być nastawami zmienialnymi z panelu (dziś: struktura, tylko Studio).
+  być nastawami zmienialnymi z panelu (dziś: struktura, tylko Studio);
+- **flagi alarmu ADA Secure (1004), bity 2–6 — sprzeczność** (etap F,
+  2026-12-30): tabela wyżej mówi 2 napad, 3 usterka linii, 4 usterka
+  zasilania, 5 usterka sygnalizatora, 6 utracone nastawy;
+  `module_catalog.SEC_ALARM_*` mówi 2 techniczny, 3 pamięć alarmu, 4 usterka
+  linii, 5 przeciążenie zasilania, 6 test. Bity 0 (włamanie) i 1 (sabotaż)
+  zgadzają się i tylko ich używa emulator. Które znaczenie obowiązuje —
+  decyzja właściciela przed firmware; do tego czasu runtime czyta flagi jako
+  liczbę (`AlarmFlags`) i „Alarm” = dowolny bit.
 
 ## EPM — BLOCKED, MISSING SOURCE
 

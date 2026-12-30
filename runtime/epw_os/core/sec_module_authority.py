@@ -162,6 +162,7 @@ class SecModuleAuthority:
         self._state = {}            # the module's last report, as read
         self._bypassed = set()      # line numbers, from the module - never a local record
         self._pending = None        # {"code", "argument", "sequence", "asked_at", "user"}
+        self._outgoing = None       # (code, argument, sequence) of the request being handed to the driver
         self._discrepancy = None
 
     # --- tags ------------------------------------------------------------
@@ -188,6 +189,10 @@ class SecModuleAuthority:
         add(self._tag("BypassedCount"), 0, TagType.INT, quality=TagQuality.BAD,
             description="How many lines the module reports as bypassed - shown at all times, "
                         "never behind a subpage.")
+        # Etap F: what the module answered in 403 for the last request.
+        add(self._tag("LastRequestResult"), "", TagType.STRING,
+            description="The module's answer to the last request: ACCEPTED, REFUSED_NOT_READY, "
+                        "REFUSED_UNKNOWN, REFUSED_LOCAL - as read from register 403, never assumed.")
         add(self._tag("DetectorWarmupRemaining"), 0, TagType.INT, quality=TagQuality.BAD,
             description="Seconds of detector warm-up left, as the module reports it. "
                         "A warm-up is a visible state, not silence.")
@@ -261,7 +266,43 @@ class SecModuleAuthority:
 
         if self.alarm_manager is not None:
             self.alarm_manager.clear_alarm(self._alarm_id(LINK_ALARM_ID))
+        self._apply_command_answer(words)
         self._evaluate_discrepancy()
+
+    def _apply_command_answer(self, words: dict):
+        """Etap F: registers 402/403 as the driver read them back. The
+        module answers in 403 for the sequence in 402; an answer for
+        another sequence is not ours, and 0 (PENDING) is not an answer.
+        A refusal ends the request here - audited, published, never
+        turned into a local change - and is NOT a discrepancy: the
+        module said no, which is its right."""
+        if MC.COMMAND_SEC_SEQUENCE not in words and str(MC.COMMAND_SEC_SEQUENCE) not in words:
+            return
+        sequence = words.get(MC.COMMAND_SEC_SEQUENCE, words.get(str(MC.COMMAND_SEC_SEQUENCE)))
+        result = words.get(MC.COMMAND_SEC_RESULT, words.get(str(MC.COMMAND_SEC_RESULT)))
+        try:
+            sequence, result = int(sequence), int(result)
+        except (TypeError, ValueError):
+            return
+        with self._lock:
+            pending = dict(self._pending) if self._pending else None
+        if pending is None or pending["sequence"] != sequence or result == MC.SEC_CMD_RESULT_PENDING:
+            return
+        name = MC.SEC_CMD_RESULT_NAMES.get(result, f"RESULT_{result}")
+        asked = MC.SEC_CMD_NAMES.get(pending["code"], pending["code"])
+        if result in MC.SEC_CMD_REFUSALS or result not in MC.SEC_CMD_RESULT_NAMES:
+            with self._lock:
+                self._pending = None
+            detail = (f"ADA Secure {self.card_id}: {asked} (argument {pending['argument']}, sequence {sequence}) "
+                      f"refused by the module: {name}")
+            log.warning(detail)
+            if self.audit_logger is not None:
+                self.audit_logger.record("SEC_MODULE_REFUSED", pending.get("user", "SYSTEM"), detail, success=False)
+            self._publish("LastRequestResult", name)
+            return
+        # ACCEPTED: the state is still judged from the module's report
+        # (_evaluate_discrepancy); only the answer itself is published.
+        self._publish("LastRequestResult", name)
 
     def mark_link_lost(self, reason: str = ""):
         """The module did not answer. Every tag keeps its last value and
@@ -341,6 +382,11 @@ class SecModuleAuthority:
         # better here than as a word that bypasses a circuit nobody meant.
         MC.sec_command_words(code, argument, sequence)
 
+        # Etap F: the driver asks for these three (outgoing_request()) when
+        # CommandManager hands it the request, so 400-402 go out as one
+        # FC16. Not tags: the request is not a state of anything.
+        with self._lock:
+            self._outgoing = (code, argument, sequence)
         target = f"{self.card_id}.SEC"
         record = self.command_manager.request_command_ex(
             target, MC.SEC_CMD_NAMES[code], user=user, source="GUI")
@@ -359,6 +405,13 @@ class SecModuleAuthority:
         if self.audit_logger is not None:
             self.audit_logger.record("SEC_MODULE_REQUEST", user, detail, success=accepted)
         return accepted, reason
+
+    def outgoing_request(self):
+        """`(code, argument, sequence)` of the request CommandManager is
+        handing to the bus driver right now - what the driver writes to
+        400-402 as one FC16. None when nothing is being asked."""
+        with self._lock:
+            return self._outgoing
 
     # --- the module's word against what was asked ---------------------------
 

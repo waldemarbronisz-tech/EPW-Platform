@@ -265,6 +265,10 @@ class EPWCore:
         self.event_bus.subscribe("mode_change_request", self._handle_mode_request)
         self.event_bus.subscribe("driver_comm_ok", self._on_driver_comm_ok)
         self.event_bus.subscribe("module_state", self._on_module_state)
+        # Etap F: the ADA Secure module's own image and silence, from the
+        # bus driver to the module's authority (core/sec_module_authority).
+        self.event_bus.subscribe("sec_module_image", self._on_sec_module_image)
+        self.event_bus.subscribe("sec_module_link_lost", self._on_sec_module_link_lost)
         self.event_bus.subscribe("device_status_changed", self._on_device_status_changed)
         # Real alarm sources for AlarmManager (see _on_device_status_changed
         # and _on_tag_changed_for_alarms below) - purely observational
@@ -323,7 +327,8 @@ class EPWCore:
         for bus_name, bus in buses.items():
             if bus_name == "B" and not bus_b_configured:
                 continue
-            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.rgb_tag_reader(self.tag_manager))
+            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.rgb_tag_reader(self.tag_manager),
+                                  sec_request_reader=self._sec_request_words)
             polled = driver.configure(bus, devices, io, modules)
             if bus_name == "A":
                 self.modbus_driver = driver
@@ -419,6 +424,22 @@ class EPWCore:
         for name in sorted(self._module_tag_names):
             self.tag_manager.remove_tag(name)
         self._module_tag_names = set()
+
+    def _sec_request_words(self, card_id: str):
+        """Etap F: the words of the ADA Secure request being handed to the
+        bus driver (SecModuleAuthority.outgoing_request), or None."""
+        authority = self.sec_authorities.get(card_id)
+        return authority.outgoing_request() if authority is not None else None
+
+    def _on_sec_module_image(self, card_id: str, words: dict):
+        authority = self.sec_authorities.get(card_id)
+        if authority is not None:
+            authority.apply_module_image(words)
+
+    def _on_sec_module_link_lost(self, card_id: str, reason: str = ""):
+        authority = self.sec_authorities.get(card_id)
+        if authority is not None:
+            authority.mark_link_lost(reason)
 
     def _on_module_state(self, card_id: str, report: dict):
         """A bus driver's verdict on a CORE01-generation module: the module
@@ -1910,8 +1931,10 @@ class EPWCore:
         # through the Safety Kernel, the logic interlock, LOCAL/REMOTE,
         # the permissions and training mode like any other command.
         from epw_os.core.sec_module_authority import sec_command_definitions
+        # Etap F: the request tag is not a channel address, so the driver
+        # is the one of the CARD the tag names - the bus the module is on.
         self.command_manager.load_definitions(
-            sec_command_definitions(card_ids, driver_for_tag=self._driver_id_for_tag))
+            sec_command_definitions(card_ids, driver_for_tag=lambda tag: self._driver_id_for_card(str(tag).split(".")[-2])))
         if self.intrusion_manager is not None:
             # One module is the ordinary case; with several, the first is
             # the one an unqualified operator action goes to. A site with
