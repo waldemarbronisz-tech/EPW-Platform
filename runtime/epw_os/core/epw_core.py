@@ -99,6 +99,12 @@ class EPWCore:
         # be recorded to the audit trail (see historian.py's own
         # configure_retention()/_enforce_retention()).
         self.historian = Historian(self.event_bus, audit_logger=self.audit_logger)
+        # Etap G: the black box - every tag at a moment T, a ring buffer
+        # fed by the same tag_changed the Historian reads, dumped to a
+        # file by hand or on an alarm. Baseline taken in startup(), once
+        # the project's tags exist. See core/black_box.py.
+        from epw_os.core.black_box import BlackBox
+        self.black_box = BlackBox(self.event_bus, self.tag_manager, audit_logger=self.audit_logger)
         # switching_counters/service_notes are NOT constructed here like
         # the managers above - unlike them, their constructors read
         # persisted project data immediately, and self.project_manager
@@ -1094,6 +1100,7 @@ class EPWCore:
             archive_dir=_audit_retention.get("archive_dir") or None)
         self.historian.start()
         self.health_manager.update_subsystem("HISTORIAN", SubsystemState.RUNNING)
+        self.black_box.start()
         # Periodic background save only (GRANICE: "zapisuj okresowo oraz
         # przy zamykaniu programu", never on every state change) - the
         # manager itself has already been counting since it was
@@ -2217,6 +2224,7 @@ class EPWCore:
         self.health_manager.update_subsystem("LOGIC_RUNTIME", SubsystemState.STOPPING)
         
         # Flush Historian & Stop Drivers
+        self.black_box.stop()
         self.historian.stop()
         if self.switching_counters is not None:
             # stop() itself does a final flush_to_project() (GRANICE:

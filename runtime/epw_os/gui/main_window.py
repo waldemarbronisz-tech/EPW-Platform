@@ -42,8 +42,10 @@ class MainWindow(QMainWindow):
                  startup_issues=None, force_manager=None, forces_changed_signal=None,
                  operating_mode=None, internal_bits=None,
                  logic_engine=None, logic_reload_callback=None, project_reload_callback=None,
-                 controller_backup_core=None, connect_manager=None, energy_manager=None):
+                 controller_backup_core=None, connect_manager=None, energy_manager=None,
+                 black_box=None):
         super().__init__()
+        self.black_box = black_box                  # etap G: the synoptic's time slider reads it
         # EPWCore.reload_logic - the one operation that puts a NEW logic
         # program into the running scan (Project menu). A callback rather
         # than a core reference: this window deliberately holds only the
@@ -455,7 +457,8 @@ class MainWindow(QMainWindow):
                                           access_manager=self.access_manager,
                                           command_manager=self.command_manager,
                                           internal_bits=self.internal_bits,
-                                          intrusion_manager=self.intrusion_manager)
+                                          intrusion_manager=self.intrusion_manager,
+                                          black_box=self.black_box)
         _add_page("main_view", self.page_synoptic)
 
         # ALWAYS ON.

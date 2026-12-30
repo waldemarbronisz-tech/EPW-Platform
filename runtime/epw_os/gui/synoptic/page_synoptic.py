@@ -26,8 +26,11 @@ InternalBitGate (the bit's own panel level, audit, a forced bit
 refuses): TOGGLE flips it, PULSE sets it and clears it pulse_ms later.
 No confirmation popup - a push button IS the confirmation.
 """
+import time
+
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSlider, QVBoxLayout,
+                               QWidget)
 
 from epw_os.core.access_manager import AccessLevel
 from epw_os.core.logging import log
@@ -40,9 +43,11 @@ from epw_os.i18n import tr
 
 class PageSynoptic(QWidget):
     def __init__(self, tag_manager, project_manager=None, apparatus_registry=None, access_manager=None,
-                 command_manager=None, parent=None, internal_bits=None, intrusion_manager=None):
+                 command_manager=None, parent=None, internal_bits=None, intrusion_manager=None,
+                 black_box=None):
         super().__init__(parent)
         self.tag_manager = tag_manager
+        self.black_box = black_box                  # Etap G: the time slider reads the past from it
         self.intrusion_manager = intrusion_manager  # Etap E: the alarm buttons ask it, it asks CommandManager
         self.project_manager = project_manager
         self.apparatus_registry = apparatus_registry
@@ -80,6 +85,30 @@ class PageSynoptic(QWidget):
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.status_label)
 
+        # Etap G: the black box's time slider. Replay shows a past moment
+        # through the same widget and the same TagReader; every control
+        # is inactive until "Live". Hidden on a core without a box.
+        self.replay_row = QWidget(self)
+        replay_layout = QHBoxLayout(self.replay_row)
+        replay_layout.setContentsMargins(0, 0, 0, 0)
+        self.replay_button = QPushButton(tr("pages.synoptic.replay_button"))
+        self.replay_button.setCheckable(True)
+        self.replay_button.toggled.connect(self._toggle_replay)
+        replay_layout.addWidget(self.replay_button)
+        self.replay_slider = QSlider(Qt.Orientation.Horizontal)
+        self.replay_slider.setEnabled(False)
+        self.replay_slider.valueChanged.connect(self._on_replay_slider)
+        replay_layout.addWidget(self.replay_slider, stretch=1)
+        self.replay_time = QLabel("")
+        self.replay_time.setMinimumWidth(150)
+        replay_layout.addWidget(self.replay_time)
+        self.replay_dump_button = QPushButton(tr("pages.synoptic.replay_dump"))
+        self.replay_dump_button.clicked.connect(self.dump_black_box)
+        replay_layout.addWidget(self.replay_dump_button)
+        layout.addWidget(self.replay_row)
+        self.replay_row.setVisible(black_box is not None)
+        self._replay_start = 0.0
+
         self.screen = SynopticScreenWidget(self)
         self.screen.object_clicked.connect(self._on_object_clicked)
         layout.addWidget(self.screen, stretch=1)
@@ -103,6 +132,8 @@ class PageSynoptic(QWidget):
                 if isinstance(point, dict) and point.get("tag"):
                     analog_units[point["tag"]] = point.get("unit") or ""
         self._document = screens or {}
+        if self.replay_button.isChecked():
+            self.replay_button.setChecked(False)    # a new project is read live
         self.screen.set_sources(self.tag_manager, self.apparatus_registry, analog_units)
 
         entries = screen_list(self._document) if self._document else []
@@ -157,9 +188,87 @@ class PageSynoptic(QWidget):
             timer.stop()
         self.screen.shutdown()
 
+    # -- Etap G: replay ----------------------------------------------------------------
+
+    @property
+    def replaying(self) -> bool:
+        return self.screen.replaying
+
+    def _toggle_replay(self, checked: bool):
+        if not checked:
+            self.replay_slider.setEnabled(False)
+            self.replay_time.setText("")
+            self.replay_button.setText(tr("pages.synoptic.replay_button"))
+            self.screen.set_replay(None)
+            self._update_status(bool(self._document))
+            return
+        span = self.black_box.span() if self.black_box is not None else None
+        if span is None or span[1] - span[0] < 1.0:
+            self.replay_button.blockSignals(True)
+            self.replay_button.setChecked(False)
+            self.replay_button.blockSignals(False)
+            self.status_label.setText(tr("pages.synoptic.replay_empty"))
+            self.status_label.setVisible(True)
+            return
+        self._replay_start = span[0]
+        seconds = int(span[1] - span[0])
+        self.replay_slider.blockSignals(True)
+        self.replay_slider.setRange(0, seconds)
+        self.replay_slider.setValue(seconds)
+        self.replay_slider.blockSignals(False)
+        self.replay_slider.setEnabled(True)
+        self.replay_button.setText(tr("pages.synoptic.replay_live"))
+        self._on_replay_slider(seconds)
+
+    def show_moment(self, at: float):
+        """Replays the moment `at` (epoch seconds): the slider moves there
+        and the screen reads the black box's snapshot of it."""
+        if not self.replay_button.isChecked():
+            self.replay_button.setChecked(True)
+        if not self.replay_button.isChecked():
+            return
+        self.replay_slider.setValue(int(round(at - self._replay_start)))
+
+    def _on_replay_slider(self, value: int):
+        if not self.replay_button.isChecked() or self.black_box is None:
+            return
+        snapshot = self.black_box.state_at(self._replay_start + value)
+        if snapshot is None:
+            return
+        self.screen.set_replay(snapshot)
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(snapshot.at))
+        self.replay_time.setText(stamp)
+        self.status_label.setText(tr("pages.synoptic.replay_status", time=stamp))
+        self.status_label.setVisible(True)
+
+    def dump_black_box(self) -> str:
+        """Writes the box to a file (Operator). Returns the path, or ""."""
+        if self.black_box is None:
+            return ""
+        main_window = self.window()
+        access = self.access_manager or getattr(main_window, "access_manager", None)
+        if access is not None and not access.has_access(AccessLevel.OPERATOR):
+            deny = getattr(main_window, "deny_access", None)
+            if callable(deny):
+                deny(AccessLevel.OPERATOR, tr("pages.synoptic.replay_access_purpose"))
+            return ""
+        actor, _user_id, _level = self._who(access)
+        try:
+            path = self.black_box.dump(reason="panel", actor=actor)
+        except Exception as exc:  # noqa: BLE001 - the reason goes to the person, never a traceback
+            QMessageBox.warning(self, tr("pages.synoptic.replay_dumped_title"),
+                                tr("pages.synoptic.replay_dump_failed", reason=str(exc)))
+            return ""
+        events = self.black_box.status().get("events", 0)
+        QMessageBox.information(self, tr("pages.synoptic.replay_dumped_title"),
+                                tr("pages.synoptic.replay_dumped", events=events, path=path))
+        return path
+
     # -- commands ----------------------------------------------------------------------
 
     def _on_object_clicked(self, obj, presentation, global_pos):
+        if self.replaying:
+            return                                  # etap G: the past takes no commands
         if presentation is None or not presentation.commandable:
             return
         if presentation.action:

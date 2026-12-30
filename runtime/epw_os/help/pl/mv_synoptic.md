@@ -41,3 +41,23 @@ modułu) pokazuje powód; uzbrojenie przy otwartej linii pyta „uzbroić mimo
 to?” i wymienia linie. Nasadka świeci, gdy działanie obowiązuje (strefa
 uzbrojona dla „uzbrój”); blokada linii nie ma takiego odczytu, więc jej
 nasadka pozostaje ciemna.
+
+## Odtwarzanie (czarna skrzynka)
+
+Sterownik prowadzi **czarną skrzynkę**: stan każdego tagu w każdej
+chwili ostatniego okresu pracy (bufor kołowy na 100 000 zmian; gdy się
+zapełni, najstarsze zmiany znikają, a początek dostępnego czasu przesuwa
+się do przodu). Przycisk **Odtwarzanie** uruchamia suwak czasu: ekran
+rysuje stan z wybranej chwili dokładnie tak, jak rysował go wtedy — te
+same symbole, te same kolory, z tych samych wartości i jakości. Żółty
+pasek z czasem mówi, że to przeszłość. Na czas odtwarzania **przyciski
+i aparaty nie przyjmują poleceń** — kliknięcie nic nie robi, żadne
+żądanie nie wychodzi. **Na żywo** (ponowne naciśnięcie przycisku) wraca
+do bieżącego stanu.
+
+**Zrzut czarnej skrzynki** (Operator) zapisuje całą zawartość bufora do
+pliku JSON w katalogu `blackbox/` sterownika; sterownik robi to też sam,
+gdy pojawi się alarm, nie częściej niż raz na minutę, i zachowuje 20
+ostatnich plików. Plik odtwarza się tym samym mechanizmem co suwak, ale
+panel nie ma jeszcze otwierania pliku — to osobne zadanie. Czarna
+skrzynka tylko czyta: nie jest drogą do wyjść.

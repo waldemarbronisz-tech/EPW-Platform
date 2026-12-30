@@ -21,8 +21,8 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 | C — alarm: moduł rządzi | **zrobione** | `48dae33` | autorytet w module, żądania przez `CommandManager`, zero zapisu uzbrojenia i blokad w `runtime_state.json`, lista blokad i stan modułu widoczne stale, rozbieżność = alarm |
 | D — EPW Studio | **zrobione** (profile Connect prawdziwych urządzeń: BLOCKED — MISSING SOURCE) | `2b827d6` | „Konfiguracja zespołu urządzeń" z frontami na żywo i zakładkami ADA-16 / KARIS-8 / ADA-SEC, nastawy modułu, wartości z aparatów jako wyliczone, linie SEC, dwie magistrale, wykrywanie modułów z rozjazdem, gałęzie „Płyta CORE", „EPW Connect", „Energia" z podglądem na żywo, sześć nowych kontroli projektu, pomoc i tłumaczenia; dwa małe dodatki REST w runtime (`/core-board`, pole `front` w `/modules`) |
 | E — przyciski w synoptyce | **zrobione** | `7ef59b1` | przycisk synoptyki z działaniem alarmowym (uzbrój / uzbrój nocą / rozbrój / zablokuj / odblokuj / test start / test stop / wycisz) na strefie lub linii; kliknięcie = pytanie + żądanie przez `IntrusionManager.request_action()` → z `ADA-SEC` przez `CommandManager`; każda odmowa z powodem; edytor synoptyki i kontrola projektu w Studiu; słownik wspólny `shared/alarm_buttons.py` |
-| F — próba na symulatorze | **zrobione** | *(numer w następnym commicie)* | zapis żądań 400–402 jednym FC16 i odczyt odpowiedzi 403 w sterowniku Modbus; obraz i linie `ADA-SEC` jako tagi co obieg; `SecEmulator` w `tools/device_emulation.py`, `modbus_sim.py --emulate 3:ADA-SEC` z `contact` i `local`; pełna próba projekt → EPWCore → przycisk synoptyki → moduł → tagi, z odmowami modułu i restartem sterownika |
-| G — czarna skrzynka i odtwarzanie | nietknięte | — | stan w chwili T, bufor kołowy, suwak czasu na synoptyce |
+| F — próba na symulatorze | **zrobione** | `c20ab94` | zapis żądań 400–402 jednym FC16 i odczyt odpowiedzi 403 w sterowniku Modbus; obraz i linie `ADA-SEC` jako tagi co obieg; `SecEmulator` w `tools/device_emulation.py`, `modbus_sim.py --emulate 3:ADA-SEC` z `contact` i `local`; pełna próba projekt → EPWCore → przycisk synoptyki → moduł → tagi, z odmowami modułu i restartem sterownika |
+| G — czarna skrzynka i odtwarzanie | **zrobione** | *(numer w następnym commicie)* | `core/black_box.py`: linia bazowa + bufor kołowy 100 000 zmian z `tag_changed`, `state_at(T)` → `TagSnapshot` (jeden mechanizm), zrzut JSON atomowo (ręcznie, z API, sam przy alarmie), 20 plików; suwak czasu na synoptyce przez ten sam `TagReader`, sterowanie nieaktywne, żółty pasek; REST `/api/v1/blackbox`, `/state`, `/dump` |
 | H — widok frontów urządzeń | **runtime zrobiony, Studio czeka na D** | `8feecc0` + `bf9446a` | opis frontów w katalogu prosto z plików KiCada, jedna implementacja rysowania (`shared/front_view.py`), zakładka „Device network" zastąpiła Topologię w EPW OS. **Punkt 2 dokumentu — widok frontów w Studiu — robię w etapie D**, bo to ta sama strona |
 | H+ — diody świecą naprawdę (rozszerzenie, 2026-12-30) | **zrobione** (runtime; Studio w D) | `051618f` | kolor diody RGB ODCZYTANY z modułu (nowy blok OBRAZ DIOD 1300+, PROPOSED — NOT IMPLEMENTED), nigdy z reguły; kolor bez odczytu = „nie wiadomo"; front CORE z odczytu pinów i LP5012 z powrotem; TX/RX, 24V, zła polaryzacja jako stany wnioskowane i tak rysowane; opis frontów sprawdzony z renderami; gałąź sprzętowa scalona |
 
@@ -852,6 +852,150 @@ i ten test ją odrzucił).
   ustawiane ręcznie). Wystarcza na próbę, nie udaje modułu.
 - Zrzutów dla F nie ma: próba jest w logu testu, a ekrany są te same co
   w E (`docs/screenshots/stage_e/`).
+
+## Etap G — czarna skrzynka i odtwarzanie (2026-12-30, druga maszyna)
+
+Jeden mechanizm na „stan wszystkich tagów w chwili T”, trzy wyjścia z
+niego: suwak czasu na synoptyce, REST API i plik zrzutu.
+
+### Co powstało
+
+**`core/black_box.py`** — `BlackBox` na rdzeniu (`EPWCore.black_box`,
+start po historianie, stop przed nim):
+- przy starcie **linia bazowa**: wartość, jakość i znacznik czasu każdego
+  tagu, jaki `TagManager` wtedy trzyma; dalej każda zmiana z tego samego
+  zdarzenia `tag_changed`, które czyta historian — **bufor kołowy** na
+  100 000 zmian. Gdy się zapełni, najstarsze zmiany są składane do linii
+  bazowej, więc początek dostępnego czasu przesuwa się, a odpowiedź
+  zostaje dokładna dla każdej chwili wciąż w zakresie;
+- `state_at(T)` → `TagSnapshot`: obiekt z `get_tag()` / `get_value()` /
+  `list_tags()` jak `TagManager`, tylko do odczytu (nie ma `update_tag`,
+  nie ma `publish_*`). Chwila sprzed zakresu = linia bazowa, po zakresie
+  = stan najnowszy, nigdy wyjątek;
+- `Recording` to wspólna podstawa bufora i pliku: `dump()` zapisuje linię
+  bazową i zdarzenia jako jeden JSON (`EPW_BLACKBOX`, schemat 1) **atomowo**
+  (plik tymczasowy + `os.replace`), do `<repo>/blackbox/` (gitignore),
+  zachowując 20 ostatnich plików; `BlackBox.load(path)` daje `Recording`
+  z tym samym `state_at()`;
+- **alarm zrzuca sam**: `alarm_triggered` → zrzut w osobnym wątku, nie
+  częściej niż raz na 60 s (pominięte liczone w `status()`), nigdy nie
+  przerywa ścieżki alarmu; każdy zrzut to wpis `BLACKBOX_DUMP` w dzienniku
+  z osobą albo `SYSTEM`.
+
+**Synoptyka** (`gui/synoptic/page_synoptic.py`, `screen_widget.py`):
+- pasek „Odtwarzanie” pod wyborem ekranu: przycisk przełączany, suwak
+  co 1 s po zakresie czarnej skrzynki, czas, przycisk „Zrzut czarnej
+  skrzynki”; ukryty na rdzeniu bez skrzynki; pusty zakres = komunikat,
+  nie suwak;
+- w odtwarzaniu `SynopticScreenWidget.set_replay(snapshot)` podmienia
+  **źródło tego samego `TagReader`** — `present_object()` rysuje
+  przeszłość dokładnie tą drogą, którą rysuje teraźniejszość (te same
+  symbole, kolory, jakości), żadnej drugiej implementacji;
+- **sterowanie nieaktywne**: każda prezentacja ma `commandable = False`,
+  widget nie emituje kliknięcia, strona odrzuca je raz jeszcze na wejściu
+  `_on_object_clicked()`; żółty pasek „ODTWARZANIE <czas> - sterowanie
+  nieaktywne” rysowany nad wszystkim, w pikselach okna, więc żaden ekran
+  go nie zakryje; komunikat w pasku stanu;
+- „Na żywo” (to samo naciśnięcie) wraca do `TagManager`; przeładowanie
+  projektu także wychodzi z odtwarzania;
+- zrzut z panelu: Operator (`deny_access` poniżej), wpis do dziennika
+  z nazwą osoby, okno z liczbą zdarzeń i ścieżką.
+
+**REST** (`backend/blackbox_api.py`, zamontowany w `api.py`):
+`GET /api/v1/blackbox` (stan: zakres, zdarzenia, tagi, pliki),
+`GET /api/v1/blackbox/state?at=` (każdy tag w chwili `at`, bez `at` —
+najnowsza; **ten sam `TagSnapshot`, który rysuje suwak**),
+`POST /api/v1/blackbox/dump` (Operator, dziennik z nazwą). Czytelnik na
+odczytach jak wszędzie od etapu 4; test „każda trasa 401 bez logowania”
+objął trzy nowe trasy, a lista routerów, które muszą być zamontowane,
+dostała `blackbox_api.py`.
+
+**Teksty**: 10 kluczy `pages.synoptic.replay_*` pl/en, rozdział
+„Odtwarzanie (czarna skrzynka)” w pomocy `mv_synoptic.md` pl/en.
+`.gitignore`: `/blackbox/`, `runtime/blackbox/`.
+
+Format `projekt.epw` nietknięty (skrzynka to dane runtime, nie
+projektu), `shared/addressing.py` i `safety_kernel.py` nietknięte,
+żadnej nowej zależności. `CommandManager` nie ma tu nic do roboty, bo
+odtwarzanie **niczego nie wysyła** — i to jest test, nie deklaracja.
+
+### Czym udowodnione
+
+`runtime/epw_os/tests/test_black_box.py` (8 testów):
+- `test_state_at_gives_the_value_and_quality_a_tag_had_at_that_moment`
+  — przed pierwszą zmianą linia bazowa; w środku dokładnie wartość,
+  jakość BAD i znacznik tamtej zmiany; zmiana po T nie wchodzi, zmiana
+  dokładnie w T wchodzi; migawka nie ma `update_tag`; poza zakresem
+  przycięcie; po `stop()` nic nie przybywa.
+- `test_the_ring_buffer_folds_the_oldest_changes_into_the_baseline_and_stays_exact`
+  — pojemność 100, 255 zmian: w buforze ≤ 100, początek zakresu
+  przesunięty, a dla początku, środka i końca zakresu wartości obu tagów
+  zgadzają się co do zmiany.
+- `test_a_dump_is_one_atomic_json_file_that_loads_into_the_same_state`
+  — jeden plik, bez `.tmp`, nagłówek, linia bazowa i zdarzenia słowo
+  w słowo, wpis `BLACKBOX_DUMP` z nazwą; `load()` daje identyczne
+  `as_dict()` dla pięciu chwil; `keep_files = 2` usuwa najstarszy; obcy
+  plik odrzucony po nazwie formatu; zrzut bez nagrania = `RuntimeError`.
+- `test_an_alarm_dumps_the_box_by_itself_at_most_once_per_interval`
+  — alarm → plik `..._alarm_K1_OVERLOAD.json` i wpis `SYSTEM`; drugi
+  alarm po 10 s pominięty i policzony; po 61 s znowu zrzut, z wartością
+  tagu w pliku.
+- `test_the_slider_draws_the_past_through_the_same_reader_and_every_control_is_inactive`
+  — **dowód etapu**: strefa była UZBROJONA między 30. a 60. sekundą,
+  teraz jest ROZBROJONA; suwak na 45. sekundzie: nasadka UZBRÓJ
+  `PRESSED`/`live` (ten sam `present_object`), `commandable = False`,
+  pasek „ODTWARZANIE <czas> - sterowanie nieaktywne”, komunikat stanu;
+  kliknięcie myszą w przycisk i wywołanie `_on_object_clicked` wprost:
+  zero wpisów w dzienniku, strefa nadal ROZBROJONA, żadnego okna; krańce
+  suwaka = linia bazowa i teraźniejszość; „Na żywo”: `commandable`
+  z powrotem, kliknięcie uzbraja; zrzut z panelu jako „Jan Kowalski”,
+  User dostaje `deny_access(Operator, …)`.
+- `test_a_page_without_a_black_box_hides_the_slider_and_an_empty_box_says_so`.
+- `test_the_api_answers_with_the_same_snapshot_and_refuses_the_anonymous_and_the_unprivileged`
+  — 401 bez tokenu na trzech trasach; stan z `events`, `span`, katalogiem;
+  `state?at=` równe `black_box.state_at(at).as_dict()`; bez `at` najnowsza
+  chwila ze znacznikiem; zrzut z dziennikiem `API:Operator`; z tablicy tras:
+  `dump` zależy od `_require_operator`, odczyty od `_require_reader`;
+  rdzeń bez skrzynki = 404.
+- `test_the_texts_exist_in_both_languages_and_the_help_explains_the_replay`.
+
+Zrzuty (obejrzane): `docs/screenshots/stage_g/synoptic_live.png` (strefa
+rozbrojona, nasadka ROZBRÓJ świeci, pasek z przyciskiem „Odtwarzanie”)
+i `synoptic_replay.png` (suwak 5 minut wstecz: nasadka UZBRÓJ świeci, żółty
+pasek „ODTWARZANIE 2026-12-30 12:25:17 - sterowanie nieaktywne”, komunikat
+stanu, przycisk „Na żywo”).
+
+### Pełne zestawy po G (z korzenia repo, Python 3.12.10, przypięte wersje)
+
+| zestaw | wynik |
+|---|---|
+| `runtime/epw_os/tests` | 2041 passed, 334 skipped, 2 failed: `pty` i `comm_signals…error_accounting` (Windows, „Znane tło”); `safety_kernel…latch` tym razem przeszedł |
+| `runtime/gui_smoke` | 158 passed |
+| `shared` | 257 passed |
+| `studio/shell` (cały katalog) | 378 passed |
+| `studio/logic` | 2319 passed, 1 skipped |
+| Synoptic (TypeScript) | nietknięty w F i G — stan z E (lint czysty, 1466 testów, build czysty) |
+| `test_pinned_versions_are_what_is_installed.py` | 6 passed |
+
+### Zmienione istniejące testy i dlaczego
+
+- `test_stage4_accounts_web.py`: lista routerów, które muszą być
+  zamontowane, dostała `blackbox_api.py` — zaostrzenie, nie poluzowanie.
+
+### Czego nie zrobiłem w G i dlaczego
+
+- **Otwieranie pliku zrzutu w panelu.** `BlackBox.load()` odtwarza plik
+  tym samym mechanizmem (test), ale suwak synoptyki chodzi tylko po
+  buforze w pamięci. Plik jest do zabrania ze sterownika i analizy poza
+  nim; przeglądarka zrzutów (w panelu albo w Studiu) to osobne zadanie.
+- **Panel przeglądarkowy** (etap 4) nie ma suwaka — nie rysuje ekranów
+  synoptycznych; API daje mu wszystko, czego by potrzebował.
+- Rozdzielczość suwaka to 1 s (zakres w sekundach); `state_at()` przyjmuje
+  dowolny czas, więc drobniejszy suwak to zmiana jednej linii.
+- Pojemność (100 000 zmian), odstęp zrzutów (60 s) i liczba plików (20)
+  to stałe w `black_box.py`, nie nastawy projektu — format `projekt.epw`
+  nie rósł bez potrzeby. Jeśli mają być nastawami, to w sekcji `core`.
+- Nic na sprzęcie.
 
 ## Środowisko
 

@@ -845,7 +845,9 @@ if os.path.isdir(_WEB_DIR):
 from epw_os.backend.connect_api import router as _connect_router  # noqa: E402
 from epw_os.backend.modules_api import router as _modules_router  # noqa: E402
 from epw_os.backend.core_board_api import router as _core_board_router  # noqa: E402
+from epw_os.backend.blackbox_api import router as _blackbox_router  # noqa: E402
 
 app.include_router(_connect_router)
 app.include_router(_modules_router)
 app.include_router(_core_board_router)
+app.include_router(_blackbox_router)
