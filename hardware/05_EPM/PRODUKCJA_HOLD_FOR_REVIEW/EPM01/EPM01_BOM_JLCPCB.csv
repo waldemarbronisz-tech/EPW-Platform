@@ -2,15 +2,15 @@ Comment,Designator,Footprint,LCSC Part #,Producent,Uwagi
 10nF 50V X7R 0603,C1404,C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 47uF 50V 105 C SMD 6.3x7.7,"C201,C1401",CP_Elec_6.3x7.7,,dowolny,dobrać w koszyku po typie i obudowie
 4.7uF 100V X7R 1210,"C202,C203,C1402",C_1210_3225Metric,,dowolny,dobrać w koszyku po typie i obudowie
-100nF 100V X7R 0603,"C204,C211,C303,C405,C406,C408,C506,C508,C601,C602,C603,C604,C605,C606,C701,C703,C705,C707,C801,C803,C805,C807,C901,C903,C905,C907,C1001,C1003,C1005,C1007,C1251,C1252,C1320,C1321,C1322,C1323,C1324,C1325,C1326,C1327,C1351,C1352,C1353,C1354,C1403,C1411,C1412,C1413,C1414,C1501,C1502,C1503,C1505,C1506,C1507",C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+100nF 100V X7R 0603,"C204,C211,C303,C405,C406,C408,C506,C508,C601,C602,C603,C604,C605,C606,C701,C703,C705,C707,C801,C803,C805,C807,C901,C903,C905,C907,C1002,C1251,C1252,C1320,C1321,C1322,C1323,C1324,C1325,C1326,C1327,C1328,C1351,C1352,C1353,C1403,C1411,C1412,C1413,C1414,C1501,C1502,C1503,C1505,C1506,C1507",C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 47uF 10V X7R 1210,"C205,C206",C_1210_3225Metric,,dowolny,dobrać w koszyku po typie i obudowie
 4.7nF 50V X7R 0603,C207,C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 47pF 50V C0G 0603,C208,C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 1uF 50V X7R 0805,"C209,C403,C503",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
-10uF 16V X7R 0805,"C210,C302,C401,C402,C404,C501,C502,C504,C505,C702,C802,C902,C1002,C1504",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
+10uF 16V X7R 0805,"C210,C302,C401,C402,C404,C501,C502,C504,C505,C702,C802,C902,C1001,C1504",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
 22uF 16V X7R 1210,C301,C_1210_3225Metric,,dowolny,dobrać w koszyku po typie i obudowie
-4.7uF 16V X7R 0805,"C704,C706,C708,C804,C806,C808,C904,C906,C908,C1004,C1006,C1008,C1301,C1302,C1303,C1311,C1312,C1313",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
-22nF 25V C0G 0603,"C712,C713,C722,C723,C732,C733,C812,C813,C822,C823,C832,C833,C912,C913,C922,C923,C932,C933,C1012,C1013,C1022,C1023,C1032,C1033,C1107,C1117,C1127,C1147,C1157,C1167,C1177,C1187,C1197,C1207,C1227,C1237,C1247,C1257",C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+4.7uF 16V X7R 0805,"C704,C706,C708,C804,C806,C808,C904,C906,C908,C1301,C1302,C1303,C1311,C1312,C1313,C1314,C1315",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
+22nF 25V C0G 0603,"C712,C713,C722,C723,C732,C733,C812,C813,C822,C823,C832,C833,C912,C913,C922,C923,C932,C933,C1107,C1117,C1127,C1147,C1157,C1167,C1177,C1187,C1197,C1207,C1227,C1237,C1247,C1257",C_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 SMCJ30CA,D1401,D_SMC,,Littelfuse / dowolny,dobrać w koszyku po typie i obudowie
 SK510C (100V / 5A SMC),D1402,D_SMC,,dowolny,dobrać w koszyku po typie i obudowie
 SMF30A,"D1403,D1404,D1405",D_SOD-123F,,Littelfuse / dowolny,dobrać w koszyku po typie i obudowie
@@ -20,18 +20,19 @@ B360A-13-F,D203,D_SMA,,Diodes Inc.,dobrać w koszyku po typie i obudowie
 LED 0603 green Vf max 2.2V,D204,LED_0603_1608Metric,,dowolny,"zielona o napięciu maks. 2,2 V, nie 3 V"
 BAV21WS-7-F,D205,D_SOD-323,,dowolny,dobrać w koszyku po typie i obudowie
 NUP3105LT1G,D401,SOT-23,C133092,onsemi,
-BAT54WS,"D701,D801,D901,D1001",D_SOD-323,,dowolny,dobrać w koszyku po typie i obudowie
-SMF5.0CA,"D710,D720,D730,D810,D820,D830,D910,D920,D930,D1010,D1020,D1030",D_SOD-123F,,Littelfuse / zamiennik,dobrać w koszyku po typie i obudowie
-BAV99,"D711,D712,D721,D722,D731,D732,D811,D812,D821,D822,D831,D832,D911,D912,D921,D922,D931,D932,D1011,D1012,D1021,D1022,D1031,D1032,D1107,D1117,D1127,D1147,D1157,D1167,D1177,D1187,D1197,D1207,D1227,D1237,D1247,D1257",SOT-23,,Nexperia / dowolny,dobrać w koszyku po typie i obudowie
+BAT54WS,"D701,D801,D901,D1001,D1002",D_SOD-323,,dowolny,dobrać w koszyku po typie i obudowie
+SMF5.0CA,"D710,D720,D730,D810,D820,D830,D910,D920,D930",D_SOD-123F,,Littelfuse / zamiennik,dobrać w koszyku po typie i obudowie
+BAV99,"D711,D712,D721,D722,D731,D732,D811,D812,D821,D822,D831,D832,D911,D912,D921,D922,D931,D932,D1107,D1117,D1127,D1147,D1157,D1167,D1177,D1187,D1197,D1207,D1227,D1237,D1247,D1257",SOT-23,,Nexperia / dowolny,dobrać w koszyku po typie i obudowie
 0452001.MRL (NANO2 zwłoczny 1A),F201,Fuse_Littelfuse-NANO2-451_453,,Littelfuse,dobrać w koszyku po typie i obudowie
 1206L005/60WR,F401,Fuse_1206_3216Metric,C315892,Littelfuse,
 200528-0200,"J301,J302",Molex_200528-0200_1x20-1MP_P1.00mm_Horizontal,,Molex,dobrać w koszyku po typie i obudowie
 XAL6060-822MEC,L201,L_Coilcraft_XAL6060-XXX,,Coilcraft / zamiennik,dobrać w koszyku po typie i obudowie
+BSS138,"Q1001,Q1002",SOT-23,,onsemi / dowolny,dobrać w koszyku po typie i obudowie
 ERJP08F8203V,"R1101,R1102,R1103,R1104,R1105,R1106,R1111,R1112,R1113,R1114,R1115,R1116,R1121,R1122,R1123,R1124,R1125,R1126,R1136,R1137,R1138,R1139,R1181,R1182,R1183,R1184,R1185,R1186,R1191,R1192,R1193,R1194,R1195,R1196,R1201,R1202,R1203,R1204,R1205,R1206,R1216,R1217,R1218,R1219",R_1206_3216Metric,,Panasonic,dobrać w koszyku po typie i obudowie
 ERJP08F2053V,"R1131,R1132,R1133,R1134,R1135,R1211,R1212,R1213,R1214,R1215",R_1206_3216Metric,,Panasonic,dobrać w koszyku po typie i obudowie
-150k 0.1W 1% 0603,"R1301,R1302,R1303,R1311,R1312,R1313,R1421,R1422,R1423,R1424,R1501",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
-1k 0.1W 1% 0603,"R1331,R1332,R1333,R1341,R1342,R1343,R1508",R_0603_1608Metric,C21190,dowolny,
-47k 0.1W 1% 0603,"R1351,R1352,R1353,R1354",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+150k 0.1W 1% 0603,"R1301,R1302,R1303,R1311,R1312,R1313,R1314,R1315,R1421,R1422,R1423,R1424,R1501",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1k 0.1W 1% 0603,"R1331,R1332,R1333,R1341,R1342,R1343,R1344,R1345,R1508",R_0603_1608Metric,C21190,dowolny,
+47k 0.1W 1% 0603,"R1351,R1352,R1353",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 430R 0.1W 1% 0603,R1401,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 300R 0.1W 1% 0603,R1402,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 22k 0.1W 1% 0603,"R1411,R1412,R1413",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
@@ -45,20 +46,20 @@ ERJP08F2053V,"R1131,R1132,R1133,R1134,R1135,R1211,R1212,R1213,R1214,R1215",R_120
 54.9k 0.1W 1% 0603,R207,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 10.2k 0.1W 1% 0603,R208,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 1.5k 0.1W 1% 0603,R210,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
-33R 0.1W 1% 0603,"R301,R302,R303,R304,R601,R1251,R1252,R1253,R1254",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
-10k 0.1W 1% 0603,"R311,R312,R313,R317,R402,R403,R404,R406,R602,R603,R604,R605,R606,R607,R1255,R1321,R1322,R1323,R1361,R1362,R1363,R1403,R1404,R1405,R1431,R1432,R1433,R1434,R1502,R1504,R1505,R1506,R1507",R_0603_1608Metric,C25804,dowolny,
-4.7k 0.1W 1% 0603,"R314,R315,R321,R322,R323,R324",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+33R 0.1W 1% 0603,"R301,R302,R303,R304,R601,R1251,R1252,R1253",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+10k 0.1W 1% 0603,"R311,R312,R313,R317,R318,R319,R402,R403,R404,R406,R602,R603,R604,R605,R606,R1001,R1002,R1255,R1321,R1322,R1323,R1324,R1325,R1361,R1362,R1363,R1364,R1365,R1366,R1403,R1404,R1405,R1431,R1432,R1433,R1434,R1502,R1504,R1505,R1506,R1507",R_0603_1608Metric,C25804,dowolny,
+4.7k 0.1W 1% 0603,"R314,R315,R321,R322,R323",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 24.3k 0.1W 1% 0603,R316,R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 270R 0.25W 1% 1206,R401,R_1206_3216Metric,,dowolny,dobrać w koszyku po typie i obudowie
 100R 2W 1% 2512,R405,R_2512_6332Metric,,dowolny,dobrać w koszyku po typie i obudowie
-5.1R 1% 50 ppm 1W 2512,"R710,R711,R720,R721,R730,R731,R810,R811,R820,R821,R830,R831,R910,R911,R920,R921,R930,R931,R1010,R1011,R1020,R1021,R1030,R1031",R_2512_6332Metric,,dowolny,dobrać w koszyku po typie i obudowie
-100R 0.25W 1% 1206,"R712,R713,R722,R723,R732,R733,R812,R813,R822,R823,R832,R833,R912,R913,R922,R923,R932,R933,R1012,R1013,R1022,R1023,R1032,R1033",R_1206_3216Metric,,dowolny,dobrać w koszyku po typie i obudowie
-1k 0.1% 25 ppm 0603,"R714,R715,R724,R725,R734,R735,R814,R815,R824,R825,R834,R835,R914,R915,R924,R925,R934,R935,R1014,R1015,R1024,R1025,R1034,R1035,R1109,R1119,R1129,R1149,R1159,R1169,R1179,R1189,R1199,R1209,R1229,R1239,R1249,R1259",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
+5.1R 1% 50 ppm 1W 2512,"R710,R711,R720,R721,R730,R731,R810,R811,R820,R821,R830,R831,R910,R911,R920,R921,R930,R931",R_2512_6332Metric,,dowolny,dobrać w koszyku po typie i obudowie
+100R 0.25W 1% 1206,"R712,R713,R722,R723,R732,R733,R812,R813,R822,R823,R832,R833,R912,R913,R922,R923,R932,R933",R_1206_3216Metric,,dowolny,dobrać w koszyku po typie i obudowie
+1k 0.1% 25 ppm 0603,"R714,R715,R724,R725,R734,R735,R814,R815,R824,R825,R834,R835,R914,R915,R924,R925,R934,R935,R1109,R1119,R1129,R1149,R1159,R1169,R1179,R1189,R1199,R1209,R1229,R1239,R1249,R1259",R_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie
 4x100k 0603x4,"RN1501,RN1502,RN1503,RN1504",R_Array_Convex_4x0603,,dowolny,dobrać w koszyku po typie i obudowie
 74LVC08APW,U1251,TSSOP-14_4.4x5mm_P0.65mm,,Nexperia / TI,dobrać w koszyku po typie i obudowie
 74HC14PW,"U1301,U1309",TSSOP-14_4.4x5mm_P0.65mm,,Nexperia / TI,dobrać w koszyku po typie i obudowie
 74HC03PW,"U1302,U1303,U1304",TSSOP-14_4.4x5mm_P0.65mm,,Nexperia / TI,dobrać w koszyku po typie i obudowie
-74HC00PW,"U1307,U1308,U1310",TSSOP-14_4.4x5mm_P0.65mm,,Nexperia / TI,dobrać w koszyku po typie i obudowie
+74HC00PW,"U1307,U1308,U1310,U1311",TSSOP-14_4.4x5mm_P0.65mm,,Nexperia / TI,dobrać w koszyku po typie i obudowie
 TPS4H160BQPWPRQ1,U1401,HTSSOP-28-1EP_4.4x9.7mm_P0.65mm_EP2.85x5.4mm_ThermalVias,C471053,Texas Instruments,
 ADS7828E/2K5,U1501,TSSOP-16_4.4x5mm_P0.65mm,,Texas Instruments,dobrać w koszyku po typie i obudowie
 TCA9539PWR,U1502,TSSOP-24_4.4x7.8mm_P0.65mm,,Texas Instruments,dobrać w koszyku po typie i obudowie
@@ -69,6 +70,7 @@ TPS2553DBVR,U301,SOT-23-6,,Texas Instruments,dobrać w koszyku po typie i obudow
 ISO7731FDWR,U401,SOIC-16W_7.5x10.3mm_P1.27mm,C2865127,Texas Instruments,
 THVD2410DR,U403,SOIC-8_3.9x4.9mm_P1.27mm,,Texas Instruments,dobrać w koszyku po typie i obudowie
 MAX809STRG,U502,SOT-23,,onsemi / Diodes (APX809),dobrać w koszyku po typie i obudowie
-ISO7760DWR,"U601,U602,U603",SOIC-16W_7.5x10.3mm_P1.27mm,,Texas Instruments,dobrać w koszyku po typie i obudowie
-ADE9000ACPZ,"U701,U801,U901,U1001",LFCSP-40-1EP_6x6mm_P0.5mm_EP4.65x4.65mm_ThermalVias,,Analog Devices,dobrać w koszyku po typie i obudowie
+ISO7760DWR,"U601,U602",SOIC-16W_7.5x10.3mm_P1.27mm,,Texas Instruments,dobrać w koszyku po typie i obudowie
+ISO7762FDWR,U603,SOIC-16W_7.5x10.3mm_P1.27mm,C5216457,Texas Instruments,
+ADE9000ACPZ,"U701,U801,U901",LFCSP-40-1EP_6x6mm_P0.5mm_EP4.65x4.65mm_ThermalVias,,Analog Devices,dobrać w koszyku po typie i obudowie
 OT2EL4C4JI-111OLP-24.576M,Y1251,Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,,YXC,dobrać w koszyku po typie i obudowie

@@ -1,6 +1,8 @@
 Elementy lutowane ręcznie (przewlekane):
 C507  1 nF Y1 250 V AC, dyskowy, raster 10 mm
 J401  listwa kołkowa 1x2 2,54 mm + zworka
+K1001  G5NB-1A4-E DC5
+K1002  G5NB-1A4-E DC5
 PS401  F0505S-1WR3
 PS501  F0505S-1WR3
 X201  MKDS 1,5/9-5,08

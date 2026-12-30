@@ -1,5 +1,5 @@
 ** Drc report for FRONT05.kicad_pcb **
-** Created on 2026-12-29T17:18:43+0100 **
+** Created on 2026-12-30T11:45:38+0100 **
 
 ** Found 9 DRC violations **
 [silk_overlap]: Silkscreen overlap
@@ -12,27 +12,27 @@
     @(87.2000 mm, 16.3000 mm): PCB text '3V3' on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
-    @(87.0127 mm, 11.7275 mm): Segment of R207 on F.Silkscreen
     @(87.2000 mm, 11.7000 mm): PCB text '5V' on F.Silkscreen
+    @(86.7627 mm, 11.7275 mm): Segment of R207 on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
     @(41.9750 mm, 24.6900 mm): Polygon of U601 on B.Silkscreen
-    @(32.0000 mm, 24.0000 mm): PCB text 'FRONT05 rev. C 2026-12' on B.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(87.2000 mm, 20.9000 mm): PCB text '0V' on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(87.2000 mm, 11.7000 mm): PCB text '5V' on F.Silkscreen
+    @(32.0000 mm, 24.0000 mm): PCB text 'FRONT05 rev. D 2026-12' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(87.2000 mm, 16.3000 mm): PCB text '3V3' on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(144.7000 mm, 26.1000 mm): PCB text '4' on F.Silkscreen
+    @(87.2000 mm, 11.7000 mm): PCB text '5V' on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(136.7000 mm, 26.1000 mm): PCB text '3' on F.Silkscreen
+    @(87.2000 mm, 20.9000 mm): PCB text '0V' on F.Silkscreen
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(91.6000 mm, 29.3000 mm): Track [+3V3] on F.Cu, length 0.1000 mm
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(87.8000 mm, 11.8000 mm): Track [E_RST] on B.Cu, length 0.1000 mm
 
 ** Found 0 unconnected pads **
 

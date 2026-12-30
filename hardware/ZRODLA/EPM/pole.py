@@ -1,6 +1,6 @@
 """Bilans miejsca: suma obrysów montażowych (courtyard) z netlisty wobec wolnej powierzchni płytek D9MG."""
 import re, os
-W = "/home/claude/work/revp"
+W = "/home/claude/work/revq"
 
 
 def wym(fp):

@@ -1,4 +1,4 @@
-# EPW CORE01 rev. E i płytka frontowa FRONT01 rev. B.2
+# EPW CORE01 rev. E i płytka frontowa FRONT01 rev. B.3
 
 Stan na 29.12.2026. **Status: schematy i obie płytki ze ścieżkami gotowe do przymiarki. Zamawiać dopiero po liście „Przed zamówieniem".** Nic nie było zbudowane ani zmierzone. Zastępuje rev. D.
 
@@ -107,7 +107,7 @@ Osobny recenzent, własny kod, jedno przejście. **Zero błędów krytycznych, c
 | Linie diod szły z GPIO wprost na taśmę | R816-R821, 330 Ω |
 | Obce 24 V na X901-2 niszczyło transoptor | R905 i R908 po 2,7 kΩ |
 | D204 za słaba na udar | BAV21WS, 200 V |
-| Obrót diod RGB (61-238) | **porównać ścięty róg z kartą przed zamówieniem** |
+| Diody RGB 19-337 (1,6 x 1,6 mm) | **kreska na nadruku = strona katod, porównać z kartą przed zamówieniem** |
 
 Po poprawkach obie płytki trasowano od nowa. Recenzent tej wersji nie oglądał: sprawdziły ją kontrole automatyczne i DRC.
 
@@ -123,3 +123,5 @@ Po poprawkach obie płytki trasowano od nowa. Recenzent tej wersji nie oglądał
 - Ponad 80 oznaczeń na CORE01 nie zmieściło się na płytce, są na rysunku montażowym.
 - Odstęp cewka-styk K701 wynosi 2,40 mm (zasada 2,5 mm): dopuszczone, tylko obwody SELV.
 - Obudowa wymaga otworów na powietrze.
+
+**Zmiana 30.12:** diody RGB na froncie 1,6 x 1,6 mm zamiast 5 x 5 mm (Everlight 19-337). Jasność ustawia bezpośrednio EPW OS (sterownik RGB i PWM na wyjściach Raspberry Pi). Diody zasilane wprost (24 V, zła polaryzacja) nie mają regulacji.

@@ -536,7 +536,7 @@ def main():
 def drc():
     b = pcbnew.LoadBoard(PCB)
     fill(b)
-    out = os.path.join(checks.WORK if hasattr(checks, "WORK") else "/home/claude/work/revp", "r", "SEC01-drc.rpt")
+    out = os.path.join(checks.WORK if hasattr(checks, "WORK") else "/home/claude/work/revq", "r", "SEC01-drc.rpt")
     pcbnew.WriteDRCReport(b, out, pcbnew.EDA_UNITS_MILLIMETRES, True)
     n = {}
     for m in re.findall(r"^\[(\w+)\]", open(out, encoding="utf-8").read(), re.M):

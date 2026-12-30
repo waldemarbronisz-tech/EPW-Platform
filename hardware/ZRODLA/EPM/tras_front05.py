@@ -18,4 +18,4 @@ if __name__ == "__main__":
     n = sorted(q for q in P.nets if len(P.nets[q]) > 1)
     b.SetCopperLayerCount(6)
     w, zle = trasuj(b, W, H, [F, pcbnew.In2_Cu, pcbnew.In3_Cu, B], [("ekran", [EK], [OBR], {}), ("front", [q for q in n if q != EK], [OBR], {"GND": [OBR], "+3V3": [OBR]})], szer, odst, iters=int(os.environ.get("IT", "120")))
-    json.dump(w, open("front05_revC_trasy.json", "w")); print("odcinków:", len(w), "kłopoty:", zle)
+    json.dump(w, open("front05_revD_trasy.json", "w")); print("odcinków:", len(w), "kłopoty:", zle)

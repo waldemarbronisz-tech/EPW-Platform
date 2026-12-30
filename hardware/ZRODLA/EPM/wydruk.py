@@ -5,7 +5,7 @@ import subprocess
 import cairosvg
 import pcbnew
 
-W = "/home/claude/work/revp/"
+W = "/home/claude/work/revq/"
 
 
 def warstwy(prj, lay, etyk=False):

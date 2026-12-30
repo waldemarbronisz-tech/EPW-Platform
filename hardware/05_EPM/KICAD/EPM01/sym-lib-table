@@ -12,5 +12,7 @@
   (lib (name "Memory_EEPROM")(type "KiCad")(uri "${KIPRJMOD}/lib/Memory_EEPROM.kicad_sym")(options "")(descr "kopia w projekcie"))
   (lib (name "Regulator_Linear")(type "KiCad")(uri "${KIPRJMOD}/lib/Regulator_Linear.kicad_sym")(options "")(descr "kopia w projekcie"))
   (lib (name "Regulator_Switching")(type "KiCad")(uri "${KIPRJMOD}/lib/Regulator_Switching.kicad_sym")(options "")(descr "kopia w projekcie"))
+  (lib (name "Relay")(type "KiCad")(uri "${KIPRJMOD}/lib/Relay.kicad_sym")(options "")(descr "kopia w projekcie"))
+  (lib (name "Transistor_FET")(type "KiCad")(uri "${KIPRJMOD}/lib/Transistor_FET.kicad_sym")(options "")(descr "kopia w projekcie"))
   (lib (name "power")(type "KiCad")(uri "${KIPRJMOD}/lib/power.kicad_sym")(options "")(descr "kopia w projekcie"))
 )

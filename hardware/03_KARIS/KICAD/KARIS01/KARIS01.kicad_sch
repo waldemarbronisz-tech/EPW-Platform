@@ -290,7 +290,7 @@
   (text "3. PS501: nóżki 1, 2, 5, 7 porównać z kupioną sztuką." (at 209.00 174.87 0)
     (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid 55de5a3c-ae8f-456e-8a35-d864efee5c90)
   )
-  (text "4. Dioda RGB 61-238: ścięty róg porównać z kartą katalogową." (at 209.00 178.81 0)
+  (text "4. Dioda RGB 19-337: kreska to strona katod, porównać z kartą." (at 209.00 178.81 0)
     (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid ba9dbaaa-d09d-43de-b8bf-830f0f6cf22b)
   )
   (text "5. Piny STM32 wczytać do CubeMX, uruchomić ERC w programie KiCad." (at 209.00 182.75 0)

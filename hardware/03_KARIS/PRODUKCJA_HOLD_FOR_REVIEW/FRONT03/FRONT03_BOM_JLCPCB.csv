@@ -1,7 +1,7 @@
 Comment,Designator,Footprint,LCSC Part #,Producent,Uwagi
 1uF 50V X7R 0805,"C201,C202,C203",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
 10uF 16V X7R 0805,"C205,C207,C208",C_0805_2012Metric,,dowolny,dobrać w koszyku po typie i obudowie
-61-238/RSGCBKC-B02/ET,"D201,D202,D203,D204,D205,D206,D207,D208,D209,D210,D211,D212",LED_RGB_61-238,C111658,Everlight,
+19-337/R6GHBHC-A01/2T,"D201,D202,D203,D204,D205,D206,D207,D208,D209,D210,D211,D212",LED_RGB_Everlight_19-337,C264519,Everlight,
 LED 0603 red,"D221,D237",LED_0603_1608Metric,C2286,dowolny,
 LED 0603 green Vf max 2.2V,"D233,D234,D236",LED_0603_1608Metric,,dowolny,"zielona o napięciu maks. 2,2 V, nie 3 V"
 LED 0603 yellow,D235,LED_0603_1608Metric,,dowolny,dobrać w koszyku po typie i obudowie

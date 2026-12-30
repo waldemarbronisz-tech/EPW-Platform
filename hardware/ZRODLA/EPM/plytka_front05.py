@@ -42,7 +42,7 @@ def opisy(b):
         x, y = pos(q); txt(s, x + 5.6, y, 1.3)
     for i, s in enumerate(("5V", "3V3", "0V")):
         x, y = pos("TP20%d" % (i + 1)); txt(s, x, y + 1.7, 0.8)
-    txt("LAN", pl.X(140.0), 41.5, 1.4); txt("microSD", pl.X(111.0), 3.2, 1.2); txt("FRONT05 rev. C 2026-12", 32.0, 24.0, 1.2, 0, pcbnew.B_SilkS)
+    txt("LAN", pl.X(140.0), 41.5, 1.4); txt("microSD", pl.X(111.0), 3.2, 1.2); txt("FRONT05 rev. D 2026-12", 32.0, 24.0, 1.2, 0, pcbnew.B_SilkS)
     for f in b.GetFootprints():
         if f.GetReference() in sc: f.SetPath(pcbnew.KIID_PATH(sc[f.GetReference()]))
         fab = pcbnew.B_Fab if f.IsFlipped() else pcbnew.F_Fab; f.Reference().SetLayer(fab); f.Value().SetLayer(fab)
@@ -57,7 +57,7 @@ def main():
     b = pcbnew.LoadBoard(PCB)
     for x in list(b.GetTracks()) + list(b.Zones()) + [q for q in b.GetDrawings() if q.GetLayer() != pcbnew.Edge_Cuts] + [f for f in b.GetFootprints() if f.GetReference()[:3] == "FID"]:
         b.Delete(x)
-    b.SetCopperLayerCount(6); sk.tory(b, [q for q in json.load(open("front05_revC_trasy.json"))]); sk.poszerz(b, LY, lambda n: MOC.get(K(n)), odst)
+    b.SetCopperLayerCount(6); sk.tory(b, [q for q in json.load(open("front05_revD_trasy.json"))]); sk.poszerz(b, LY, lambda n: MOC.get(K(n)), odst)
     ek = unary_union([e[2] for e in sk.miedz(b, LY, False) if e[1] == EK]).buffer(2.02)
     o = box(0.9, 0.5, W - 0.9, H - 0.5).difference(ek)
     for ly in (F, I1, I2, I3, B): sk.strefa(b, "GND", ly, o, name="GND")

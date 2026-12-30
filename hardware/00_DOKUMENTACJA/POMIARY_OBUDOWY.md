@@ -12,6 +12,6 @@ Kup **D9MG i D6MG z pokrywami**. Najszybciej: wydruk 1:1 z katalogu `PRODUKCJA_H
 | 6 | Ścianki między polami zacisków: szerokość | do 7,08 mm, inaczej spiłować |
 | 7 | Osłona zacisków: śruba od krawędzi, wysokość nad płytką | 7,3 i 19,4 mm |
 | 8 | CORE: J802 do ścianki, wtyki J301, J303 i USB Raspberry Pi pod osłoną | ok. 6,5 mm na taśmę |
-| 9 | Kupione części: F0505S, G6K, dioda RGB 61-238, wentylator | zgodność nóżek z kartą |
+| 9 | Kupione części: F0505S, G6K, dioda RGB 19-337, przekaźnik G5NB-1A4-E, wentylator | zgodność nóżek z kartą |
 
 Wyniki wpisz obok i podeślij: na ich podstawie płytki dostaną ostatnią poprawkę i dopiero wtedy idą do zamówienia.

@@ -1,7 +1,8 @@
 """Netlisty obu płytek i przypisanie sieci do stref izolacji (dla rozmieszczania i prowadzenia ścieżek)."""
 import re
 
-W = "/home/claude/work/revp"
+import os
+W = os.environ.get("EPW_W", "/home/claude/work/revq")
 
 
 class Plyta:
@@ -38,6 +39,8 @@ class Plyta:
             for st, n in (("M", self.of("U501", 2)), ("L", self.of("U202", 2)), ("R", self.of("U401", 9))):
                 for q in obszar(n, hv):
                     self.st[q] = st
+            for q in self.nets:                       # styki wyłączające: do 250 V AC, każdy osobno
+                if re.fullmatch(r"K[12][AB]", q.split("/")[-1]): self.st[q] = q.split("/")[-1]
             for r in sorted(hv):                      # węzły dzielników: HV przy zacisku, HV2 dalej niż połowa napięcia, N przewód neutralny
                 k = int(r[1:]) % 10; n_ = int(r[1:]) // 10 in (113, 121)
                 self.st[self.of(r, 1)] = ("N" if k <= 5 else "HV2") if n_ else ("HV" if k <= 4 else "HV2")

@@ -32,3 +32,93 @@
 (rule "izolacja NEUTRALNY-HV230"
   (condition "A.NetClass == 'NEUTRALNY' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'HV230' && B.NetName != '' && B.NetName != 'unconnected-*'")
   (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1A-Default"
+  (condition "A.NetClass == 'STYK1A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1A-POMIAR"
+  (condition "A.NetClass == 'STYK1A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1A-MAGISTRALA"
+  (condition "A.NetClass == 'STYK1A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'MAGISTRALA' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1A-HV230"
+  (condition "A.NetClass == 'STYK1A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'HV230' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1A-DZIELNIK"
+  (condition "A.NetClass == 'STYK1A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'DZIELNIK' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1A-NEUTRALNY"
+  (condition "A.NetClass == 'STYK1A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'NEUTRALNY' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1B-Default"
+  (condition "A.NetClass == 'STYK1B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1B-POMIAR"
+  (condition "A.NetClass == 'STYK1B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1B-MAGISTRALA"
+  (condition "A.NetClass == 'STYK1B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'MAGISTRALA' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1B-HV230"
+  (condition "A.NetClass == 'STYK1B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'HV230' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1B-DZIELNIK"
+  (condition "A.NetClass == 'STYK1B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'DZIELNIK' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1B-NEUTRALNY"
+  (condition "A.NetClass == 'STYK1B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'NEUTRALNY' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK1B-STYK1A"
+  (condition "A.NetClass == 'STYK1B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'STYK1A' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 3.00mm)))
+(rule "izolacja STYK2A-Default"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2A-POMIAR"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2A-MAGISTRALA"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'MAGISTRALA' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2A-HV230"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'HV230' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2A-DZIELNIK"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'DZIELNIK' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2A-NEUTRALNY"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'NEUTRALNY' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2A-STYK1A"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'STYK1A' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2A-STYK1B"
+  (condition "A.NetClass == 'STYK2A' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'STYK1B' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-Default"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'Default' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-POMIAR"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'POMIAR' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-MAGISTRALA"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'MAGISTRALA' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-HV230"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'HV230' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-DZIELNIK"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'DZIELNIK' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-NEUTRALNY"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'NEUTRALNY' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-STYK1A"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'STYK1A' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-STYK1B"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'STYK1B' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 5.50mm)))
+(rule "izolacja STYK2B-STYK2A"
+  (condition "A.NetClass == 'STYK2B' && A.NetName != '' && A.NetName != 'unconnected-*' && B.NetClass == 'STYK2A' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 3.00mm)))

@@ -308,7 +308,7 @@
   (text "1. Zmierzyć D9MG: słupki, żebra, ścianki przy zaciskach. Wydruk 1:1 włożyć do obudowy." (at 209.00 167.00 0)
     (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid e24f4639-96eb-4a68-9fa5-77bd8f84a9e3)
   )
-  (text "2. PS501: nóżki 1, 2, 5, 7 porównać z kupioną sztuką. Dioda RGB 61-238: ścięty róg." (at 209.00 170.94 0)
+  (text "2. PS501: nóżki 1, 2, 5, 7 porównać z kupioną sztuką. Dioda RGB 19-337: kreska to strona katod." (at 209.00 170.94 0)
     (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid 228f8a4e-2591-46e1-826f-46814c400198)
   )
   (text "3. SMF30A i SS110 w SOD-123FL: pola porównać z kartą kupionego typu." (at 209.00 174.87 0)

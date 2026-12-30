@@ -1,0 +1,20 @@
+﻿Ilosc;Oznaczenia;Wartosc;Producent;Typ/MPN;Opis;Footprint;Montaz
+4;U201-U204;74HC595;Nexperia / TI;74HC595PW;Rejestr przesuwny 8 wyjść z zatrzaskiem;TSSOP-16_4.4x5mm_P0.65mm;TAK
+1;U205;TLC59711;Texas Instruments;TLC59711PWPR;Sterownik 12 diod, prąd stały, PWM 16 bitów, szeregowy;HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.75x3.43mm;TAK
+5;Q201-Q204, Q206;BSS138;onsemi / dowolny;BSS138;Tranzystor N-MOSFET 50 V, próg maks. 1,5 V;SOT-23;TAK
+1;Q205;AO3401A;AOS / dowolny;AO3401A;Tranzystor P-MOSFET 30 V, próg 0,5-1,3 V;SOT-23;TAK
+8;RN201-RN208;4x1k;dowolny;4 x 1 kΩ, 0603x4 (np. CAY16-102J4LF);Drabinka 4 rezystorów SMD;R_Array_Convex_4x0603;TAK
+4;R201-R203, R211;680R;dowolny;680 Ω 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R204;1k;dowolny;1 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R205;10k;dowolny;10 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R206;1M;dowolny;1 MΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+3;R207, R209, R210;100k;dowolny;100 kΩ 0,1 W 1 %, 0603;Rezystor SMD;R_0603_1608Metric;TAK
+1;R208;8k2;dowolny;8,2 kΩ 0,125 W 1 %, 0805;Rezystor SMD;R_0805_2012Metric;TAK
+4;C201-C204;100nF;dowolny;100 nF 100 V X7R, 0603;Kondensator odsprzęgający;C_0603_1608Metric;TAK
+3;C205, C207, C208;10uF;dowolny;10 µF 16 V X7R, 0805;Kondensator ceramiczny;C_0805_2012Metric;TAK
+1;C206;1uF;dowolny;1 µF 50 V X7R, 0805;Kondensator ceramiczny;C_0805_2012Metric;TAK
+19;D201-D216, D233, D234, D236;zielona;dowolny;LED 0603 zielona, Vf maks. 2,2 V (GaP, nie InGaN);Dioda LED;LED_0603_1608Metric;TAK
+17;D217-D232, D235;żółta;dowolny;LED 0603 żółta;Dioda LED;LED_0603_1608Metric;TAK
+3;D237, D242, D243;czerwona;dowolny;LED 0603 czerwona;Dioda LED;LED_0603_1608Metric;TAK
+4;D238-D241;RGB;Everlight;19-337/R6GHBHC-A01/2T;Dioda RGB 1,6x1,6 mm, trzy osobne struktury;LED_RGB_Everlight_19-337;TAK
+1;J201;FFC 20;Molex;200528-0200;Złącze ZIF taśmy FFC 20 żył, raster 1 mm, styki od dołu (od strony płytki);Molex_200528-0200_1x20-1MP_P1.00mm_Horizontal;TAK

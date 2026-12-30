@@ -8,9 +8,9 @@ import bpy
 from mathutils import Vector
 import obudowa as ob
 
-UR = {"CORE": dict(g="CORE01", f="FRONT01", dx=84.2, rev="CORE01 rev. E + FRONT01 rev. B.2", op="STEROWNIK CENTRALNY"), "ADA": dict(g="ADA01", f="FRONT02", dx=0, rev="ADA01 rev. H + FRONT02 rev. C.2", op="16 WEJŚĆ + 16 WYJŚĆ"),
-      "KARIS-8": dict(g="KARIS01", f="FRONT03", dx=0, rev="KARIS01 rev. B + FRONT03 rev. A.2", op="8 WEJŚĆ ANALOGOWYCH"), "ADA Secure": dict(g="SEC01", f="FRONT04", dx=0, rev="SEC01 rev. B + FRONT04 rev. A.2", op="24 LINIE CZUJEK"),
-      "EPM": dict(g="EPM01", f="FRONT05", dx=0, rev="EPM01 rev. C + FRONT05 rev. C", op="POMIAR ENERGII")}
+UR = {"CORE": dict(g="CORE01", f="FRONT01", dx=84.2, rev="CORE01 rev. E + FRONT01 rev. B.3", op="STEROWNIK CENTRALNY"), "ADA": dict(g="ADA01", f="FRONT02", dx=0, rev="ADA01 rev. H + FRONT02 rev. C.3", op="16 WEJŚĆ + 16 WYJŚĆ"),
+      "KARIS-8": dict(g="KARIS01", f="FRONT03", dx=0, rev="KARIS01 rev. B + FRONT03 rev. A.3", op="8 WEJŚĆ ANALOGOWYCH"), "ADA Secure": dict(g="SEC01", f="FRONT04", dx=0, rev="SEC01 rev. B + FRONT04 rev. A.3", op="24 LINIE CZUJEK"),
+      "EPM": dict(g="EPM01", f="FRONT05", dx=0, rev="EPM01 rev. D + FRONT05 rev. D", op="POMIAR ENERGII")}
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 

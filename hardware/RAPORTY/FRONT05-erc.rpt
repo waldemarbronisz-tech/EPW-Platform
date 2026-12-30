@@ -1,4 +1,4 @@
-ERC report (2026-12-29T17:18:41+0100, Encoding UTF8)
+ERC report (2026-12-30T11:45:35+0100, Encoding UTF8)
 
 ***** Sheet /
 
@@ -25,72 +25,72 @@ ERC report (2026-12-29T17:18:41+0100, Encoding UTF8)
     @(93.98 mm, 130.81 mm): Label 'CS3'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(185.42 mm, 78.74 mm): Global Label 'CS4'
-    @(109.22 mm, 130.81 mm): Label 'CS4'
-[same_local_global_label]: Local and global labels have same name
-    ; warning
-    @(185.42 mm, 83.82 mm): Global Label 'TRIP1'
+    @(185.42 mm, 78.74 mm): Global Label 'TRIP1'
     @(121.92 mm, 83.82 mm): Label 'TRIP1'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(185.42 mm, 88.90 mm): Global Label 'TRIP2'
+    @(185.42 mm, 83.82 mm): Global Label 'TRIP2'
     @(121.92 mm, 81.28 mm): Label 'TRIP2'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(185.42 mm, 93.98 mm): Global Label 'TRIP3'
+    @(185.42 mm, 88.90 mm): Global Label 'TRIP3'
     @(121.92 mm, 78.74 mm): Label 'TRIP3'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(185.42 mm, 99.06 mm): Global Label 'U_TXD'
+    @(185.42 mm, 93.98 mm): Global Label 'TRIP4'
+    @(63.50 mm, 93.98 mm): Label 'TRIP4'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 99.06 mm): Global Label 'TRIP5'
+    @(63.50 mm, 63.50 mm): Label 'TRIP5'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(185.42 mm, 104.14 mm): Global Label 'U_TXD'
     @(121.92 mm, 68.58 mm): Label 'U_TXD'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(185.42 mm, 104.14 mm): Global Label 'U_DE'
+    @(185.42 mm, 109.22 mm): Global Label 'U_DE'
     @(121.92 mm, 63.50 mm): Label 'U_DE'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(185.42 mm, 109.22 mm): Global Label 'SCL'
+    @(185.42 mm, 114.30 mm): Global Label 'SCL'
     @(121.92 mm, 91.44 mm): Label 'SCL'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(185.42 mm, 114.30 mm): Global Label 'SDA'
+    @(231.14 mm, 53.34 mm): Global Label 'SDA'
     @(121.92 mm, 88.90 mm): Label 'SDA'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 53.34 mm): Global Label 'RSCLK1'
-    @(124.46 mm, 143.51 mm): Label 'RSCLK1'
+    @(231.14 mm, 58.42 mm): Global Label 'RSCLK1'
+    @(109.22 mm, 143.51 mm): Label 'RSCLK1'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 58.42 mm): Global Label 'RSCLK2'
-    @(139.70 mm, 143.51 mm): Label 'RSCLK2'
+    @(231.14 mm, 63.50 mm): Global Label 'RSCLK2'
+    @(124.46 mm, 143.51 mm): Label 'RSCLK2'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 63.50 mm): Global Label 'D1'
+    @(231.14 mm, 68.58 mm): Global Label 'D1'
     @(63.50 mm, 71.12 mm): Label 'D1'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 68.58 mm): Global Label 'D2'
+    @(231.14 mm, 73.66 mm): Global Label 'D2'
     @(63.50 mm, 66.04 mm): Label 'D2'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 73.66 mm): Global Label 'IRQ0_N'
+    @(231.14 mm, 78.74 mm): Global Label 'IRQ0_N'
     @(63.50 mm, 73.66 mm): Label 'IRQ0_N'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 78.74 mm): Global Label 'OC1_N'
+    @(231.14 mm, 83.82 mm): Global Label 'OC1_N'
     @(63.50 mm, 58.42 mm): Label 'OC1_N'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 83.82 mm): Global Label 'OC2_N'
+    @(231.14 mm, 88.90 mm): Global Label 'OC2_N'
     @(121.92 mm, 76.20 mm): Label 'OC2_N'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(231.14 mm, 88.90 mm): Global Label 'OC3_N'
+    @(231.14 mm, 93.98 mm): Global Label 'OC3_N'
     @(121.92 mm, 71.12 mm): Label 'OC3_N'
-[same_local_global_label]: Local and global labels have same name
-    ; warning
-    @(231.14 mm, 93.98 mm): Global Label 'OC4_N'
-    @(63.50 mm, 63.50 mm): Label 'OC4_N'
 [same_local_global_label]: Local and global labels have same name
     ; warning
     @(231.14 mm, 99.06 mm): Global Label 'U_RXD'
@@ -107,16 +107,24 @@ ERC report (2026-12-29T17:18:41+0100, Encoding UTF8)
 ***** Sheet /Procesor/
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(279.40 mm, 203.20 mm): Global Label 'MTRIP1'
+    @(279.40 mm, 198.12 mm): Global Label 'MTRIP1'
     @(104.14 mm, 137.16 mm): Label 'MTRIP1'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(279.40 mm, 208.28 mm): Global Label 'MTRIP2'
+    @(279.40 mm, 203.20 mm): Global Label 'MTRIP2'
     @(104.14 mm, 154.94 mm): Label 'MTRIP2'
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(279.40 mm, 213.36 mm): Global Label 'MTRIP3'
+    @(279.40 mm, 208.28 mm): Global Label 'MTRIP3'
     @(104.14 mm, 167.64 mm): Label 'MTRIP3'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(279.40 mm, 213.36 mm): Global Label 'MTRIP4'
+    @(170.18 mm, 177.80 mm): Label 'MTRIP4'
+[same_local_global_label]: Local and global labels have same name
+    ; warning
+    @(279.40 mm, 218.44 mm): Global Label 'MTRIP5'
+    @(104.14 mm, 157.48 mm): Label 'MTRIP5'
 [same_local_global_label]: Local and global labels have same name
     ; warning
     @(309.88 mm, 182.88 mm): Global Label 'E_REF'
@@ -267,9 +275,9 @@ ERC report (2026-12-29T17:18:41+0100, Encoding UTF8)
 ***** Sheet /Pamięci, adres, watchdog/
 [same_local_global_label]: Local and global labels have same name
     ; warning
-    @(309.88 mm, 220.98 mm): Global Label 'F_OK'
+    @(322.58 mm, 215.90 mm): Global Label 'F_OK'
     @(144.78 mm, 163.83 mm): Label 'F_OK'
 
 ***** Sheet /Diody/
 
- ** ERC messages: 65  Errors 0  Warnings 65
+ ** ERC messages: 67  Errors 0  Warnings 67

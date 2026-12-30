@@ -15,10 +15,10 @@ import importlib  # noqa: E402
 PRJ = os.environ.get("PRJ", "EPM01")
 _parts = importlib.import_module("parts")
 MECH, PARTS = _parts.MECH[PRJ], _parts.PARTS
-REVN = {"EPM01": "C", "FRONT05": "C"}[PRJ]
-NET = "/home/claude/work/revp/%s.net" % PRJ
-TITLE = {"EPM01": "EPW EPM: pomiar 2 x U, 4 x I i wyłączanie", "FRONT05": "EPW EPM: procesor, Ethernet i diody"}[PRJ]
-OUT = sys.argv[1] if len(sys.argv) > 1 else "/home/claude/work/revp/out"
+REVN = {"EPM01": "D", "FRONT05": "D"}[PRJ]
+NET = "/home/claude/work/revq/%s.net" % PRJ
+TITLE = {"EPM01": "EPW EPM: pomiar 2 x U, 3 x I i wyłączanie", "FRONT05": "EPW EPM: procesor, Ethernet i diody"}[PRJ]
+OUT = sys.argv[1] if len(sys.argv) > 1 else "/home/claude/work/revq/out"
 os.makedirs(OUT, exist_ok=True)
 
 t = open(NET, encoding="utf-8").read()
@@ -31,6 +31,7 @@ for blk in re.split(r"\n    \(comp ", t[t.index("(components"):t.index("(libpart
     comps.append(dict(ref=ref, value=val, fp=fp, mpn=props.get("Typ", ""), mfr=props.get("Producent", ""),
                       desc=props.get("Opis", ""), dnp='(property (name "dnp"))' in blk))
 
+PARTS["RGB16"] = dict(PARTS["RGB"], footprint="EPW:LED_RGB_Everlight_19-337", mpn="19-337/R6GHBHC-A01/2T", desc="Dioda RGB 1,6x1,6 mm, trzy osobne struktury", price=0.5, src="LCSC C264519", sure="szacunkowa")
 by_mpn = {}
 for k, d in PARTS.items():
     by_mpn.setdefault((d["mpn"], d["footprint"]), (k, d))
@@ -113,7 +114,7 @@ notes = [
     "Ceny 'sprawdzona': znalezione u dystrybutora (źródło w kolumnie 'Źródło ceny').",
     "Ceny 'szacunkowa': typowe ceny katalogowe - potwierdzić w koszyku przed zamówieniem.",
     "Ceny mieszane: część z cen brutto (sklepy), część netto (Mouser/TME) - różnica rzędu VAT.",
-    "Elementy oznaczone 'NIE' w kolumnie 'Montaż' (R406, R407, C303-C305 na EPM01) nie wchodzą do kosztu.",
+    "Elementy oznaczone 'NIE' w kolumnie 'Montaż' (C710-C731, C810-C831, C910-C931 na EPM01) nie wchodzą do kosztu.",
     "Ilości i oznaczenia pochodzą z netlisty KiCada - zestawienie zgadza się ze schematem 1:1.",
 ]
 for i, n in enumerate(notes):
@@ -230,7 +231,7 @@ MECH_TOTAL, MECH_ORDER = "'Montaż i mechanika'!$F$%d" % (ml + 2), "'Montaż i m
 sm = wb.create_sheet("Podsumowanie", 0)
 sm["A1"] = "%s rev. %s - koszt materiałów" % (PRJ, REVN)
 sm["A1"].font = Font(name=F, bold=True, size=14)
-sm["A2"] = "%s, EPW Platform / BroniszLabs, 2026-12-28" % TITLE
+sm["A2"] = "%s, EPW Platform / BroniszLabs, 2026-12-30" % TITLE
 sm["A2"].font = Font(name=F, italic=True)
 hdr = ["Pozycja", "Na 1 kartę [zł]", "Na zamówienie [zł]"]
 for i, h in enumerate(hdr, 1):

@@ -1,6 +1,6 @@
 # EPM: przesył przebiegów (PROPOZYCJA)
 
-**Dlaczego Ethernet:** RS-485 przy 115 200 b/s niesie ok. 11 kB/s, a 28 kanałów x 8 kS/s x 2 B to 448 kB/s.
+**Dlaczego Ethernet:** RS-485 przy 115 200 b/s niesie ok. 11 kB/s, a 21 kanałów x 8 kS/s x 2 B to 336 kB/s.
 
 TCP, port 5020, tylko sieć lokalna, wyłączony domyślnie, dostęp po kluczu ustawionym w EPW Studio. Liczby od najmłodszego bajtu.
 
@@ -25,13 +25,13 @@ TCP, port 5020, tylko sieć lokalna, wyłączony domyślnie, dostęp po kluczu u
 
 Opis kanałów (typ 3) podaje nazwę, jednostkę, mnożnik i przesunięcie: wartość = próbka x mnożnik + przesunięcie.
 
-Kanały: 0-2 U1, 3 N-PE 1, 4-6 I szyn; 7-9 U2, 10 N-PE 2, 11-13 I MH; 14-20 WF; 21-27 EG (14-16 i 21-23 to ponownie U2, do wyrównania czasu; 17 i 24 puste).
+Kanały: 0-2 U1, 3 N-PE 1, 4-6 I szyn; 7-9 U2, 10 N-PE 2, 11-13 I MH; 14-20 WF (14-16 to ponownie U2, do wyrównania czasu; 17 pusty).
 
 ## Zasady
 
 - **Luki nie są zasłaniane.** Numer próbki rośnie także w luce, bit 0 ją oznacza, wykres pokazuje przerwę.
 - Przebiegi płyną do pamięci cały czas. Otwarcie i zamknięcie oscyloskopu niczego w EPM nie przełącza: nie zeruje energii, nie zmienia kalibracji, nie zatrzymuje zapisu alarmowego.
 - Wolny odbiorca: EPM pomija ramki strumienia i to zgłasza, zapis zdarzeń nie cierpi.
-- Zdarzenie: domyślnie 200 ms przed i 800 ms po, do ok. 18 s razem. Zapis na kartę microSD, eksport CSV i COMTRADE robi EPW OS.
+- Zdarzenie: domyślnie 200 ms przed i 800 ms po, do ok. 24 s razem. Zapis na kartę microSD, eksport CSV i COMTRADE robi EPW OS.
 - Dane testowe zawsze z bitem 2 i widocznym napisem DEMO.
 - Kąty między miernikami są pewne dopiero po wyznaczeniu przesunięcia po starcie; do tego czasu EPW OS ich nie podaje.

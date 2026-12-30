@@ -1,11 +1,11 @@
-"""Generator schematu EPM01 rev. C - EPW EPM na 4 x ADE9000: 2 pomiary napięć, 4 punkty prądowe, niezależny tor wyłączania. Obudowa Gainta D9MG.
+"""Generator schematu EPM01 rev. D - EPW EPM na 3 x ADE9000: 2 pomiary napięć, 3 punkty prądowe, 3 wyjścia 24 V i 2 styki, niezależny tor wyłączania. Obudowa Gainta D9MG.
 Część pomiarowa (GND_M, +3V3_M) jest odizolowana od logiki (GND, +5V, +3V3)."""
 from common import DOWN, LEFT, RIGHT, UP, Board, Sheet, part, pin_net, porty, pwr, rs485, rzad, sheet_symbol, uklad, vpart, zacisk, zasil
 from parts import J_SZYBKA, J_WOLNA
 
-B = Board("EPM01", "C", "EPW EPM: pomiar 2 x U, 4 x I i wyłączanie", [
+B = Board("EPM01", "D", "EPW EPM: pomiar 2 x U, 3 x I i wyłączanie", [
     ("01_zasilanie", "Zasilanie i zaciski", 2), ("02_front_magistrala", "Taśmy do FRONT05", 3), ("03_rs485", "Komunikacja RS-485", 4), ("04_zasilanie_pomiaru", "Zasilanie części pomiarowej", 5), ("05_izolacja", "Izolacja sygnałów", 6),
-    ("06_szyny_glowne", "Pomiar 1: szyny główne", 7), ("07_odplyw_MH", "Pomiar 2: odpływ MH", 8), ("08_odplyw_WF", "Pomiar 3: odpływ WF", 9), ("09_obwody_EG", "Pomiar 4: obwody EG", 10),
+    ("06_szyny_glowne", "Pomiar 1: szyny główne", 7), ("07_odplyw_MH", "Pomiar 2: odpływ MH", 8), ("08_odplyw_WF", "Pomiar 3: odpływ WF", 9), ("09_styki", "Styki wyłączające K1 i K2", 10),
     ("10_napiecia", "Napięcia przed i za stycznikiem", 11), ("11_zaciski_zegar", "Zaciski przekładników i zegar", 12), ("12_logika_wylaczania", "Logika wyłączania", 13), ("13_wyjscia_wylaczajace", "Wyjścia wyłączające", 14), ("14_pomocnicze", "Pomiary pomocnicze i ekspander", 15)])
 M = ("+3V3_M", "GND_M")
 BOX = (20, 246, 250, 36, 4)
@@ -49,9 +49,9 @@ def sheet_power(page):
 
 def sheet_front(page):
     s = B.sheet("Taśmy do FRONT05", page)
-    s.section(20, 20, 200, 240, "A", "TAŚMA SZYBKA J301", ["SPI do czterech mierników z zegarem powrotnym RSCLK. Styk n = styk 21 - n na FRONT05.", "R301-R304 dopasowują linie, R321-R324: usterka frontu nie wymusi progu."])
-    s.section(206, 20, 406, 240, "B", "TAŚMA WOLNA J302", ["Zasilanie procesora, I2C, wyłączanie, RS-485. Masa i 5 V leżą symetrycznie: taśma złego typu nie zwiera szyn.", "R311-R313: brak taśmy lub procesora w resecie = brak rozkazu wyłączenia. U301 (ok. 1,1 A) chroni +5 V przy zwarciu frontu lub taśmy."])
-    ser = {"RSCLK": "R301", "D1": "R302", "D2": "R303", "IRQ0_N": "R304", "OC1_N": "R321", "OC2_N": "R322", "OC3_N": "R323", "OC4_N": "R324"}
+    s.section(20, 20, 200, 240, "A", "TAŚMA SZYBKA J301", ["SPI do trzech mierników i rozkazy TRIP4, TRIP5 dla styków, z zegarem powrotnym RSCLK. Styk n = styk 21 - n na FRONT05.", "R301-R304 dopasowują linie, R321-R323: usterka frontu nie wymusi progu."])
+    s.section(206, 20, 406, 240, "B", "TAŚMA WOLNA J302", ["Zasilanie procesora, I2C, wyłączanie, RS-485. Masa i 5 V leżą symetrycznie: taśma złego typu nie zwiera szyn.", "R311-R313, R318, R319: brak taśmy lub procesora w resecie = brak rozkazu wyłączenia. U301 (ok. 1,1 A) chroni +5 V przy zwarciu frontu lub taśmy."])
+    ser = {"RSCLK": "R301", "D1": "R302", "D2": "R303", "IRQ0_N": "R304", "OC1_N": "R321", "OC2_N": "R322", "OC3_N": "R323"}
     for x, ref, m, v in ((99.06, "J301", J_SZYBKA, "FRONT05 J201"), (302.26, "J302", J_WOLNA, "FRONT05 J202")):
         j = part(s, "FFC20", ref, x, 88.9, value=v, side="top")
         for n, net in m.items():
@@ -61,8 +61,8 @@ def sheet_front(page):
     for i, (n, r) in enumerate(ser.items()):
         vpart(s, "R4k7" if n[:2] == "OC" else "R33", r, 33.02 + 15.24 * i, 149.86, n, n + "_F")
     zasil(s, "GND", 33.02, 200.66)
-    porty(s, [(n, "input" if n in ser or n.startswith("OC") else "output") for n in ("SCLK", "SDI", "CS1", "CS2", "CS3", "CS4", "RSCLK", "IRQ0_N", "D1", "D2", "OC1_N", "OC4_N")], 144.78, 66.04)
-    rzad(s, 228.6, 157.48, 15.24, [("R24k3", "R316", "ILIM", "GND"), ("R10k", "R317", "+3V3", "FLT5"), ("C10u", "C302", "+5V", "GND"), ("C100n", "C303", "+5V", "GND"), ("C22u", "C301", "F_5V", "GND"), ("R10k", "R311", "TRIP1", "GND"), ("R10k", "R312", "TRIP2", "GND"), ("R10k", "R313", "TRIP3", "GND"), ("R4k7", "R314", "+3V3", "SCL"), ("R4k7", "R315", "+3V3", "SDA")])
+    porty(s, [(n, "input" if n in ser or n.startswith("OC") else "output") for n in ("SCLK", "SDI", "CS1", "CS2", "CS3", "TRIP4", "TRIP5", "RSCLK", "IRQ0_N", "D1", "D2", "OC1_N")], 144.78, 66.04)
+    rzad(s, 228.6, 157.48, 15.24, [("R24k3", "R316", "ILIM", "GND"), ("R10k", "R317", "+3V3", "FLT5"), ("C10u", "C302", "+5V", "GND"), ("C100n", "C303", "+5V", "GND"), ("C22u", "C301", "F_5V", "GND"), ("R10k", "R311", "TRIP1", "GND"), ("R10k", "R312", "TRIP2", "GND"), ("R10k", "R313", "TRIP3", "GND"), ("R10k", "R318", "TRIP4", "GND"), ("R10k", "R319", "TRIP5", "GND"), ("R4k7", "R314", "+3V3", "SCL"), ("R4k7", "R315", "+3V3", "SDA")])
     u = part(s, "TPS2553", "U301", 246.38, 210.82, side="top"); uklad(s, u, {"1": "+5V", "3": "+5V", "6": "F_5V", "4": "FLT5", "5": "ILIM", "2": "GND"}, 7.62); zasil(s, "+5V", 279.4, 203.2)
     zasil(s, "GND", 294.64, 203.2)
     porty(s, [("F_24V", "input"), ("REV_K", "passive"), ("SCL", "bidirectional"), ("SDA", "bidirectional"), ("TRIP1", "output"), ("TRIP2", "output"), ("TRIP3", "output"), ("OC2_N", "input"), ("OC3_N", "input"), ("FLT5", "output"), ("U_TXD", "output"), ("U_RXD", "input"), ("U_DE", "output")], 360.68, 66.04, per=14)
@@ -84,7 +84,7 @@ def sheet_mpower(page):
     s = B.sheet("Zasilanie części pomiarowej", page)
     s.section(20, 20, 406, 146, "A", "ZASILANIE IZOLOWANE 5 V I 3,3 V", [
         "Część pomiarowa jest połączona z PE (GND_M), więc musi być oddzielona od 24 V i procesora. PS501: ta sama przetwornica co w torze RS-485.",
-        "Pobór z karty: 4 x 17 mA (ADE9000) + generator i izolatory ok. 30 mA = ok. 0,1 A z 0,2 A. U501: (5 V - 3,3 V) x 0,1 A = 0,17 W."])
+        "Pobór: 3 x 17 mA (ADE9000) + generator i izolatory ok. 30 mA = ok. 80 mA, a podczas impulsu do 2 x 40 mA na cewki K1 i K2: razem do 0,16 A z 0,2 A. U501: (5 V - 3,3 V) x 0,08 A = 0,14 W."])
     u = part(s, "F0505S", "PS501", 66.04, 76.2, side="top"); uklad(s, u, {"1": "+5V", "2": "GND", "7": "V5_M", "5": "GND_M"})
     u = part(s, "AP2112K", "U501", 137.16, 76.2, side="top"); uklad(s, u, {"1": "V5_M", "2": "GND_M", "3": "V5_M", "4": None, "5": "+3V3_M"})
     rzad(s, 187.96, 73.66, 15.24, [("C10u", "C501", "+5V", "GND"), ("C10u", "C502", "V5_M", "GND_M"), ("C1u", "C503", "V5_M", "GND_M"), ("C10u", "C504", "+3V3_M", "GND_M"), ("C10u", "C505", "+3V3_M", "GND_M"), ("C100n", "C506", "+3V3_M", "GND_M"), ("C1n_Y1", "C507", "GND", "GND_M")])
@@ -96,27 +96,27 @@ def sheet_mpower(page):
         "Program przed zerowaniem programowym miernika musi najpierw zdjąć zezwolenia."])
     u = part(s, "MAX809S", "U502", 66.04, 200.66, side="top"); uklad(s, u, {"3": "+3V3_M", "1": "GND_M", "2": "RST_M"}, 7.62)
     rzad(s, 109.22, 198.12, 15.24, [("C100n", "C508", "+3V3_M", "GND_M")])
-    porty(s, mport(M, M) + [("RST_M", "output")], 205.74, 193.04)
+    porty(s, mport(M, M) + [("RST_M", "output"), ("V5_M", "output")], 205.74, 193.04)
     for i, net in enumerate(M):
         tp = part(s, "TP", "TP%d" % (501 + i), 279.4 + 25.4 * i, 205.74, value=net, side="right", rot=180); pin_net(s, tp.pin(1), net, UP, d=2.54)
     s.text("MASA POMIAROWA GND_M NIE JEST MASĄ 0 V", 270.0, 220.0, bold=True)
     return s, BOX
 
 
-ISO_TAM = [("SCLK", "MSCLK_I"), ("SDI", "MSDI"), ("CS1", "MCS1"), ("CS2", "MCS2"), ("CS3", "MCS3"), ("CS4", "MCS4")]
+ISO_TAM = [("SCLK", "MSCLK_I"), ("SDI", "MSDI"), ("CS1", "MCS1"), ("CS2", "MCS2"), ("CS3", "MCS3"), ("GND", None)]
 ISO_WR1 = [("MSCLK", "RSCLK"), ("MD1", "D1"), ("MD2", "D2"), ("MOC1_N", "OC1_N"), ("MOC2_N", "OC2_N"), ("MOC3_N", "OC3_N")]
-ISO_WR2 = [("MOC4_N", "OC4_N"), ("MIRQ0_N", "IRQ0_N"), ("RST_M", "M_RST_N"), ("+3V3_M", None), ("+3V3_M", None), ("+3V3_M", None)]
+ISO_2W = [("IN4", "MK1"), ("IN5", "MK2"), ("GND", None), ("GND", None), ("IRQ0_N", "MIRQ0_N"), ("M_RST_N", "RST_M")]     # ISO7762F: cztery kanały do części pomiarowej, dwa z powrotem
 
 
 def sheet_iso(page):
     s = B.sheet("Izolacja sygnałów", page)
     s.section(20, 20, 406, 146, "A", "SPI, PRÓG PRĄDU, PRZERWANIA", [
         "Zegar SCLK wraca przez ten sam izolator co dane (RSCLK), więc opóźnienia izolatora i taśmy nie ograniczają odczytu.",
-        "MD1: mierniki 1 i 2, MD2: mierniki 3 i 4. W jednej chwili na jednej linii wybrany najwyżej jeden miernik.",
-        "Stan domyślny wyjść jest wysoki: zanik zasilania części pomiarowej daje OC1_N-OC4_N = 1, czyli brak rozkazu wyłączenia."])
-    for i, (ref, lista, tam) in enumerate((("U601", ISO_TAM, True), ("U602", ISO_WR1, False), ("U603", ISO_WR2, False))):
+        "MD1: mierniki 1 i 2, MD2: miernik 3. W jednej chwili na jednej linii wybrany najwyżej jeden miernik.",
+        "U602: stan domyślny wysoki, zanik zasilania części pomiarowej daje OC1_N-OC3_N = 1, czyli brak rozkazu. U603: stan domyślny NISKI, zanik dowolnego zasilania nie załącza K1 ani K2 i kasuje zezwolenia progu."])
+    for i, (ref, lista, tam) in enumerate((("U601", ISO_TAM, True), ("U602", ISO_WR1, False), ("U603", ISO_2W, True))):
         x = 78.74 + 106.68 * i
-        u = part(s, "ISO7760", ref, x, 93.98, side="bottom")
+        u = part(s, "ISO7762F" if ref == "U603" else "ISO7760", ref, x, 93.98, side="bottom")
         z1, z2 = (("+3V3", "GND"), ("+3V3_M", "GND_M")) if tam else (("+3V3_M", "GND_M"), ("+3V3", "GND"))
         m = {"1": z1[0], "8": z1[1], "16": z2[0], "9": z2[1]}
         for k, (a, b) in enumerate(lista):
@@ -124,13 +124,13 @@ def sheet_iso(page):
         uklad(s, u, m)
         vpart(s, "C100n", "C%d" % (601 + 2 * i), x + 38.1, 78.74, z1[0], z1[1]); vpart(s, "C100n", "C%d" % (602 + 2 * i), x + 38.1, 111.76, z2[0], z2[1])
     zasil(s, "+3V3", 373.38, 71.12); zasil(s, "GND", 386.08, 71.12)
-    s.section(20, 152, 406, 240, "B", "STANY SPOCZYNKOWE STRONY POMIAROWEJ", ["R601 dopasowuje zegar rozdzielany na cztery mierniki."])
-    rzad(s, 35.56, 190.5, 15.24, [("R33", "R601", "MSCLK_I", "MSCLK"), ("R10k", "R602", "+3V3_M", "MD1"), ("R10k", "R603", "+3V3_M", "MD2")] + [("R10k", "R%d" % (603 + k), "+3V3_M", "MOC%d_N" % k) for k in (1, 2, 3, 4)])
-    porty(s, [(a, "input") for a, _ in ISO_TAM] + [(b, "output") for _, b in ISO_WR1] + [(b, "output") for _, b in ISO_WR2[:3]] + [("MSCLK", "output")] + [(b, "output") for _, b in ISO_TAM[1:]] + [("MD1", "input"), ("MD2", "input")] + [("MOC%d_N" % k, "input") for k in (1, 2, 3, 4)] + [("MIRQ0_N", "input"), ("RST_M", "input")] + mport(M), 208.28, 172.72, per=12, dx=66.04)
+    s.section(20, 152, 406, 240, "B", "STANY SPOCZYNKOWE STRONY POMIAROWEJ", ["R601 dopasowuje zegar rozdzielany na trzy mierniki."])
+    rzad(s, 35.56, 190.5, 15.24, [("R33", "R601", "MSCLK_I", "MSCLK"), ("R10k", "R602", "+3V3_M", "MD1"), ("R10k", "R603", "+3V3_M", "MD2")] + [("R10k", "R%d" % (603 + k), "+3V3_M", "MOC%d_N" % k) for k in (1, 2, 3)])
+    porty(s, [(a, "input") for a, _ in ISO_TAM[:5]] + [("IN4", "input"), ("IN5", "input")] + [(b, "output") for _, b in ISO_WR1] + [("IRQ0_N", "output"), ("M_RST_N", "output"), ("MSCLK", "output")] + [(b, "output") for _, b in ISO_TAM[1:5]] + [("MK1", "output"), ("MK2", "output"), ("MD1", "input"), ("MD2", "input")] + [("MOC%d_N" % k, "input") for k in (1, 2, 3)] + [("MIRQ0_N", "input"), ("RST_M", "input")] + mport(M), 208.28, 172.72, per=12, dx=66.04)
     return s, None
 
 
-SZ = {1: ("SZYNY GŁÓWNE", 1, "PRZED STYCZNIKIEM"), 2: ("ODPŁYW MH", 2, "ZA STYCZNIKIEM"), 3: ("ODPŁYW WF", 2, "ZA STYCZNIKIEM"), 4: ("OBWODY EG", 2, "ZA STYCZNIKIEM")}
+SZ = {1: ("SZYNY GŁÓWNE", 1, "PRZED STYCZNIKIEM"), 2: ("ODPŁYW MH", 2, "ZA STYCZNIKIEM"), 3: ("ODPŁYW WF", 2, "ZA STYCZNIKIEM")}
 
 
 def sheet_set(page, k):
@@ -167,7 +167,7 @@ def sheet_volt(page):
     s.section(20, 20, 406, 240, "A", "DWA POMIARY NAPIĘĆ: U1 PRZED STYCZNIKIEM GŁÓWNYM, U2 ZA NIM", [
         "Faza: 6 x 820 kΩ i 1 kΩ, podział 1:4921. 230 V daje 47 mV, 400 V na fazie przy zerwanym N daje 81 mV. Mały sygnał jest celowy: diody BAV99 przy większym zaczynają przewodzić i fałszują wynik zależnie od temperatury.",
         "Przewód N: 5 x 205 kΩ wspólne, potem cztery gałęzie 820 kΩ i 1 kΩ: po jednej dla każdej fazy i czwarta do pomiaru N-PE. Prąd wejściowy jednej fazy nie zmienia wyniku innej.",
-        "Miernik liczy różnicę L - N. Wejścia (ok. 165-185 kΩ, trzy mierniki równolegle na U2) obniżają wynik najwyżej o ok. 3 %: usuwa to kalibracja każdej sztuki.",
+        "Miernik liczy różnicę L - N. Wejścia (ok. 165-185 kΩ, dwa mierniki równolegle na U2) obniżają wynik najwyżej o ok. 3 %: usuwa to kalibracja każdej sztuki.",
         "Prąd do PE przy 230 V: 47 µA na fazę, przy zerwanym PE z ośmiu wejść razem najwyżej ok. 0,6 mA. W szafie bezpiecznik 0,5-1 A na każdą fazę obu pomiarów i ogranicznik przepięć przed EPM (rezystory: 1000 V na sztukę, czyli 6 kV na wejście bez zapasu)."])
     for z in (1, 2):
         for i in range(3):
@@ -184,10 +184,10 @@ def sheet_volt(page):
     for i, (V, q) in enumerate([("V%d%s" % (z, w), n(page, z, 0) + a) for z in (1, 2) for w, a in (("A", 0), ("B", 10), ("C", 20), ("NA", 40), ("NB", 50), ("NC", 60), ("NP", 70))]):
         d = part(s, "BAV99", "D%d" % (q + 7), 36.83 + 38.1 * (i % 7), 213.36 + 17.78 * (i // 7), side="top"); uklad(s, d, {"3": V, "1": "GND_M", "2": "GND_M"}, 2.54)
     for z in (1, 2):
-        zacisk(s, "TB9HV", "X%d" % (1100 + z), 332.74, 78.74 + 45.72 * (z - 1), (("GND_M", "U1N", None, "U1L1", None, "U1L2", None, "U1L3", None) if z == 1 else (None, "U2L3", None, "U2L2", None, "U2L1", None, "U2N", "GND_M")), "NAPIĘCIA %d + PE" % z)
+        zacisk(s, "TB9HV", "X%d" % (1100 + z), 332.74, 78.74 + 45.72 * (z - 1), (("GND_M", "U1N", None, "U1L3", None, "U1L2", None, "U1L1", None) if z == 1 else (None, "GND_M", "U2N", None, "U2L3", None, "U2L2", None, "U2L1")), "NAPIĘCIA %d + PE" % z)
     porty(s, [("V%d%s" % (z, w), "output") for z in (1, 2) for w in ("A", "B", "C", "NA", "NB", "NC", "NP")] + mport(("GND_M",)), 335.28, 154.94, per=8, dx=40.64)
     s.lines(304.8, 200.0, ["UWAGA: 230/400 V na zaciskach X1101, X1102 i na rezystorach.", "Odstęp od pozostałych obwodów min. 5,5 mm, między fazami", "min. 4 mm, bez miedzi pod rezystorami.",
-                           "PE (X1101-1, X1102-9): osobny przewód ochronny na każdej", "z dwóch listew, żeby zerwanie jednego nie podniosło masy."], step=4.6)
+                           "PE (X1101-1, X1102-2): osobny przewód ochronny na każdej", "z dwóch listew, żeby zerwanie jednego nie podniosło masy."], step=4.6)
     return s, BOX
 
 
@@ -209,52 +209,76 @@ def dol(s, x, y, V, q):
 
 def sheet_ct(page):
     s = B.sheet("Zaciski przekładników i zegar", page)
-    s.section(20, 20, 270, 240, "A", "DWANAŚCIE PRZEKŁADNIKÓW, PO DWA ZACISKI", [
-        "Każda listwa: trzy fazy jednego odpływu i jedna faza obwodów EG. Ekrany przewodów: zacisk 1 pierwszej listwy, zacisk 9 dwóch pozostałych.",
-        "P: żyła od końcówki wtyku 3,5 mm (zwykle biała), N: od tulei (zwykle czerwona). Odwrócenie zmienia tylko znak mocy, można je poprawić w EPW Studio.",
+    s.section(20, 20, 270, 240, "A", "DZIEWIĘĆ PRZEKŁADNIKÓW: L1 S1 S2, L2 S1 S2, L3 S1 S2", [
+        "Każda listwa to jeden odpływ: SZYNY, MH, WF. Styki K1 i K2 są na końcu pierwszej i początku drugiej listwy, oddzielone wolnym zaciskiem. Ekrany przewodów: trzy ostatnie zaciski trzeciej listwy.",
+        "S1: żyła od końcówki wtyku 3,5 mm (zwykle biała), S2: od tulei (zwykle czerwona). Odwrócenie zmienia tylko znak mocy, można je poprawić w EPW Studio. W nazwach sieci P = S1, N = S2.",
         "Strzałka na przekładniku w stronę odbiorów."])
     for i in range(3):
-        t = ["C%d%d%s" % (i + 1, f, w) for f in (1, 2, 3) for w in "PN"] + ["C4%d%s" % (i + 1, w) for w in "PN"]
-        t = ["GND_M"] + t if i == 0 else t + ["GND_M"]
-        zacisk(s, "TB9S", "X%d" % (page * 100 + i + 1), 81.28, 78.74 + 48.26 * i, t, "%s L1-L3, EG L%d" % (("SZYNY", "MH", "WF")[i], i + 1))
-    porty(s, [("C%d%d%s" % (k, f, w), "output") for k in (1, 2, 3, 4) for f in (1, 2, 3) for w in "PN"] + mport(("GND_M",)), 142.24, 71.12, per=13, dx=55.88)
-    s.section(276, 20, 406, 240, "B", "WSPÓLNY ZEGAR", ["Generator i bufor 1:4 taktują cztery mierniki: próbki się", "nie rozjeżdżają. Stałe przesunięcie początku próbkowania", "wyznacza program po każdym starcie z napięcia U2,", "wspólnego dla mierników 2-4 (miernik 1: z napięcia U1", "przy zamkniętym styczniku)."])
+        t = ["C%d%d%s" % (i + 1, f, w) for f in (1, 2, 3) for w in "PN"]
+        t = (t + [None, "K1A", "K1B"], ["K2A", "K2B", None] + t, t + ["GND_M"] * 3)[i]
+        zacisk(s, "TB9HV" if i < 2 else "TB9S", "X%d" % (page * 100 + i + 1), 81.28, 78.74 + 48.26 * i, t, ("SZYNY L1-L3, STYK K1", "STYK K2, MH L1-L3", "WF L1-L3, EKRANY")[i])
+    porty(s, [("C%d%d%s" % (k, f, w), "output") for k in (1, 2, 3) for f in (1, 2, 3) for w in "PN"] + [("K%d%s" % (k, w), "passive") for k in (1, 2) for w in "AB"] + mport(("GND_M",)), 142.24, 71.12, per=13, dx=55.88)
+    s.section(276, 20, 406, 240, "B", "WSPÓLNY ZEGAR", ["Generator i bufor taktują trzy mierniki: próbki się", "nie rozjeżdżają. Stałe przesunięcie początku próbkowania", "wyznacza program po każdym starcie z napięcia U2,", "wspólnego dla mierników 2 i 3 (miernik 1: z napięcia U1", "przy zamkniętym styczniku)."])
     u = part(s, "OSC24", "Y1251", 304.8, 88.9, side="top"); uklad(s, u, {"1": "+3V3_M", "4": "+3V3_M", "2": "GND_M", "3": "CKO"}, 5.08)
     u = part(s, "LVC08", "U1251", 365.76, 88.9, side="top")
-    uklad(s, u, {"1": "CKO", "2": "+3V3_M", "3": "CKB1", "4": "CKO", "5": "+3V3_M", "6": "CKB2", "9": "CKO", "10": "+3V3_M", "8": "CKB3", "12": "CKO", "13": "+3V3_M", "11": "CKB4", "14": "+3V3_M", "7": "GND_M"}, 5.08)
-    rzad(s, 292.1, 137.16, 14.605, [("C100n", "C1251", "+3V3_M", "GND_M")] + [("R33", "R%d" % (1250 + k), "CKB%d" % k, "MCLK%d" % k) for k in (1, 2, 3, 4)] + [("C100n", "C1252", "+3V3_M", "GND_M"), ("R10k", "R1255", "+3V3_M", "MIRQ0_N")])
-    porty(s, [("MCLK%d" % k, "output") for k in (1, 2, 3, 4)] + [("MIRQ0_N", "input")] + mport(("+3V3_M",)), 317.5, 177.8)
+    uklad(s, u, {"1": "CKO", "2": "+3V3_M", "3": "CKB1", "4": "CKO", "5": "+3V3_M", "6": "CKB2", "9": "CKO", "10": "+3V3_M", "8": "CKB3", "12": "GND_M", "13": "GND_M", "11": None, "14": "+3V3_M", "7": "GND_M"}, 5.08)
+    rzad(s, 292.1, 137.16, 14.605, [("C100n", "C1251", "+3V3_M", "GND_M")] + [("R33", "R%d" % (1250 + k), "CKB%d" % k, "MCLK%d" % k) for k in (1, 2, 3)] + [("C100n", "C1252", "+3V3_M", "GND_M"), ("R10k", "R1255", "+3V3_M", "MIRQ0_N")])
+    porty(s, [("MCLK%d" % k, "output") for k in (1, 2, 3)] + [("MIRQ0_N", "input")] + mport(("+3V3_M",)), 317.5, 177.8)
     return s, (20, 246, 250, 36, 5)
+
+
+def sheet_styki(page):
+    s = B.sheet("Styki wyłączające K1 i K2", page)
+    s.section(20, 20, 270, 240, "A", "DWA STYKI ZWIERNE BEZPOTENCJAŁOWE: PODAJĄ NAPIĘCIE NA CEWKĘ STYCZNIKA", [
+        "Styk 5 A / 250 V AC albo 3 A / 30 V DC (obciążenie rezystancyjne). Napięcie z zewnątrz, osobno na K1 i K2: 230 V AC albo 24 V DC.",
+        "W szafie: bezpiecznik do 2 A na każdy styk oraz warystor 275 V (dla 230 V AC) albo dioda (dla 24 V DC) przy cewce stycznika.",
+        "Impuls: sprzętowo najwyżej ok. 0,6 s (rozrzut 0,3-0,9 s), krótszy ustala program. Cewka, którą trzeba trzymać dłużej, potrzebuje przekaźnika z podtrzymaniem.",
+        "Cewki 5 V są zasilane z części pomiarowej (+5V_M), a rozkaz przechodzi przez U603. Zanik dowolnego zasilania: styki otwarte. Bez zasilania części pomiarowej K1 i K2 nie zadziałają: wyjścia W1-W3 od niej nie zależą.",
+        "Położenia styku płytka nie sprawdza. Potwierdza je pomiar U2 za stycznikiem."])
+    for i in (1, 2):
+        y = 91.44 + 71.12 * (i - 1)
+        k = part(s, "PRZEK", "K100%d" % i, 137.16, y, side="right")
+        uklad(s, k, {"A1": "V5_M", "A2": "KD%d" % i, "13": "K%dA" % i, "14": "K%dB" % i}, 5.08)
+        q = part(s, "QBSS", "Q100%d" % i, 76.2, y + 15.24, side="right"); uklad(s, q, {"1": "MK%d" % i, "2": "GND_M", "3": "KD%d" % i}, 5.08)
+        rzad(s, 104.14, y + 2.54, 12.7, [("BAT54", "D100%d" % i, "V5_M", "KD%d" % i, dict(rot=270))])
+        rzad(s, 38.1, y + 10.16, 12.7, [("R10k", "R100%d" % i, "MK%d" % i, "GND_M")])
+    rzad(s, 45.72, 210.82, 15.24, [("C10u", "C1001", "V5_M", "GND_M"), ("C100n", "C1002", "V5_M", "GND_M")])
+    porty(s, [("MK1", "input"), ("MK2", "input"), ("V5_M", "input")] + [("K%d%s" % (k, w), "passive") for k in (1, 2) for w in "AB"] + mport(("GND_M",)), 215.9, 91.44, per=12)
+    s.section(276, 20, 406, 240, "B", "ODSTĘPY", ["Styki K1 i K2: min. 5,5 mm do części pomiarowej,", "do 24 V i między sobą, na wszystkich warstwach.", "Między zaciskami jednego styku: min. 3 mm.", "NIEBEZPIECZNE NAPIĘCIE na X1201-8, 9 i X1202-1, 2,", "także po wyłączeniu 24 V modułu."])
+    return s, BOX
 
 
 def sheet_logic(page):
     n0 = page * 100
     s = B.sheet("Logika wyłączania", page)
     s.section(20, 20, 406, 156, "A", "KTÓRY PUNKT WYŁĄCZA KTÓRE WYJŚCIE", [
-        "Dwie drogi do każdego wyjścia j: program (TRIPj) oraz próg prądu z miernika k (OCk) z zezwoleniem ENjk: dowolna kombinacja 4 punktów na 3 wyjścia. Każda ma własne ograniczenie czasu, więc zawieszony TRIPj = 1 nie blokuje progu.",
+        "Dwie drogi do każdego wyjścia j: program (TRIPj) oraz próg prądu z miernika k (OCk) z zezwoleniem ENjk: dowolna kombinacja 3 punktów na 3 wyjścia 24 V. Każda ma własne ograniczenie czasu, więc zawieszony TRIPj = 1 nie blokuje progu.",
         "Próg liczy sam ADE9000. Raz ustawiony działa przy zawieszonym programie, ale NIE jest niezależny od miernika ani od jego nastaw: po zaniku zasilania trzeba je wpisać od nowa. IRQ1 pozostaje 0, dopóki program go nie skasuje: przy zawieszonym programie próg zadziała raz.",
-        "FOj = suma OCk x ENjk.  INj = FOj x OKOj + TRIPj x OKTj."])
+        "FOj = suma OCk x ENjk.  INj = FOj x OKOj + TRIPj x OKTj.  Styki: IN4 = ENK1 x FO1 x OKO1 + TRIP4 x OKT4, IN5 = ENK2 x FO2 x OKO2 + TRIP5 x OKT5. Próg załącza więc K1 razem z W1, a K2 razem z W2, jeśli ma zezwolenie; program steruje nimi osobno."])
     u = part(s, "HC14", "U1301", 50.8, 80.01, side="top")
-    uklad(s, u, {"1": "OF1", "2": "OC1", "3": "OF2", "4": "OC2", "5": "OF3", "6": "OC3", "9": "OF4", "8": "OC4", "11": "TA1", "10": "OKO1", "13": "TA2", "12": "OKO2", "14": "+3V3", "7": "GND"})
+    uklad(s, u, {"1": "OF1", "2": "OC1", "3": "OF2", "4": "OC2", "5": "OF3", "6": "OC3", "9": "TB4", "8": "OKT4", "11": "TA1", "10": "OKO1", "13": "TA2", "12": "OKO2", "14": "+3V3", "7": "GND"})
     u = part(s, "HC14", "U1309", 50.8, 134.62, side="top")
-    uklad(s, u, {"1": "TB1", "2": "OKT1", "3": "TB2", "4": "OKT2", "5": "TB3", "6": "OKT3", "9": "TA3", "8": "OKO3", "11": "FN1", "10": "FO1", "13": "FN2", "12": "FO2", "14": "+3V3", "7": "GND"})
-    bram = [("OC%d" % k, "EN%d%d" % (j, k), "FN%d" % j) for j in (1, 2, 3) for k in (1, 2, 3, 4)]
-    bram += [("FO%d" % j, "OKO%d" % j, "NO%d" % j) for j in (1, 2, 3)] + [("TRIP%d" % j, "OKT%d" % j, "NT%d" % j) for j in (1, 2, 3)] + [("NO%d" % j, "NT%d" % j, "IN%d" % j) for j in (1, 2, 3)] + [("FN3", "FN3", "FO3")] + [("GND", "GND", None)] * 2
-    for i, ref in enumerate(("U1302", "U1303", "U1304", "U1307", "U1308", "U1310")):
-        u = part(s, "HC03" if i < 3 else "HC00", ref, *((116.84 + 63.5 * i, 80.01) if i < 3 else (116.84 + 63.5 * (i - 3), 134.62)), side="top")
+    uklad(s, u, {"1": "TB1", "2": "OKT1", "3": "TB2", "4": "OKT2", "5": "TB3", "6": "OKT3", "9": "TA3", "8": "OKO3", "11": "FN1", "10": "FO1", "13": "TB5", "12": "OKT5", "14": "+3V3", "7": "GND"})
+    bram = [("OC%d" % k, "EN%d%d" % (j, k), "FN%d" % j) for j in (1, 2, 3) for k in (1, 2, 3)] + [("NO1", "NO1", "PO1"), ("NO2", "NO2", "PO2"), ("FN3", "FN3", "FO3")]
+    bram = [bram[q] for q in (0, 1, 2, 9, 3, 4, 5, 10, 6, 7, 8, 11)]      # w każdym układzie jedno wyjście i jedna bramka odwracająca
+    bram += [("FO%d" % j, "OKO%d" % j, "NO%d" % j) for j in (1, 2, 3)] + [("TRIP%d" % j, "OKT%d" % j, "NT%d" % j) for j in (1, 2, 3)] + [("NO%d" % j, "NT%d" % j, "IN%d" % j) for j in (1, 2, 3)] + [("FN2", "FN2", "FO2")]
+    bram += [("PO1", "ENK1", "NK1"), ("TRIP4", "OKT4", "NT4"), ("NK1", "NT4", "IN4")] + [("PO2", "ENK2", "NK2"), ("TRIP5", "OKT5", "NT5"), ("NK2", "NT5", "IN5")]
+    for i, ref in enumerate(("U1302", "U1303", "U1304", "U1307", "U1308", "U1310", "U1311")):
+        u = part(s, "HC03" if i < 3 else "HC00", ref, *((116.84 + 63.5 * i, 80.01) if i < 3 else (116.84 + 55.88 * (i - 3), 134.62)), side="top")
         m = {"14": "+3V3", "7": "GND"}
         for (a, b, c), (x, y, z) in zip((("1", "2", "3"), ("4", "5", "6"), ("9", "10", "8"), ("12", "13", "11")), bram[4 * i:4 * i + 4]):
             m[a], m[b], m[c] = x, y, z
+        m = {**{q: "GND" for q in ("1", "2", "4", "5", "9", "10", "12", "13")}, **{q: None for q in ("3", "6", "8", "11")}, **m}
         uklad(s, u, m)
-    rzad(s, 312.42, 78.74, 15.24, [("R10k", "R%d" % (n0 + 60 + j), "+3V3", "FN%d" % j) for j in (1, 2, 3)])
-    s.lines(300.0, 100.0, ["U1302-U1304 mają otwarty dren: wyjścia czterech bramek jednego", "wyjścia j są połączone (FNj = 0, gdy którykolwiek punkt żąda", "wyłączenia). R1361-R1363 podciągają."], step=4.5)
+    rzad(s, 312.42, 78.74, 15.24, [("R10k", "R%d" % (n0 + 60 + j), "+3V3", "FN%d" % j) for j in (1, 2, 3)] + [("R10k", "R%d" % (n0 + 64 + i), "+3V3", q) for i, q in enumerate(("PO1", "PO2", "FO3"))])
+    s.lines(300.0, 100.0, ["U1302-U1304 mają otwarty dren: wyjścia trzech bramek jednego", "wyjścia j są połączone (FNj = 0, gdy którykolwiek punkt żąda", "wyłączenia). R1361-R1366 podciągają."], step=4.5)
     s.section(20, 160, 406, 244, "B", "SPRZĘTOWE OGRANICZENIE CZASU IMPULSU, OSOBNO DLA PROGRAMU I DLA PROGU", [
         "R x C = 0,7 s: po ok. 0,6 s (rozrzut 0,3-0,9 s) dana droga wyłącza się sama. Krótszy impuls ustala program. Kolejny impuls tą samą drogą po przerwie ok. 0,6-1,2 s.",
-        "R1351-R1354, C1351-C1354 (4,7 ms): krótkie IRQ1 = 0 po starcie jednego miernika nie wyłącza, gdy program zdąży je skasować."])
-    rzad(s, 33.02, 187.96, 11.43, [q for (a, b, t, d) in (("FO", "TO", "TA", 0), ("TRIP", "TT", "TB", 10)) for j in (1, 2, 3) for q in (("R150k", "R%d" % (n0 + d + j), "%s%d" % (a, j), "%s%d" % (b, j)), ("C4u7L", "C%d" % (n0 + d + j), "%s%d" % (b, j), "GND"), ("R1k", "R%d" % (n0 + 30 + d + j), "%s%d" % (b, j), "%s%d" % (t, j)))])
-    rzad(s, 33.02, 222.25, 11.43, [("C100n", "C%d" % (n0 + 20 + i), "+3V3", "GND") for i in range(8)] + [("R10k", "R%d" % (n0 + 20 + j), "IN%d" % j, "GND") for j in (1, 2, 3)] + [q for k in (1, 2, 3, 4) for q in (("R47k", "R%d" % (n0 + 50 + k), "OC%d_N" % k, "OF%d" % k), ("C100n", "C%d" % (n0 + 50 + k), "+3V3", "OF%d" % k))])
+        "R1351-R1353, C1351-C1353 (4,7 ms): krótkie IRQ1 = 0 po starcie jednego miernika nie wyłącza, gdy program zdąży je skasować."])
+    rzad(s, 33.02, 187.96, 11.43, [q for (a, b, t, d) in (("FO", "TO", "TA", 0), ("TRIP", "TT", "TB", 10)) for j in ((1, 2, 3) if d == 0 else (1, 2, 3, 4, 5)) for q in (("R150k", "R%d" % (n0 + d + j), "%s%d" % (a, j), "%s%d" % (b, j)), ("C4u7L", "C%d" % (n0 + d + j), "%s%d" % (b, j), "GND"), ("R1k", "R%d" % (n0 + 30 + d + j), "%s%d" % (b, j), "%s%d" % (t, j)))])
+    rzad(s, 33.02, 222.25, 11.43, [("C100n", "C%d" % (n0 + 20 + i), "+3V3", "GND") for i in range(9)] + [("R10k", "R%d" % (n0 + 20 + j), "IN%d" % j, "GND") for j in (1, 2, 3, 4, 5)] + [q for k in (1, 2, 3) for q in (("R47k", "R%d" % (n0 + 50 + k), "OC%d_N" % k, "OF%d" % k), ("C100n", "C%d" % (n0 + 50 + k), "+3V3", "OF%d" % k))])
     zasil(s, "+3V3", 381.0, 60.96); zasil(s, "GND", 393.7, 60.96)
-    porty(s, [("OC%d_N" % k, "input") for k in (1, 2, 3, 4)] + [("TRIP%d" % k, "input") for k in (1, 2, 3)] + [("IN%d" % j, "output") for j in (1, 2, 3)] + [("EN%d%d" % (j, k), "input") for j in (1, 2, 3) for k in (1, 2, 3, 4)], 264.16, 184.15, per=6, dx=39.37)
+    porty(s, [("OC%d_N" % k, "input") for k in (1, 2, 3)] + [("TRIP%d" % k, "input") for k in (1, 2, 3, 4, 5)] + [("IN%d" % j, "output") for j in (1, 2, 3, 4, 5)] + [("EN%d%d" % (j, k), "input") for j in (1, 2, 3) for k in (1, 2, 3)] + [("ENK1", "input"), ("ENK2", "input")], 320.04, 176.53, per=12, dx=43.18)
     return s, BOX
 
 
@@ -290,13 +314,13 @@ def sheet_aux(page):
     zasil(s, "+3V3", 119.38, 165.1); zasil(s, "GND", 132.08, 165.1)
     u = part(s, "EE32", "U1503", 63.5, 210.82, side="top"); uklad(s, u, {"1": "GND", "2": "GND", "3": "GND", "4": "GND", "5": "SDA", "6": "SCL", "7": "GND", "8": "+3V3"})
     s.section(206, 20, 406, 240, "B", "EKSPANDER (I2C 0x74) I ZEZWOLENIA PROGU PRĄDU", [
-        "ENjk = 1: punkt k wyłącza wyjście j. Po starcie i po zaniku zasilania pomiaru (M_RST_N = 0) linie U1502 są wejściami, a RN trzymają zero:",
+        "ENjk = 1: punkt k wyłącza wyjście Wj. ENK1, ENK2: próg W1, W2 zamyka też styk K1, K2. Po starcie i po zaniku zasilania pomiaru (M_RST_N = 0) linie U1502 są wejściami, a RN trzymają zero:",
         "próg jest wyłączony, dopóki program nie ustawi mierników i zezwoleń.",
         "PROGRAM: po zerowaniu rejestry wyjść U1502 mają same jedynki, więc NAJPIERW zapisać zera do wyjść, POTEM ustawić kierunek.",
         "Kierunek czytać co obieg: same jedynki znaczą, że było zerowanie i ochrona jest wyłączona.",
         "Zawieszenie programu zezwoleń nie kasuje. SEL, SEH: pomiar prądu wyjść, FLT_T: usterka klucza, FLT5 = 0: zwarcie 5 V na froncie."])
     u = part(s, "TCA9539", "U1502", 256.54, 91.44, side="top")
-    E = ["EN%d%d" % (j, k) for j in (1, 2, 3) for k in (1, 2, 3, 4)] + ["SEL", "SEH", "FLT_T", "FLT5"]
+    E = [q for j in (1, 2, 3) for q in ["EN%d%d" % (j, k) for k in (1, 2, 3)] + [("ENK1", "ENK2", "WOLNE")[j - 1]]] + ["SEL", "SEH", "FLT_T", "FLT5"]
     m = dict(zip([str(k) for k in range(4, 12)] + [str(k) for k in range(13, 21)], E)); m.update({"1": None, "21": "GND", "2": "GND", "3": "M_RST_N", "22": "SCL", "23": "SDA", "24": "+3V3", "12": "GND"}); uklad(s, u, m)
 
     def drab(ref, x, y, sieci, masa):
@@ -308,20 +332,20 @@ def sheet_aux(page):
         drab("RN150%d" % (i + 1), 226.06 + 25.4 * i, 170.18, E[4 * i:4 * i + 4], "GND")
     drab("RN1504", 302.26, 170.18, ("SEL", "SEH", "GND", "GND"), "GND")
     porty(s, [("SCL", "bidirectional"), ("SDA", "bidirectional"), ("M_TRIP", "input"), ("O_W1", "input"), ("O_W2", "input"), ("O_W3", "input"), ("M_IS", "input"), ("M_RST_N", "input")], 139.7, 182.88, per=8)
-    porty(s, [("EN%d%d" % (j, k), "output") for j in (1, 2, 3) for k in (1, 2, 3, 4)] + [("SEL", "output"), ("SEH", "output"), ("FLT_T", "input"), ("FLT5", "input")], 363.22, 66.04, per=16)
+    porty(s, [("EN%d%d" % (j, k), "output") for j in (1, 2, 3) for k in (1, 2, 3)] + [("ENK1", "output"), ("ENK2", "output")] + [("SEL", "output"), ("SEH", "output"), ("FLT_T", "input"), ("FLT5", "input")], 363.22, 66.04, per=16)
     return s, BOX
 
 
 def root_sheet(uuids_out):
-    s = Sheet("EPM01 - moduł pomiarowy i wyłączający EPW EPM", B.proj, rev=B.rev, date="2026-12-29", comments=B.comments(1, "Spis, schemat blokowy, zasady"), refbase=1)
+    s = Sheet("EPM01 - moduł pomiarowy i wyłączający EPW EPM", B.proj, rev=B.rev, date="2026-12-30", comments=B.comments(1, "Spis, schemat blokowy, zasady"), refbase=1)
     s.text("EPW EPM", 20.0, 30.0, size=5.0, bold=True)
-    s.text("Platforma EPW - płytka EPM01 rewizja %s: napięcia przed i za stycznikiem, 4 punkty prądowe, 3 wyjścia wyłączające; procesor i diody na płytce FRONT05" % B.rev, 20.0, 37.0, size=2.0)
+    s.text("Platforma EPW - płytka EPM01 rewizja %s: napięcia przed i za stycznikiem, 3 punkty prądowe, 3 wyjścia 24 V i 2 styki; procesor i diody na płytce FRONT05" % B.rev, 20.0, 37.0, size=2.0)
     s.section(20, 42, 200, 108, "A", "PRZEZNACZENIE I ZASADY", [
-        "Miernik i nadzór rozdzielnicy EG: szyny główne, odpływ MH, odpływ WF, obwody EG.",
-        "Cztery ADE9000 liczą U, I, P, Q, S, PF, f i energie; przebiegi 8 kS/s do oscyloskopu.",
-        "Przekładniki SCT-013-000 100 A / 50 mA, 12 sztuk. Prąd N liczony z sumy faz.",
+        "Miernik i nadzór rozdzielnicy EG: szyny główne, odpływ MH, odpływ WF.",
+        "Trzy ADE9000 liczą U, I, P, Q, S, PF, f i energie; przebiegi 8 kS/s do oscyloskopu.",
+        "Przekładniki SCT-013-000 100 A / 50 mA, 9 sztuk. Prąd N liczony z sumy faz.",
         "Porównanie U1 i U2 pokazuje, czy stycznik główny naprawdę załączył albo się skleił.",
-        "Bilans: szyny główne = MH + WF + obwody EG.",
+        "Różnica szyny - MH - WF = pobór obwodów EG.",
         "Wyłączanie dwiema drogami: program oraz próg prądu w mierniku.",
         "EPM nie zastępuje wyłączników nadprądowych ani RCD.",
         "Część pomiarowa jest połączona z PE i odizolowana od 24 V, procesora i magistral."])
@@ -333,11 +357,11 @@ def root_sheet(uuids_out):
     def block(x1, y1, x2, y2, title, sub):
         s.rect(x1, y1, x2, y2, width=0.35, obstacle=True); s.text(title, x1 + 2.0, y1 + 4.5, bold=True); s.text(sub, x1 + 2.0, y1 + 8.5)
     block(212, 56, 262, 70, "2 x 3 NAPIĘCIA + N", "arkusz 11")
-    block(212, 80, 262, 94, "4 x 3 PRĄDY", "arkusz 12")
-    block(280, 68, 328, 82, "4 x ADE9000", "arkusze 7-10")
+    block(212, 80, 262, 94, "3 x 3 PRĄDY", "arkusz 12")
+    block(280, 68, 328, 82, "3 x ADE9000", "arkusze 7-9")
     block(346, 68, 402, 82, "IZOLACJA, FRONT05", "arkusze 6 i 3")
     block(346, 100, 402, 114, "LOGIKA WYŁĄCZANIA", "arkusz 13")
-    block(346, 128, 402, 142, "3 WYJŚCIA NA CEWKI", "arkusz 14")
+    block(346, 128, 402, 142, "3 WYJŚCIA + 2 STYKI", "arkusze 14 i 10")
     block(212, 128, 262, 142, "24 V Z UPS", "arkusze 2 i 5")
     s.arrow(262, 63, 280, 72); s.arrow(262, 87, 280, 78); s.arrow(328, 75, 346, 75); s.arrow(374, 82, 374, 100); s.arrow(374, 114, 374, 128)
     s.section(206, 156, 406, 246, "D", "DO SPRAWDZENIA PRZED PŁYTKĄ I NA PROTOTYPIE", [
@@ -351,7 +375,7 @@ def root_sheet(uuids_out):
 
 
 def build():
-    return B.build(root_sheet, [sheet_power, sheet_front, sheet_comm, sheet_mpower, sheet_iso] + [lambda p, k=k: sheet_set(p, k) for k in (1, 2, 3, 4)] + [sheet_volt, sheet_ct, sheet_logic, sheet_trip, sheet_aux])
+    return B.build(root_sheet, [sheet_power, sheet_front, sheet_comm, sheet_mpower, sheet_iso] + [lambda p, k=k: sheet_set(p, k) for k in (1, 2, 3)] + [sheet_styki, sheet_volt, sheet_ct, sheet_logic, sheet_trip, sheet_aux])
 
 
 if __name__ == "__main__":
