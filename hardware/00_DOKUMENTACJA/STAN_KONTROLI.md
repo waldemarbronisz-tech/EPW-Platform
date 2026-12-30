@@ -42,6 +42,10 @@ Najmniejsza odległość na wszystkich warstwach razem, mm: 230 V do części po
 
 **Małe diody RGB nie były oglądane przez recenzenta na frontach CORE, ADA, KARIS-8 i ADA Secure.** Porównanie netlist przed i po zamianie: 56 diod, 0 różnic.
 
+## Płytki w obudowie D9MG (model 3D, 30.12)
+
+Cztery urządzenia sprawdzone część po części i pole po polu. Jedna prawdziwa kolizja: F201 i D202 w EPM pod stopką ścianki, poprawione w D.1. Najmniejsze luzy po poprawce: J303 w CORE 0,34 mm, F201 w EPM 0,50 mm, microSD w EPM 0,47 mm. Skrypty: `luzy.py`, `podpory.py`. KARIS-8 (D6MG) nie był tak sprawdzony.
+
 ## Historia: rev. C
 
 **Po trzeciej rundzie** zasilanie i tory cewek EPM01 zostały ułożone jeszcze raz. Tej ostatecznej wersji recenzent już nie oglądał. Sprawdziły ją kontrole automatyczne i pomiar w pliku:

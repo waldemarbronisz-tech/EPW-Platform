@@ -86,7 +86,7 @@ def opisy(b):
     txt("DO 250 V~", 54.0, 62.0, 1.0, 90); txt("NIEBEZPIECZNE NAPIĘCIE", 52.2, 62.0, 0.8, 90)
     for x in (25.3, 35.5, 62.9, 73.1):                  # między łańcuchami dzielników
         txt("230/400 V", x - 1.2, 25.5, 1.8, 90); txt("NIEBEZPIECZNE NAPIĘCIE", x + 1.4, 25.5, 0.9, 90)
-    txt("EPM01 rev. D 2026-12", 12.0, 46.5, 1.0); txt("PROTOTYP DO PRZEGLĄDU", 12.0, 48.4, 0.8); txt("NOT APPROVED FOR MANUFACTURE", 12.0, 50.0, 0.8)
+    txt("EPM01 rev. D.1 2026-12", 12.0, 46.5, 1.0); txt("PROTOTYP DO PRZEGLĄDU", 12.0, 48.4, 0.8); txt("NOT APPROVED FOR MANUFACTURE", 12.0, 50.0, 0.8)
 
     class R_: pass
     r = R_(); r.b = b; logo(r, 4.0, 56.5, 0.38)

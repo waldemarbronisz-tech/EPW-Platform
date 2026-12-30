@@ -4,8 +4,8 @@
 
 | Nr | Co | Kto |
 |---|---|---|
-| 1 | Pomiar D9MG i D6MG, przymiarka wydruków 1:1 | Waldek |
-| 2 | Śruby frontów: otwór 2,5 mm nie daje luzu śrubie M2,5, dobrać po pomiarze słupków | Waldek |
+| 1 | Przymiarka wydruków 1:1 w D9MG i D6MG. Wymiary D9MG są już z modelu 3D, lista w `POMIARY_OBUDOWY.md` | Waldek |
+| 2 | Śruby frontów: otwór 2,5 mm nie daje luzu śrubie M2,5, dobrać po obejrzeniu słupków: w modelu 3D to kołki 2,6-3 mm bez otworu | Waldek |
 | 3 | Dioda RGB 19-337, przekaźnik G5NB-1A4-E, F0505S, G6K, generator Y1251: porównać nóżki z kupioną sztuką | Waldek |
 | 4 | Nóżki STM32G431 i STM32H723 wczytać do CubeMX | program |
 | 5 | ADE9000: praca liczników podczas czytania bufora, na płytce uruchomieniowej | przed EPM |

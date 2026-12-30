@@ -4,11 +4,11 @@
   (title_block
     (title "FRONT05 - Diody")
     (date "2026-12-30")
-    (rev "D")
+    (rev "D.1")
     (company "BroniszLabs")
     (comment 1 "EPW Platform / FRONT05 - EPW EPM: procesor, Ethernet i diody")
     (comment 2 "Arkusz 6/6 - Diody")
-    (comment 3 "Rewizja D (2026-12-30) - projekt do przeglądu przed wykonaniem PCB")
+    (comment 3 "Rewizja D.1 (2026-12-30) - projekt do przeglądu przed wykonaniem PCB")
     (comment 4 "Opis sekcji na arkuszu; połączenia z innymi arkuszami w tabeli")
   )
   (lib_symbols

@@ -4,7 +4,7 @@ import csv, glob, io, os, re, shutil, subprocess, sys, zipfile
 import cairosvg, pcbnew
 K, SRC, OUT = [os.path.abspath(a) for a in sys.argv[1:4]]
 GEN = os.environ["GEN"]; PR = os.environ["PR"]; sys.path.insert(0, GEN)      # jedna płytka na uruchomienie
-T = {"CORE01": ("01_CORE", None, "revE", "E.1", 4), "FRONT01": ("01_CORE", "1_CORE", "revB", "B.3", 2), "ADA01": ("02_ADA", None, "revH", "H.1", 4), "FRONT02": ("02_ADA", "2_ADA", "revC", "C.3", 2), "KARIS01": ("03_KARIS", None, "revB", "B.1", 4), "FRONT03": ("03_KARIS", "3_KARIS-8", "revA", "A.3", 2), "SEC01": ("04_ADA_SECURE", None, "revB", "B.1", 4), "FRONT04": ("04_ADA_SECURE", "4_ADA-Secure", "revA", "A.3", 2), "EPM01": ("05_EPM", None, "revD", "D", 6), "FRONT05": ("05_EPM", None, "revD", "D", 6)}
+T = {"CORE01": ("01_CORE", None, "revE", "E.1", 4), "FRONT01": ("01_CORE", "1_CORE", "revB", "B.3", 2), "ADA01": ("02_ADA", None, "revH", "H.1", 4), "FRONT02": ("02_ADA", "2_ADA", "revC", "C.3", 2), "KARIS01": ("03_KARIS", None, "revB", "B.1", 4), "FRONT03": ("03_KARIS", "3_KARIS-8", "revA", "A.3", 2), "SEC01": ("04_ADA_SECURE", None, "revB", "B.1", 4), "FRONT04": ("04_ADA_SECURE", "4_ADA-Secure", "revA", "A.4", 2), "EPM01": ("05_EPM", None, "revD", "D.1", 6), "FRONT05": ("05_EPM", None, "revD", "D.1", 6)}
 sh = lambda *a: subprocess.run(a, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def widok(pcb, lay, lustro=False):

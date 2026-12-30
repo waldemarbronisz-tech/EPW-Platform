@@ -55,7 +55,7 @@ Diody RGB gasi sprzętowo watchdog. HEARTBEAT to tylko jeden z gotowych efektów
 
 1. **Przed złożeniem** ustawić adres (S301, pozycje 1-7 binarnie, 8 = ustawienia fabryczne) i terminator J501 (tylko na końcach magistrali, niska zworka). Po założeniu frontu nie ma do nich dostępu, tak samo do złącza SWD (J301: 1 = 3,3 V, 2 = SWDIO, 3 = SWCLK, 4 = NRST, 5 = masa).
 2. Taśma FFC **20 żył**, raster 1 mm, **typ A** (styki po tej samej stronie), ok. 15 cm. Oba złącza otwarte w stronę dolnych zacisków, taśma tworzy literę U.
-3. **Płytkę z lampkami przykręcić przez 4 tulejki 3,5 mm.** Bez nich oprze się o szyjkę obudowy (w środku ok. 42 mm, płytka ma 46 mm) i nie dojdzie do słupków. Długość tulejek sprawdzić pomiarem.
+3. **Płytkę z lampkami przykręcić przez 4 tulejki 4 mm.** Bez nich oprze się o szyjkę obudowy (w środku ok. 42 mm, płytka ma 46 mm) i nie dojdzie do słupków. Długość tulejek sprawdzić pomiarem.
 4. Ręcznie lutowane: zaciski, PS501, J301, J501 i złącze J201 od spodu frontu.
 
 ## Zamówienie w JLCPCB

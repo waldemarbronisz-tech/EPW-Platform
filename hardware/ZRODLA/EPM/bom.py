@@ -15,7 +15,7 @@ import importlib  # noqa: E402
 PRJ = os.environ.get("PRJ", "EPM01")
 _parts = importlib.import_module("parts")
 MECH, PARTS = _parts.MECH[PRJ], _parts.PARTS
-REVN = {"EPM01": "D", "FRONT05": "D"}[PRJ]
+REVN = {"EPM01": "D.1", "FRONT05": "D.1"}[PRJ]
 NET = "/home/claude/work/revq/%s.net" % PRJ
 TITLE = {"EPM01": "EPW EPM: pomiar 2 x U, 3 x I i wyłączanie", "FRONT05": "EPW EPM: procesor, Ethernet i diody"}[PRJ]
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/home/claude/work/revq/out"

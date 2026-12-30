@@ -2,7 +2,7 @@
 
 | Nr | Ryzyko | Co zrobić |
 |---|---|---|
-| 1 | Obudowa D9MG niezmierzona | wydruk 1:1 na tekturze 1,6 mm, pomiary z `POMIARY_OBUDOWY.md` |
+| 1 | Obudowa D9MG znana z modelu 3D, nie z pomiaru | wydruk 1:1 na tekturze 1,6 mm, pomiary z `POMIARY_OBUDOWY.md` |
 | 2 | Izolacja PS501 (F0505S, 3 kV DC): karta nie podaje klasy | traktować jako funkcjonalną, PE obowiązkowo; próba napięciem |
 | 3 | Karta ADE9000 nie mówi wprost, czy liczniki pracują podczas czytania bufora | sprawdzić na płytce uruchomieniowej przed zamówieniem |
 | 4 | Przesunięcie próbkowania między miernikami | wyznaczać po starcie z U2 |

@@ -12,7 +12,7 @@ zostawić.
   płytek: CORE, ADA, KARIS-8, ADA Secure i EPM, z listami części, plikami
   produkcyjnymi, raportami i recenzjami. Niezatwierdzone do produkcji,
   niczego nie zbudowano ani nie zmierzono.
-- **EPM rev. D i małe diody RGB** (`hardware/`): zaciski EPM w kolejności L1,
+- **EPM rev. D.1 i małe diody RGB** (`hardware/`): zaciski EPM w kolejności L1,
   L2, L3, N, PE; przekładniki opisane L1 S1 S2 itd.; trzy punkty prądowe
   (szyny, MH, WF) zamiast czterech; dwa styki K1 i K2 do cewek styczników;
   diody RGB 1,6 x 1,6 mm na wszystkich frontach. Mapa rejestrów: jasność

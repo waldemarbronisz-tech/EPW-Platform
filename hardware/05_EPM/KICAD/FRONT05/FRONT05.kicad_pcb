@@ -6,7 +6,7 @@
 
   (paper "A4")
   (title_block
-    (rev "D")
+    (rev "D.1")
   )
 
   (layers
@@ -8686,7 +8686,7 @@
     (stroke (width 0.1) (type default)) (layer "Edge.Cuts") (tstamp 7bd8de88-e482-464c-992f-e3c1de8e933d))
   (gr_line (start 0.4 0) (end 155.2 0)
     (stroke (width 0.1) (type default)) (layer "Edge.Cuts") (tstamp 9180c2ce-994e-4746-b198-d7054d6ff0f1))
-  (gr_text "FRONT05 rev. D 2026-12" (at 32 24) (layer "B.SilkS") (tstamp 6f545a46-3b79-4303-86d6-43f9c1bfa271)
+  (gr_text "FRONT05 rev. D.1 2026-12" (at 32 24) (layer "B.SilkS") (tstamp 6f545a46-3b79-4303-86d6-43f9c1bfa271)
     (effects (font (size 1.2 1.2) (thickness 0.168)) (justify mirror))
   )
   (gr_text "5" (at 32.6 12.6) (layer "F.SilkS") (tstamp 0978aaba-3329-40a7-8707-8489bb142be4)
@@ -8701,13 +8701,13 @@
   (gr_text "RUN" (at 77.3 16.2) (layer "F.SilkS") (tstamp 2ee59110-e475-4750-9393-f4deb62f58a4)
     (effects (font (size 1.3 1.3) (thickness 0.182)))
   )
-  (gr_text "microSD" (at 110.7 3.2) (layer "F.SilkS") (tstamp 307f4f55-6195-4724-82ac-432f3b26ba8a)
+  (gr_text "microSD" (at 106 23.6) (layer "F.SilkS") (tstamp 307f4f55-6195-4724-82ac-432f3b26ba8a)
     (effects (font (size 1.2 1.2) (thickness 0.168)))
   )
   (gr_text "TX" (at 77.3 21.4) (layer "F.SilkS") (tstamp 3325dfa9-605b-43c1-a009-4962f81b514b)
     (effects (font (size 1.3 1.3) (thickness 0.182)))
   )
-  (gr_text "LAN" (at 139.7 41.5) (layer "F.SilkS") (tstamp 3c5bbe22-7533-4fc5-b8b1-0f9d0edff243)
+  (gr_text "LAN" (at 139.7 40.6) (layer "F.SilkS") (tstamp 3c5bbe22-7533-4fc5-b8b1-0f9d0edff243)
     (effects (font (size 1.4 1.4) (thickness 0.196)))
   )
   (gr_text "24 V DC" (at 14.7 25.4) (layer "F.SilkS") (tstamp 46899916-9843-4b8e-a6ee-35a42f90310b)

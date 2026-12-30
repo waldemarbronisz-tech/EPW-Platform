@@ -3,7 +3,7 @@ Część pomiarowa (GND_M, +3V3_M) jest odizolowana od logiki (GND, +5V, +3V3)."
 from common import DOWN, LEFT, RIGHT, UP, Board, Sheet, part, pin_net, porty, pwr, rs485, rzad, sheet_symbol, uklad, vpart, zacisk, zasil
 from parts import J_SZYBKA, J_WOLNA
 
-B = Board("EPM01", "D", "EPW EPM: pomiar 2 x U, 3 x I i wyłączanie", [
+B = Board("EPM01", "D.1", "EPW EPM: pomiar 2 x U, 3 x I i wyłączanie", [
     ("01_zasilanie", "Zasilanie i zaciski", 2), ("02_front_magistrala", "Taśmy do FRONT05", 3), ("03_rs485", "Komunikacja RS-485", 4), ("04_zasilanie_pomiaru", "Zasilanie części pomiarowej", 5), ("05_izolacja", "Izolacja sygnałów", 6),
     ("06_szyny_glowne", "Pomiar 1: szyny główne", 7), ("07_odplyw_MH", "Pomiar 2: odpływ MH", 8), ("08_odplyw_WF", "Pomiar 3: odpływ WF", 9), ("09_styki", "Styki wyłączające K1 i K2", 10),
     ("10_napiecia", "Napięcia przed i za stycznikiem", 11), ("11_zaciski_zegar", "Zaciski przekładników i zegar", 12), ("12_logika_wylaczania", "Logika wyłączania", 13), ("13_wyjscia_wylaczajace", "Wyjścia wyłączające", 14), ("14_pomocnicze", "Pomiary pomocnicze i ekspander", 15)])

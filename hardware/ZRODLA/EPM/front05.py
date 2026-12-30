@@ -3,7 +3,7 @@ import json
 from common import DOWN, LEFT, RIGHT, UP, Board, Sheet, part, pin_net, porty, pwr, rzad, sheet_symbol, uklad, vpart, zasil
 from parts import J_SZYBKA, J_WOLNA
 
-B = Board("FRONT05", "D", "EPW EPM: procesor, Ethernet i diody", [
+B = Board("FRONT05", "D.1", "EPW EPM: procesor, Ethernet i diody", [
     ("01_tasmy_zasilanie", "Taśmy i zasilanie", 2), ("02_procesor", "Procesor", 3), ("03_ethernet", "Ethernet", 4), ("04_pamieci_nastawy", "Pamięci, adres, watchdog", 5), ("05_diody", "Diody", 6)])
 BOX = (20, 246, 250, 36, 5)
 

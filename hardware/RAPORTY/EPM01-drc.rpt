@@ -1,123 +1,7 @@
 ** Drc report for EPM01.kicad_pcb **
-** Created on 2026-12-30T11:46:57+0100 **
+** Created on 2026-12-30T13:30:01+0100 **
 
-** Found 88 DRC violations **
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(67.9600 mm, 75.8000 mm): PCB text 'NC' on F.Silkscreen
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(78.1200 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(83.2000 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(93.3600 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-    @(88.2800 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-    @(73.0400 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-    @(98.4400 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(62.8800 mm, 75.8000 mm): PCB text 'K2' on F.Silkscreen
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(57.8000 mm, 75.8000 mm): PCB text 'K2' on F.Silkscreen
-    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(110.6000 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(35.4800 mm, 75.8000 mm): PCB text 'NC' on F.Silkscreen
-    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
-    @(40.5600 mm, 75.8000 mm): PCB text 'K1' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
-    @(30.4000 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
-    @(25.3200 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
-    @(45.6400 mm, 75.8000 mm): PCB text 'K1' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(48.4125 mm, 49.5100 mm): Polygon of Q1001 on F.Silkscreen
-    @(49.5000 mm, 49.8500 mm): Segment of K1001 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(130.9200 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(115.6800 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(120.7600 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(125.8400 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(146.1600 mm, 12.3000 mm): PCB text 'B' on F.Silkscreen
-    @(145.2700 mm, 12.6700 mm): Segment of J401 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(146.1600 mm, 12.3000 mm): PCB text 'B' on F.Silkscreen
-    @(146.6000 mm, 11.6700 mm): Reference field of J401
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(140.5000 mm, 12.1900 mm): Segment of U402 on F.Silkscreen
-    @(141.0800 mm, 12.3000 mm): PCB text 'A' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(136.0000 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(151.2400 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(141.0800 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
-    @(146.1600 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
-    @(20.2400 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
-    @(15.1600 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+** Found 89 DRC violations **
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
     @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
@@ -128,24 +12,124 @@
     @(5.0000 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
+    @(40.5600 mm, 75.8000 mm): PCB text 'K1' on F.Silkscreen
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(45.6400 mm, 75.8000 mm): PCB text 'K1' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(48.4125 mm, 49.5100 mm): Polygon of Q1001 on F.Silkscreen
+    @(49.5000 mm, 49.8500 mm): Segment of K1001 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(15.1600 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(25.3200 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(30.4000 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(20.2400 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(2.4000 mm, 75.9890 mm): Segment of X1201 on F.Silkscreen
+    @(35.4800 mm, 75.8000 mm): PCB text 'NC' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
     @(114.4000 mm, 26.7900 mm): Reference field of J302
     @(114.7373 mm, 27.0225 mm): Segment of R1361 on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
-    @(20.7400 mm, 76.8594 mm): Segment of C720 on B.Silkscreen
-    @(20.2400 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
+    @(57.8000 mm, 75.8000 mm): PCB text 'K2' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
-    @(89.5000 mm, 77.3100 mm): Segment of D821 on B.Silkscreen
-    @(88.2800 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
+    @(67.9600 mm, 75.8000 mm): PCB text 'NC' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
-    @(136.0000 mm, 9.6000 mm): PCB text 'W3' on B.Silkscreen
-    @(136.5000 mm, 8.5400 mm): Segment of D1405 on B.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+    @(62.8800 mm, 75.8000 mm): PCB text 'K2' on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
-    @(132.0000 mm, 8.5400 mm): Segment of D1404 on B.Silkscreen
-    @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(141.0800 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(136.0000 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(140.5000 mm, 12.1900 mm): Segment of U402 on F.Silkscreen
+    @(141.0800 mm, 12.3000 mm): PCB text 'A' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(145.2700 mm, 12.6700 mm): Segment of J401 on F.Silkscreen
+    @(146.1600 mm, 12.3000 mm): PCB text 'B' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(146.6000 mm, 11.6700 mm): Reference field of J401
+    @(146.1600 mm, 12.3000 mm): PCB text 'B' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(125.8400 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(120.7600 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(115.6800 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(110.6000 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(88.2800 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(93.3600 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+    @(98.4400 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(130.9200 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(146.1600 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(108.0000 mm, 75.9890 mm): Segment of X1203 on F.Silkscreen
+    @(151.2400 mm, 75.8000 mm): PCB text 'EKR' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(78.1200 mm, 75.8000 mm): PCB text 'S2' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
+    @(83.2000 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(73.0400 mm, 75.8000 mm): PCB text 'S1' on F.Silkscreen
+    @(55.2000 mm, 75.9890 mm): Segment of X1202 on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; warning
     @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
@@ -154,30 +138,43 @@
     Rule: board setup constraints silk; warning
     @(125.8400 mm, 9.6000 mm): PCB text 'W1' on B.Silkscreen
     @(126.7500 mm, 8.5400 mm): Segment of D1403 on B.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(132.0000 mm, 8.5400 mm): Segment of D1404 on B.Silkscreen
+    @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
     @(136.0000 mm, 9.6000 mm): PCB text 'W3' on B.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(125.8400 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(115.6800 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(110.6000 mm, 9.6000 mm): PCB text '24V' on B.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(93.3600 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
+    @(136.5000 mm, 8.5400 mm): Segment of D1405 on B.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(89.5000 mm, 77.3100 mm): Segment of D821 on B.Silkscreen
+    @(88.2800 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(20.7400 mm, 76.8594 mm): Segment of C720 on B.Silkscreen
+    @(20.2400 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(98.4400 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
+    @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
     @(10.0800 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
+    @(93.3600 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
     @(125.8400 mm, 9.6000 mm): PCB text 'W1' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(136.0000 mm, 9.6000 mm): PCB text 'W3' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(120.7600 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(78.1200 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
@@ -186,52 +183,55 @@
     @(73.0400 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(130.9200 mm, 9.6000 mm): PCB text 'W2' on B.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(120.7600 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
+    @(110.6000 mm, 9.6000 mm): PCB text '24V' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(110.6000 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(15.1600 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
+    @(125.8400 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(20.2400 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(120.7600 mm, 12.3000 mm): PCB text 'TR+' on F.Silkscreen
+    @(15.1600 mm, 77.4000 mm): PCB text 'S1' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(30.4000 mm, 12.3000 mm): PCB text 'U1 L3' on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(125.8400 mm, 12.3000 mm): PCB text 'W1' on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(20.2400 mm, 12.3000 mm): PCB text 'U1 L2' on F.Silkscreen
+    @(115.6800 mm, 77.4000 mm): PCB text 'S2' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(110.6000 mm, 12.3000 mm): PCB text '24V' on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
-    @(115.6800 mm, 12.3000 mm): PCB text '0V' on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(88.2800 mm, 12.3000 mm): PCB text 'N' on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(57.8000 mm, 12.3000 mm): PCB text 'U2 L1' on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
-    Local override; warning
-    @(78.1200 mm, 12.3000 mm): PCB text 'U2 L3' on F.Silkscreen
+    @(30.4000 mm, 12.3000 mm): PCB text 'U1 L3' on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(67.9600 mm, 12.3000 mm): PCB text 'U2 L2' on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(141.0800 mm, 12.3000 mm): PCB text 'A' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(115.6800 mm, 12.3000 mm): PCB text '0V' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(120.7600 mm, 12.3000 mm): PCB text 'TR+' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(125.8400 mm, 12.3000 mm): PCB text 'W1' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(78.1200 mm, 12.3000 mm): PCB text 'U2 L3' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(57.8000 mm, 12.3000 mm): PCB text 'U2 L1' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(88.2800 mm, 12.3000 mm): PCB text 'N' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(20.2400 mm, 12.3000 mm): PCB text 'U1 L2' on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(40.5600 mm, 12.3000 mm): PCB text 'N' on F.Silkscreen
@@ -281,6 +281,10 @@
     Rule: board setup constraints courtyard; warning
     @(146.6000 mm, 14.0000 mm): Footprint J401
     @(151.2000 mm, 15.0000 mm): Footprint H2
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; warning
+    @(105.2500 mm, 19.5500 mm): Footprint D202
+    @(105.0000 mm, 24.0000 mm): Footprint U1303
 [track_dangling]: Track has unconnected end
     Local override; warning
     @(149.2000 mm, 33.3000 mm): Track [U_DE] on F.Cu, length 0.4000 mm

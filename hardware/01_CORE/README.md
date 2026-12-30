@@ -9,7 +9,7 @@ Stan na 29.12.2026. **Status: schematy i obie płytki ze ścieżkami gotowe do p
 | Cecha | CORE01 | FRONT01 |
 |---|---|---|
 | Płytka | 71,65 x 86,6 mm, 4 warstwy, montaż dwustronny | 154,8 x 46 mm, 2 warstwy, 62 elementy |
-| Miejsce | obok Raspberry Pi 5 w Gainta D9MG | pod przezroczystą pokrywą, na 4 tulejkach 3,5 mm |
+| Miejsce | obok Raspberry Pi 5 w Gainta D9MG | pod przezroczystą pokrywą, na 4 tulejkach 4 mm |
 | Zasilanie | 20,4-28 V DC, na płytce 5,1 V: 3 A ciągle (do potwierdzenia), 4 A po próbie cieplnej | z CORE01 taśmą 20 żył |
 | DRC | 0 błędów, 0 brakujących połączeń | 0 błędów, 0 brakujących połączeń |
 | Koszt | ok. 1000 zł z Raspberry Pi 5 4 GB (555 zł), wentylatorem i obudową | ok. 44 zł |

@@ -22,3 +22,5 @@ Recenzent pracował na plikach KiCad i kartach, bez wglądu w generator. Nic nie
 **Niesprawdzone:** nóżki 19-337 (rysunek w karcie był dla recenzenta nieczytelny, projektant odczytał je z rysunku), pełny opis TPS4H160B, metal wewnątrz zacisków, grzanie, rzeczywiste przebiegi włączania.
 
 Poprawki 1-3 sprawdziły skrypt `odstepy.py` i DRC, nie ten sam recenzent po raz drugi.
+
+**D.1 (30.12, po recenzji):** F201 i D202 przesunięte spod stopki ścianki obudowy, strona 24 V ułożona od nowa. Sprawdzone automatycznie (DRC, netlista, odstępy), recenzent tej wersji nie oglądał.

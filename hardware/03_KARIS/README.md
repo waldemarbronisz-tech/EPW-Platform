@@ -61,7 +61,7 @@ W trybie 0-10 V nie da się odróżnić przerwanego przewodu od 0 V. Tam, gdzie 
 
 1. **Przed złożeniem** ustawić adres (S301, pozycje 1-7 binarnie, 8 = ustawienia fabryczne) i terminator J501 (tylko na końcach magistrali). Pod frontem nie ma do nich dostępu, tak samo do SWD (J301: 1 = 3,3 V, 2 = SWDIO, 3 = SWCLK, 4 = NRST, 5 = masa).
 2. Taśma FFC **20 żył**, raster 1 mm, **typ A**, ok. 15 cm.
-3. Front na 4 tulejkach 3,5 mm; długość sprawdzić pomiarem.
+3. Front na 4 tulejkach 4 mm; długość sprawdzić pomiarem.
 4. Ręcznie lutowane: zaciski, PS501, J301, J501 i złącze J201 od spodu frontu.
 
 ## Zamówienie w JLCPCB

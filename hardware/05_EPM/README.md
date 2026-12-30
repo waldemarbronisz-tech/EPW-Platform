@@ -1,4 +1,4 @@
-# EPW EPM: EPM01 rev. D i FRONT05 rev. D
+# EPW EPM: EPM01 rev. D.1 i FRONT05 rev. D.1
 
 30.12.2026. Miernik i nadzór rozdzielnicy EG. **Projekt płytek gotowy, NIE ZATWIERDZONY DO PRODUKCJI, nic nie zbudowano ani nie zmierzono. Program modułu nie istnieje.** Rev. A-C to archiwum.
 
@@ -81,11 +81,12 @@ Po każdym zaniku zasilania części pomiarowej sprzęt kasuje wszystkie zezwole
 
 ## Montaż
 
-- Elementy z obu stron, od spodu tylko niskie (do 1,8 mm): pod płytką jest ok. 2,5 mm.
+- Elementy z obu stron, od spodu tylko niskie (do 1,8 mm): pod płytką jest ok. 2,9 mm, a na 2 mm od krawędzi tylko 0,3 mm.
 - Nóżki przewlekane obciąć do 1,5 mm.
 - Płytka 6-warstwowa, miedź wewnętrzna 35 µm.
 - Dwie taśmy FFC 20 żył, 1 mm, typ A, do 15 cm: J301 do J201, J302 do J202. **Nie zamienić.**
 - Śruby M3 bez podkładek szerszych niż 6 mm: przy H1 jest 5,6 mm od łba do 230 V.
+- Front na 4 tulejkach 4 mm.
 - RJ45 jest od spodu frontu, nad zaciskami WF: wymaga wycięcia w obudowie.
 - Inny czujnik: przekładnik .../5 A = 2 x 10 mΩ 2512 zamiast 5,1 Ω; cewka Rogowskiego = 2 x 4,7 kΩ zamiast 5,1 Ω i dołożone kondensatory C7x0/C7x1.
 

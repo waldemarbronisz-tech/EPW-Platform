@@ -42,7 +42,7 @@ def opisy(b):
         x, y = pos(q); txt(s, x + 5.6, y, 1.3)
     for i, s in enumerate(("5V", "3V3", "0V")):
         x, y = pos("TP20%d" % (i + 1)); txt(s, x, y + 1.7, 0.8)
-    txt("LAN", pl.X(140.0), 41.5, 1.4); txt("microSD", pl.X(111.0), 3.2, 1.2); txt("FRONT05 rev. D 2026-12", 32.0, 24.0, 1.2, 0, pcbnew.B_SilkS)
+    txt("LAN", pl.X(140.0), 40.6, 1.4); txt("microSD", pl.X(106.3), 23.6, 1.2); txt("FRONT05 rev. D.1 2026-12", 32.0, 24.0, 1.2, 0, pcbnew.B_SilkS)
     for f in b.GetFootprints():
         if f.GetReference() in sc: f.SetPath(pcbnew.KIID_PATH(sc[f.GetReference()]))
         fab = pcbnew.B_Fab if f.IsFlipped() else pcbnew.F_Fab; f.Reference().SetLayer(fab); f.Value().SetLayer(fab)
