@@ -26,22 +26,29 @@ InternalBitGate (the bit's own panel level, audit, a forced bit
 refuses): TOGGLE flips it, PULSE sets it and clears it pulse_ms later.
 No confirmation popup - a push button IS the confirmation.
 """
+import time
+
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSlider, QVBoxLayout,
+                               QWidget)
 
 from epw_os.core.access_manager import AccessLevel
 from epw_os.core.logging import log
 from epw_os.core.screen_set import has_screen, initial_screen_id, screen_document, screen_list
 from epw_os.gui.synoptic.screen_state import BUTTON_MODE_PULSE, command_for_toggle, push_button_mode
+from shared import alarm_buttons as AB
 from epw_os.gui.synoptic.screen_widget import SynopticScreenWidget
 from epw_os.i18n import tr
 
 
 class PageSynoptic(QWidget):
     def __init__(self, tag_manager, project_manager=None, apparatus_registry=None, access_manager=None,
-                 command_manager=None, parent=None, internal_bits=None):
+                 command_manager=None, parent=None, internal_bits=None, intrusion_manager=None,
+                 black_box=None):
         super().__init__(parent)
         self.tag_manager = tag_manager
+        self.black_box = black_box                  # Etap G: the time slider reads the past from it
+        self.intrusion_manager = intrusion_manager  # Etap E: the alarm buttons ask it, it asks CommandManager
         self.project_manager = project_manager
         self.apparatus_registry = apparatus_registry
         self.access_manager = access_manager
@@ -78,6 +85,30 @@ class PageSynoptic(QWidget):
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.status_label)
 
+        # Etap G: the black box's time slider. Replay shows a past moment
+        # through the same widget and the same TagReader; every control
+        # is inactive until "Live". Hidden on a core without a box.
+        self.replay_row = QWidget(self)
+        replay_layout = QHBoxLayout(self.replay_row)
+        replay_layout.setContentsMargins(0, 0, 0, 0)
+        self.replay_button = QPushButton(tr("pages.synoptic.replay_button"))
+        self.replay_button.setCheckable(True)
+        self.replay_button.toggled.connect(self._toggle_replay)
+        replay_layout.addWidget(self.replay_button)
+        self.replay_slider = QSlider(Qt.Orientation.Horizontal)
+        self.replay_slider.setEnabled(False)
+        self.replay_slider.valueChanged.connect(self._on_replay_slider)
+        replay_layout.addWidget(self.replay_slider, stretch=1)
+        self.replay_time = QLabel("")
+        self.replay_time.setMinimumWidth(150)
+        replay_layout.addWidget(self.replay_time)
+        self.replay_dump_button = QPushButton(tr("pages.synoptic.replay_dump"))
+        self.replay_dump_button.clicked.connect(self.dump_black_box)
+        replay_layout.addWidget(self.replay_dump_button)
+        layout.addWidget(self.replay_row)
+        self.replay_row.setVisible(black_box is not None)
+        self._replay_start = 0.0
+
         self.screen = SynopticScreenWidget(self)
         self.screen.object_clicked.connect(self._on_object_clicked)
         layout.addWidget(self.screen, stretch=1)
@@ -101,6 +132,8 @@ class PageSynoptic(QWidget):
                 if isinstance(point, dict) and point.get("tag"):
                     analog_units[point["tag"]] = point.get("unit") or ""
         self._document = screens or {}
+        if self.replay_button.isChecked():
+            self.replay_button.setChecked(False)    # a new project is read live
         self.screen.set_sources(self.tag_manager, self.apparatus_registry, analog_units)
 
         entries = screen_list(self._document) if self._document else []
@@ -155,10 +188,91 @@ class PageSynoptic(QWidget):
             timer.stop()
         self.screen.shutdown()
 
+    # -- Etap G: replay ----------------------------------------------------------------
+
+    @property
+    def replaying(self) -> bool:
+        return self.screen.replaying
+
+    def _toggle_replay(self, checked: bool):
+        if not checked:
+            self.replay_slider.setEnabled(False)
+            self.replay_time.setText("")
+            self.replay_button.setText(tr("pages.synoptic.replay_button"))
+            self.screen.set_replay(None)
+            self._update_status(bool(self._document))
+            return
+        span = self.black_box.span() if self.black_box is not None else None
+        if span is None or span[1] - span[0] < 1.0:
+            self.replay_button.blockSignals(True)
+            self.replay_button.setChecked(False)
+            self.replay_button.blockSignals(False)
+            self.status_label.setText(tr("pages.synoptic.replay_empty"))
+            self.status_label.setVisible(True)
+            return
+        self._replay_start = span[0]
+        seconds = int(span[1] - span[0])
+        self.replay_slider.blockSignals(True)
+        self.replay_slider.setRange(0, seconds)
+        self.replay_slider.setValue(seconds)
+        self.replay_slider.blockSignals(False)
+        self.replay_slider.setEnabled(True)
+        self.replay_button.setText(tr("pages.synoptic.replay_live"))
+        self._on_replay_slider(seconds)
+
+    def show_moment(self, at: float):
+        """Replays the moment `at` (epoch seconds): the slider moves there
+        and the screen reads the black box's snapshot of it."""
+        if not self.replay_button.isChecked():
+            self.replay_button.setChecked(True)
+        if not self.replay_button.isChecked():
+            return
+        self.replay_slider.setValue(int(round(at - self._replay_start)))
+
+    def _on_replay_slider(self, value: int):
+        if not self.replay_button.isChecked() or self.black_box is None:
+            return
+        snapshot = self.black_box.state_at(self._replay_start + value)
+        if snapshot is None:
+            return
+        self.screen.set_replay(snapshot)
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(snapshot.at))
+        self.replay_time.setText(stamp)
+        self.status_label.setText(tr("pages.synoptic.replay_status", time=stamp))
+        self.status_label.setVisible(True)
+
+    def dump_black_box(self) -> str:
+        """Writes the box to a file (Operator). Returns the path, or ""."""
+        if self.black_box is None:
+            return ""
+        main_window = self.window()
+        access = self.access_manager or getattr(main_window, "access_manager", None)
+        if access is not None and not access.has_access(AccessLevel.OPERATOR):
+            deny = getattr(main_window, "deny_access", None)
+            if callable(deny):
+                deny(AccessLevel.OPERATOR, tr("pages.synoptic.replay_access_purpose"))
+            return ""
+        actor, _user_id, _level = self._who(access)
+        try:
+            path = self.black_box.dump(reason="panel", actor=actor)
+        except Exception as exc:  # noqa: BLE001 - the reason goes to the person, never a traceback
+            QMessageBox.warning(self, tr("pages.synoptic.replay_dumped_title"),
+                                tr("pages.synoptic.replay_dump_failed", reason=str(exc)))
+            return ""
+        events = self.black_box.status().get("events", 0)
+        QMessageBox.information(self, tr("pages.synoptic.replay_dumped_title"),
+                                tr("pages.synoptic.replay_dumped", events=events, path=path))
+        return path
+
     # -- commands ----------------------------------------------------------------------
 
     def _on_object_clicked(self, obj, presentation, global_pos):
+        if self.replaying:
+            return                                  # etap G: the past takes no commands
         if presentation is None or not presentation.commandable:
+            return
+        if presentation.action:
+            self.press_alarm_button(obj, presentation.action, presentation.target)
             return
         if presentation.bit:
             self.press_button(obj, presentation.bit)
@@ -207,6 +321,96 @@ class PageSynoptic(QWidget):
             return True
         current = self.tag_manager.get_value(bit_id) if self.tag_manager is not None else None
         return self._write_bit(gate, bit_id, not bool(current))
+
+    # -- alarm buttons (Etap E) --------------------------------------------------------
+
+    def press_alarm_button(self, obj, action: str, target: str) -> bool:
+        """One click of an alarm button: ask the intrusion system for
+        `action` on `target` (a zone or line id of the project).
+
+        The level is the one the intrusion page asks for the same action
+        (Operator to arm, disarm, silence; Engineer to bypass or walk-
+        test), the person confirms first, and the request goes to
+        IntrusionManager.request_action() - with an ADA-SEC module that
+        is a request through CommandManager to the module, never a
+        write of an output from here. A refusal is shown with its
+        reason; an arm that meets an open line asks "arm anyway?" with
+        the lines named, exactly as the intrusion page does."""
+        main_window = self.window()
+        access = self.access_manager or getattr(main_window, "access_manager", None)
+        needed = AccessLevel.ENGINEER if action in AB.ENGINEER_ACTIONS else AccessLevel.OPERATOR
+        if access is not None and not access.has_access(needed):
+            deny = getattr(main_window, "deny_access", None)
+            if callable(deny):
+                deny(needed, tr("pages.synoptic.alarm_access_purpose", action=self._alarm_action_label(action)))
+            return False
+        manager = self.intrusion_manager or getattr(main_window, "intrusion_manager", None)
+        if manager is None:
+            self._refuse_alarm(action, target, tr("pages.synoptic.alarm_no_intrusion"))
+            return False
+        target_name = self._alarm_target_name(manager, action, target)
+        if not self.confirm_alarm_action(action, target_name):
+            return False
+        actor, user, level = self._who(access)
+        result = manager.request_action(action, target or None, actor=actor, level=level, user=user)
+        if result.needs_confirmation:
+            if not self.confirm_arm_anyway(manager, target, target_name, result):
+                return False
+            result = manager.request_action(action, target or None, actor=actor, level=level, user=user, force=True)
+        if not result.accepted:
+            self._refuse_alarm(action, target_name, result.reason or "?")
+            return False
+        return True
+
+    def _who(self, access) -> tuple:
+        """(actor for the register, signed-in user id or None, level) -
+        the same three the intrusion page passes."""
+        getter = getattr(access, "current_actor", None)
+        level = getattr(access, "level", None) or AccessLevel.OPERATOR
+        actor = getter() if callable(getter) else level
+        user_getter = getattr(access, "current_user_id", None)
+        user = user_getter() if callable(user_getter) else None
+        return actor, user, level
+
+    @staticmethod
+    def _alarm_action_label(action: str) -> str:
+        return tr(f"pages.synoptic.alarm_action_{action.lower()}") if action in AB.ALARM_ACTIONS else action
+
+    @staticmethod
+    def _alarm_target_name(manager, action: str, target: str) -> str:
+        kind = AB.target_kind(action)
+        if kind == "zone":
+            zone = next((z for z in manager.get_zones() if z["id"] == target), None)
+            return zone["name"] if zone else (target or "?")
+        if kind == "line":
+            line = next((l for l in manager.get_lines() if l["id"] == target), None)
+            return line["name"] if line else (target or "?")
+        return tr("pages.synoptic.alarm_target_system")
+
+    def confirm_alarm_action(self, action: str, target_name: str) -> bool:
+        """"Arm 'Parter'?" before anything is asked - a subclass or a test
+        can replace it."""
+        answer = QMessageBox.question(
+            self, tr("pages.synoptic.alarm_confirm_title"),
+            tr("pages.synoptic.alarm_confirm_text", action=self._alarm_action_label(action), target=target_name),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def confirm_arm_anyway(self, manager, zone_id: str, zone_name: str, result) -> bool:
+        """The intrusion page's own ArmConfirmPopup, naming the open and
+        faulted lines - never a silent force."""
+        from epw_os.gui.pages.page_intrusion import ArmConfirmPopup
+        lines_by_id = {l["id"]: l for l in manager.get_lines()}
+        violated = [lines_by_id[lid]["name"] for lid in result.violated_line_ids if lid in lines_by_id]
+        faulted = [lines_by_id[lid]["name"] for lid in result.fault_line_ids if lid in lines_by_id]
+        popup = ArmConfirmPopup(zone_name, violated, faulted, self)
+        return bool(popup.exec())
+
+    def _refuse_alarm(self, action: str, target_name: str, reason: str):
+        log.warning(f"Synoptic alarm button {action} {target_name!r} refused: {reason}")
+        QMessageBox.warning(self, tr("pages.synoptic.alarm_refused_title"),
+                            tr("pages.synoptic.alarm_refused_text", action=self._alarm_action_label(action),
+                               target=target_name, reason=reason))
 
     def _end_pulse(self, bit_id: str):
         gate = self.internal_bits or getattr(self.window(), "internal_bits", None)

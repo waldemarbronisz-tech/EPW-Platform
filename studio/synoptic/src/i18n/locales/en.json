@@ -261,7 +261,22 @@
     "toggle": "Toggle (each click flips the bit)",
     "pulse": "Pulse (TRUE, then FALSE after the time below)",
     "pulse_ms": "Pulse [ms]",
-    "no_bit": "No bit - the button does nothing on the panel."
+    "no_bit": "No bit - the button does nothing on the panel.",
+    "action": "Action",
+    "action_hint": "What the button does: write a bit of the logic, or ask the alarm system (arm, disarm, bypass, walk test, silence) - as a request the alarm system decides on.",
+    "action_bit": "Write a bit (below)",
+    "action_arm_full": "Alarm: arm zone",
+    "action_arm_night": "Alarm: arm zone at night",
+    "action_disarm": "Alarm: disarm zone",
+    "action_bypass_line": "Alarm: bypass line",
+    "action_unbypass_line": "Alarm: lift line bypass",
+    "action_walk_test_start": "Alarm: start walk test (zone)",
+    "action_walk_test_stop": "Alarm: stop walk test (zone)",
+    "action_silence": "Alarm: silence the sounder",
+    "target_zone": "Zone (id)",
+    "target_line": "Line (id)",
+    "target_hint": "The identifier of a zone or line from this project's Alarm department - Check project reports one that does not exist.",
+    "action_note": "On the panel the click asks for confirmation and goes as a request to the alarm system (through the command manager when an ADA-SEC module owns the alarm); a refusal shows its reason. The preview here does not operate it."
   },
   "preview": {
     "live": "LIVE - the controller",

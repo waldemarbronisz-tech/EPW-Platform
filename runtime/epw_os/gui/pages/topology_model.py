@@ -61,6 +61,19 @@ class CardNode:
         model = self.model or "?"
         return f"{self.card_id}    {model}    {address}"
 
+    # shared/project_format.py's Card and ProjectManager.config["devices"]
+    # both call these two fields `id` and `modbus_unit_id`. The device
+    # network view reads ONE shape, so the odd name out is this one -
+    # aliased here rather than teaching the view two spellings, which is
+    # how a reader starts quietly missing one of them.
+    @property
+    def id(self) -> str:
+        return self.card_id
+
+    @property
+    def modbus_unit_id(self):
+        return self.unit_id
+
 
 @dataclass(frozen=True)
 class BusNode:

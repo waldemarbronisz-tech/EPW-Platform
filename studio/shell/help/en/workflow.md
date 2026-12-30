@@ -37,11 +37,15 @@ boiler room, the gate). A card sits in one location and every point on
 it inherits that location by default. Without this you cannot later
 answer "where is this terminal".
 
-## Step 4. I/O cards and the bus
+## Step 4. Device assembly and the buses
 
-[I/O Cards](help://io_cards) — one row per physical module: the id (the
-first segment of every address), the model, which channel kinds it has
-and how many of each, its Modbus address, its location.
+[Device assembly configuration](help://io_cards) — one row per
+physical module: the id (the first segment of every address), the
+model, which channel kinds it has and how many of each, its Modbus
+address, bus A or B, its location. The ADA-16, KARIS-8 and ADA-SEC
+modules have their own tabs with settings; a controller in live view
+can also discover them on the bus. The board under the Raspberry Pi has
+its own branch: [CORE board](help://core_board).
 
 **This is the moment points come into existence.** A card `ELA1` with 32
 DI channels creates `ELA1.DI.1` … `ELA1.DI.32` in the point registry,
@@ -132,6 +136,9 @@ state](help://controller), the live settings and the counters.
 
 - [MQTT Integration](help://mqtt) — if the controller is to talk to Home
   Assistant.
+- [EPW Connect](help://connect) and [Energy](help://energy) — if the
+  controller is to read an inverter, a meter or storage and balance
+  loads.
 - [Object Links](help://object_links) — if controllers are to see each
   other's values.
 - [Protection Tests](help://protection_tests) — after commissioning, as

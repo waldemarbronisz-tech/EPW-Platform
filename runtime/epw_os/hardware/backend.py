@@ -91,10 +91,24 @@ class HardwareBackend:
     def set_led(self, name: str, on: bool):
         """One of STATUS_LEDS."""
 
+    def read_leds(self) -> dict:
+        """{name: bool} for STATUS_LEDS, READ BACK from the pins (the
+        driven level of each output line), not remembered from set_led():
+        the screen shows what the pin says, never what we meant to set
+        (etap H, rozszerzenie). Raises OSError when the read fails."""
+        raise OSError("this backend cannot read its LED pins back")
+
     # -- RGB (LP5012) ------------------------------------------------------------------------
 
     def set_rgb(self, index: int, red: int, green: int, blue: int, brightness: int):
         """LED 1-4, colour 0-255 each, brightness 0-255."""
+
+    def read_rgb(self) -> dict:
+        """{1..4: (red, green, blue, brightness)} READ BACK from the
+        LP5012's OUTx_COLOR / LEDx_BRIGHTNESS registers - the colour the
+        chip drives, not the one last written. Raises OSError when the
+        chip does not answer (no CORE_OK yet, a bus fault)."""
+        raise OSError("this backend cannot read the LED driver back")
 
     def rgb_needs_init(self) -> bool:
         """True when the LED driver lost its configuration (the board's

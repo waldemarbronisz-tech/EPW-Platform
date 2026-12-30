@@ -306,6 +306,13 @@ class Core01Backend(HardwareBackend):
     def set_led(self, name: str, on: bool):
         self._set(f"LED_{name}", on)
 
+    def read_leds(self) -> dict:
+        """The driven level of each LED output line (gpiod returns the
+        value an output is driven to) - what the pin says, not what
+        set_led() was last told."""
+        with self._lock:
+            return {name: self._get(f"LED_{name}") for name in STATUS_LEDS}
+
     # -- RGB ----------------------------------------------------------------------------------
 
     def rgb_init(self) -> bool:
@@ -334,6 +341,17 @@ class Core01Backend(HardwareBackend):
             self._i2c_rgb.write_i2c_block_data(ADDR_LP5012, LP5012_REG_OUT0_COLOR + 3 * n,
                                                [int(red) & 0xFF, int(green) & 0xFF, int(blue) & 0xFF])
             self._i2c_rgb.write_byte_data(ADDR_LP5012, LP5012_REG_LED0_BRIGHTNESS + n, int(brightness) & 0xFF)
+
+    def read_rgb(self) -> dict:
+        """OUTx_COLOR (12 bytes from 0x0B) and LEDx_BRIGHTNESS (4 bytes from
+        0x07) read back from the LP5012 - the colour the chip drives. With
+        CORE_OK low the chip is unpowered and the read raises OSError,
+        which is the honest answer (the LEDs are dark and nobody can
+        confirm it)."""
+        with self._lock:
+            colours = self._i2c_rgb.read_i2c_block_data(ADDR_LP5012, LP5012_REG_OUT0_COLOR, 3 * RGB_COUNT)
+            levels = self._i2c_rgb.read_i2c_block_data(ADDR_LP5012, LP5012_REG_LED0_BRIGHTNESS, RGB_COUNT)
+        return {n + 1: (colours[3 * n], colours[3 * n + 1], colours[3 * n + 2], levels[n]) for n in range(RGB_COUNT)}
 
     # -- fan ----------------------------------------------------------------------------------
 

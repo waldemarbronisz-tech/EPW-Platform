@@ -99,6 +99,12 @@ class EPWCore:
         # be recorded to the audit trail (see historian.py's own
         # configure_retention()/_enforce_retention()).
         self.historian = Historian(self.event_bus, audit_logger=self.audit_logger)
+        # Etap G: the black box - every tag at a moment T, a ring buffer
+        # fed by the same tag_changed the Historian reads, dumped to a
+        # file by hand or on an alarm. Baseline taken in startup(), once
+        # the project's tags exist. See core/black_box.py.
+        from epw_os.core.black_box import BlackBox
+        self.black_box = BlackBox(self.event_bus, self.tag_manager, audit_logger=self.audit_logger)
         # switching_counters/service_notes are NOT constructed here like
         # the managers above - unlike them, their constructors read
         # persisted project data immediately, and self.project_manager
@@ -116,6 +122,9 @@ class EPWCore:
         # tag_changed events) - constructed later in startup() than
         # those two, right after DI/device registration. See there.
         self.intrusion_manager = None
+        # Etap C: {card id: SecModuleAuthority} for the project's ADA Secure
+        # modules; empty whenever the alarm is this software's own.
+        self.sec_authorities = {}
         # Process protections (page-split task, part 1 - "Zabezpieczenia
         # procesowe") - same "waits for load_project(), and for the
         # analog input tags it references to already exist" reason as
@@ -262,6 +271,10 @@ class EPWCore:
         self.event_bus.subscribe("mode_change_request", self._handle_mode_request)
         self.event_bus.subscribe("driver_comm_ok", self._on_driver_comm_ok)
         self.event_bus.subscribe("module_state", self._on_module_state)
+        # Etap F: the ADA Secure module's own image and silence, from the
+        # bus driver to the module's authority (core/sec_module_authority).
+        self.event_bus.subscribe("sec_module_image", self._on_sec_module_image)
+        self.event_bus.subscribe("sec_module_link_lost", self._on_sec_module_link_lost)
         self.event_bus.subscribe("device_status_changed", self._on_device_status_changed)
         # Real alarm sources for AlarmManager (see _on_device_status_changed
         # and _on_tag_changed_for_alarms below) - purely observational
@@ -320,7 +333,8 @@ class EPWCore:
         for bus_name, bus in buses.items():
             if bus_name == "B" and not bus_b_configured:
                 continue
-            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.rgb_tag_reader(self.tag_manager))
+            driver = ModbusDriver(self.event_bus, bus_name=bus_name, tag_reader=self.rgb_tag_reader(self.tag_manager),
+                                  sec_request_reader=self._sec_request_words)
             polled = driver.configure(bus, devices, io, modules)
             if bus_name == "A":
                 self.modbus_driver = driver
@@ -351,6 +365,31 @@ class EPWCore:
     def modbus_drivers(self) -> list:
         """The bus drivers this controller runs (bus A, bus B), in order."""
         return [d for d in (self.modbus_driver, self.modbus_driver_b) if d is not None]
+
+    # --- etap H (rozszerzenie): fronts drawn from readings ---------------------
+
+    def module_led_image(self, card_id: str):
+        """The readings the device-network page draws a module's front
+        from (ModbusDriver.led_image): image words, voltages, the LED
+        image the module reports, the traffic stamps. None when no bus
+        polls the card or it has not answered - the front stays unknown."""
+        for driver in self.modbus_drivers:
+            reader = getattr(driver, "led_image", None)
+            if not callable(reader):
+                continue
+            image = reader(card_id)
+            if image is not None:
+                return image
+        return None
+
+    def core_led_image(self):
+        """What the CORE front is drawn from: the board service's read-back
+        of its own LED pins and LED driver (CoreBoardService.led_image).
+        None without a board - every CORE lamp is then unknown, which is
+        the truth about a controller that has no CORE01 under it."""
+        board = self.core_board
+        reader = getattr(board, "led_image", None)
+        return reader() if callable(reader) else None
 
     def _add_module_tags(self, devices):
         """The tags of the CORE01-generation modules beyond their channels
@@ -391,6 +430,22 @@ class EPWCore:
         for name in sorted(self._module_tag_names):
             self.tag_manager.remove_tag(name)
         self._module_tag_names = set()
+
+    def _sec_request_words(self, card_id: str):
+        """Etap F: the words of the ADA Secure request being handed to the
+        bus driver (SecModuleAuthority.outgoing_request), or None."""
+        authority = self.sec_authorities.get(card_id)
+        return authority.outgoing_request() if authority is not None else None
+
+    def _on_sec_module_image(self, card_id: str, words: dict):
+        authority = self.sec_authorities.get(card_id)
+        if authority is not None:
+            authority.apply_module_image(words)
+
+    def _on_sec_module_link_lost(self, card_id: str, reason: str = ""):
+        authority = self.sec_authorities.get(card_id)
+        if authority is not None:
+            authority.mark_link_lost(reason)
 
     def _on_module_state(self, card_id: str, report: dict):
         """A bus driver's verdict on a CORE01-generation module: the module
@@ -1045,6 +1100,7 @@ class EPWCore:
             archive_dir=_audit_retention.get("archive_dir") or None)
         self.historian.start()
         self.health_manager.update_subsystem("HISTORIAN", SubsystemState.RUNNING)
+        self.black_box.start()
         # Periodic background save only (GRANICE: "zapisuj okresowo oraz
         # przy zamykaniu programu", never on every state change) - the
         # manager itself has already been counting since it was
@@ -1843,8 +1899,74 @@ class EPWCore:
         self.intrusion_alarm_history = IntrusionAlarmHistoryLogger(self.project_manager, self.event_bus)
         self.intrusion_manager = IntrusionManager(self.event_bus, self.tag_manager, self.project_manager,
                                                    self.audit_logger, self.intrusion_alarm_history)
+        self._start_sec_authority()
         if self.is_running:
             self.intrusion_manager.start()
+
+    def _start_sec_authority(self):
+        """Etap C, "pięć płytek": with an `ADA-SEC` card in the project the
+        MODULE owns the alarm. One SecModuleAuthority per such card reads
+        its reported state into tags and turns operator actions into
+        requests through CommandManager; `intrusion_manager` then stores
+        nothing of its own (see its module_is_authority()).
+
+        Nothing happens for a project without that module - the software
+        alarm keeps working exactly as it did."""
+        from epw_os.core.sec_module_authority import SecModuleAuthority, sec_card_ids
+        self.sec_authorities = {}
+        card_ids = sec_card_ids(self.project_manager)
+        if not card_ids:
+            if self.intrusion_manager is not None:
+                self.intrusion_manager.sec_authority = None
+            return
+        # The project's own zone/line names mapped onto the numbers the
+        # module's registers hold - the same mapping the settings use, so
+        # Studio, the controller and the simulator agree on which circuit
+        # a number means.
+        zones = [z.get("id") for z in (self.project_manager.get_intrusion_zones() or []) if z.get("id")]
+        zone_numbers = {zone_id: index for index, zone_id in enumerate(zones, start=1)}
+        for card_id in card_ids:
+            line_numbers = self._sec_line_numbers(card_id)
+            authority = SecModuleAuthority(
+                self.tag_manager, card_id, command_manager=self.command_manager,
+                audit_logger=self.audit_logger, alarm_manager=self.alarm_manager,
+                zone_numbers=zone_numbers, line_numbers=line_numbers,
+            )
+            authority.register_tags()
+            self.sec_authorities[card_id] = authority
+        # Every alarm action is an ordinary command definition, so it goes
+        # through the Safety Kernel, the logic interlock, LOCAL/REMOTE,
+        # the permissions and training mode like any other command.
+        from epw_os.core.sec_module_authority import sec_command_definitions
+        # Etap F: the request tag is not a channel address, so the driver
+        # is the one of the CARD the tag names - the bus the module is on.
+        self.command_manager.load_definitions(
+            sec_command_definitions(card_ids, driver_for_tag=lambda tag: self._driver_id_for_card(str(tag).split(".")[-2])))
+        if self.intrusion_manager is not None:
+            # One module is the ordinary case; with several, the first is
+            # the one an unqualified operator action goes to. A site with
+            # two panels needs the page to name which - that is a Studio
+            # question, recorded rather than guessed at here.
+            self.intrusion_manager.sec_authority = self.sec_authorities[card_ids[0]]
+            if len(card_ids) > 1:
+                log.warning(f"More than one ADA Secure module in this project ({', '.join(card_ids)}) - "
+                            f"operator actions without a named module go to {card_ids[0]}.")
+
+    def _sec_line_numbers(self, card_id: str) -> dict:
+        """{line id: 1..24} for the project's lines bound to this card's DI
+        terminals - the module's own line numbering, read from where the
+        line says which terminal it watches."""
+        prefix = f"{card_id}.DI."
+        numbers = {}
+        for line in self.project_manager.get_intrusion_lines() or []:
+            tag = str(line.get("tag") or "")
+            if not tag.startswith(prefix):
+                continue
+            try:
+                numbers[line.get("id")] = int(tag[len(prefix):])
+            except ValueError:
+                continue
+        return numbers
 
     def _stop_intrusion(self):
         if self.intrusion_manager is None:
@@ -1852,6 +1974,7 @@ class EPWCore:
         self.intrusion_manager.teardown()  # stops its thread/timers, detaches from tag_changed, removes every Security.* tag
         self.intrusion_manager = None
         self.intrusion_alarm_history = None
+        self.sec_authorities = {}
 
     def _start_process_protection(self):
         from epw_os.core.process_protection_manager import ProcessProtectionManager
@@ -2101,6 +2224,7 @@ class EPWCore:
         self.health_manager.update_subsystem("LOGIC_RUNTIME", SubsystemState.STOPPING)
         
         # Flush Historian & Stop Drivers
+        self.black_box.stop()
         self.historian.stop()
         if self.switching_counters is not None:
             # stop() itself does a final flush_to_project() (GRANICE:

@@ -94,7 +94,8 @@ export interface SynopticObject {
   bindings?: {
     state?: { tag: string; data_type?: string };
     value?: { tag: string; data_type?: string };
-    command?: { tag: string; data_type?: string; access?: 'WRITE' | 'READ_WRITE' };
+    /** `action`/`target` (Etap E): a scada.push_button that asks the alarm system instead of writing a bit - see shared/alarm_buttons.py. */
+    command?: { tag: string; data_type?: string; access?: 'WRITE' | 'READ_WRITE'; action?: string; target?: string };
     alarm?: { tag: string; data_type?: string };
     quality?: { tag: string; data_type?: string };
   };

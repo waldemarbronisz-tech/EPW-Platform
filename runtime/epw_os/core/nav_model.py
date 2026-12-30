@@ -105,7 +105,12 @@ NAV_STRUCTURE = [
         ("audit_log", "nav.audit_log", None),
     ]),
     ("diagnostics_group", "nav.group_diagnostics", False, [
-        ("system_topology", "nav.system_topology", "system_topology"),
+        # Etap H: "Device network" zastąpiła Topologię systemu. ID pozycji
+        # i ID funkcji ZOSTAJĄ `system_topology` - siedzą w zapisanych
+        # plikach controller.local.json i w konfiguracji funkcji; zmiana
+        # wyłączyłaby tę zakładkę każdemu, kto ma zapisaną konfigurację.
+        # Zmienia się nazwa i strona, nie identyfikator.
+        ("system_topology", "nav.device_network", "system_topology"),
         ("bus_diagnostics", "nav.bus_diagnostics", "bus_diagnostics"),
         ("engineer_mode", "nav.engineer_mode", "engineer_mode"),
     ]),

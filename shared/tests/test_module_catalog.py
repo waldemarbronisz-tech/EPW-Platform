@@ -21,15 +21,22 @@ from shared import project_format as pf  # noqa: E402
 
 # --- catalogue -----------------------------------------------------------------
 
-def test_the_catalogue_knows_exactly_the_two_new_modules_and_not_the_old_ada():
-    assert set(mc.MODELS) == {"ADA-16", "KARIS-8"}
+def test_the_catalogue_knows_exactly_the_new_modules_and_not_the_old_ada():
+    """Etap B, "pięć płytek": the expected set grew from two to three -
+    ADA Secure (SEC01 rev. A) joined as type 3, a decision taken with the
+    schematics and the routed board in hand. The half of this test that
+    matters most is unchanged: "ADA" and EPM are still NOT in the
+    catalogue, so an old project keeps meaning what it meant."""
+    assert set(mc.MODELS) == {"ADA-16", "KARIS-8", "ADA-SEC"}
     assert mc.module_spec("ADA-16").channel_kinds == {"DI": 16, "DO": 16}
     assert mc.module_spec("KARIS-8").channel_kinds == {"AI": 8}
+    assert mc.module_spec("ADA-SEC").channel_kinds == {"DI": 24}
     assert mc.module_spec(" karis-8 ").type_code == mc.TYPE_KARIS8      # case/space tolerant
     # "ADA" is the OLD 16 DO + 8 AO card of existing projects - a different thing.
     for legacy in ("ADA", "ADA01", "ELA01", "EPM", "", None):
         assert mc.module_spec(legacy) is None and not mc.is_catalog_model(legacy)
     assert mc.SPEC_BY_TYPE[1].model == "ADA-16" and mc.SPEC_BY_TYPE[2].model == "KARIS-8"
+    assert mc.SPEC_BY_TYPE[3].model == "ADA-SEC"
     assert mc.board_revision_letter(7) == "G" and mc.board_revision_letter(None) == "?"
 
 
@@ -39,7 +46,9 @@ def test_the_new_blocks_stay_clear_of_the_existing_register_maps():
     taken = set(range(0, 132)) | {200, 201, 202} | set(range(500, 505)) | {600}
     new_blocks = [mc.IDENT_BLOCK, mc.IMAGE_BLOCK_KARIS8, mc.VOLTAGES_BLOCK, mc.SETTINGS_BLOCK_ADA16,
                   *mc.SETTINGS_BLOCKS_KARIS8, (mc.AI_VALUE_BASE, 8), (mc.AI_STATUS_BASE, 8),
-                  (mc.RGB_BASE, mc.RGB_STRIDE * mc.RGB_COUNT), (mc.COMMIT_REGISTER, 1)]
+                  (mc.RGB_BASE, mc.RGB_STRIDE * mc.RGB_COUNT), (mc.COMMIT_REGISTER, 1),
+                  mc.IMAGE_BLOCK_SEC, *mc.SETTINGS_BLOCKS_SEC,
+                  (mc.RGB_SEC_LINE_BASE, mc.RGB_STRIDE * mc.SEC_LINE_COUNT)]
     for start, count in new_blocks:
         assert not (set(range(start, start + count)) & taken), (start, count)
     assert mc.IMAGE_BLOCK_ADA16 == (1000, 8) and mc.IMAGE_BLOCK_KARIS8 == (1000, 24)

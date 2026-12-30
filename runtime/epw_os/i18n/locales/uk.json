@@ -41,6 +41,7 @@
     "protection_settings": "PROTECTION SETTINGS",
     "events": "EVENTS",
     "system_topology": "SYSTEM TOPOLOGY",
+    "device_network": "МЕРЕЖА ПРИСТРОЇВ",
     "engineer_mode": "ENGINEER MODE",
     "audit_log": "AUDIT LOG",
     "alarms": "ALARMS",
@@ -481,6 +482,13 @@
       "reason_min_run_time": "мінімальна робота",
       "reason_starts_per_hour": "ліміт запусків на годину",
       "reason_output_refused": "вихід відмовив"
+    },
+    "device_network": {
+      "no_link": "НЕМАЄ ЗВ'ЯЗКУ",
+      "bus": "ШИНА {bus}",
+      "no_modules": "У цьому проєкті немає модулів.",
+      "front_unknown": "фронт невідомий",
+      "inferred": "виведено, не зчитано"
     }
   },
   "modes": {

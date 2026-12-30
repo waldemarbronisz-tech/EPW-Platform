@@ -36,11 +36,15 @@ brama). Karta stoi w jednej lokalizacji, a każdy jej punkt dziedziczy ją
 domyślnie. Bez tego później nie da się odpowiedzieć na pytanie „gdzie
 jest ten zacisk".
 
-## Krok 4. Karty wejść/wyjść i magistrala
+## Krok 4. Zespół urządzeń i magistrale
 
-[Karty wejść/wyjść](help://io_cards) — jeden wiersz na jeden fizyczny
-moduł: id (pierwszy człon każdego adresu), model, jakie ma rodzaje
-kanałów i po ile, adres Modbus, lokalizacja.
+[Konfiguracja zespołu urządzeń](help://io_cards) — jeden wiersz na
+jeden fizyczny moduł: id (pierwszy człon każdego adresu), model, jakie
+ma rodzaje kanałów i po ile, adres Modbus, magistrala A albo B,
+lokalizacja. Moduły ADA-16, KARIS-8 i ADA-SEC mają własne zakładki
+z nastawami; sterownik z podglądem na żywo potrafi je też wykryć na
+magistrali. Płyta pod Raspberry Pi ma swoją gałąź: [Płyta
+CORE](help://core_board).
 
 **To jest moment, w którym powstają punkty.** Karta `ELA1` z 32 kanałami
 DI tworzy `ELA1.DI.1` … `ELA1.DI.32` w rejestrze punktów, automatycznie.
@@ -128,6 +132,9 @@ stronie sprawdzisz potem [stan logiki](help://controller), nastawy na
 
 - [Integracja MQTT](help://mqtt) — jeśli sterownik ma rozmawiać z Home
   Assistantem.
+- [EPW Connect](help://connect) i [Energia](help://energy) — jeśli
+  sterownik ma czytać falownik, licznik czy magazyn i bilansować
+  odbiory.
 - [Powiązania obiektu](help://object_links) — jeśli sterowniki mają
   widzieć nawzajem swoje wartości.
 - [Test zabezpieczeń](help://protection_tests) — po uruchomieniu, jako

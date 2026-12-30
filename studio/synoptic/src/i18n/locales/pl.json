@@ -261,7 +261,22 @@
     "toggle": "Przełączanie (każde kliknięcie odwraca bit)",
     "pulse": "Impuls (TRUE, po czasie poniżej FALSE)",
     "pulse_ms": "Impuls [ms]",
-    "no_bit": "Brak bitu - przycisk nic nie robi na panelu."
+    "no_bit": "Brak bitu - przycisk nic nie robi na panelu.",
+    "action": "Działanie",
+    "action_hint": "Co robi przycisk: pisze bit logiki albo prosi system alarmowy (uzbrój, rozbrój, zablokuj, test, wycisz) - jako żądanie, o którym decyduje system alarmowy.",
+    "action_bit": "Pisz bit (poniżej)",
+    "action_arm_full": "Alarm: uzbrój strefę",
+    "action_arm_night": "Alarm: uzbrój strefę nocą",
+    "action_disarm": "Alarm: rozbrój strefę",
+    "action_bypass_line": "Alarm: zablokuj linię",
+    "action_unbypass_line": "Alarm: odblokuj linię",
+    "action_walk_test_start": "Alarm: rozpocznij test (strefa)",
+    "action_walk_test_stop": "Alarm: zakończ test (strefa)",
+    "action_silence": "Alarm: wycisz sygnalizator",
+    "target_zone": "Strefa (id)",
+    "target_line": "Linia (id)",
+    "target_hint": "Identyfikator strefy albo linii z działu Alarm tego projektu - „Sprawdź projekt” zgłosi nieistniejący.",
+    "action_note": "Na panelu kliknięcie pyta o potwierdzenie i idzie jako żądanie do systemu alarmowego (przez menedżera komend, gdy alarmem rządzi moduł ADA-SEC); odmowa pokazuje powód. Podgląd tutaj nim nie steruje."
   },
   "preview": {
     "live": "NA ŻYWO - sterownik",

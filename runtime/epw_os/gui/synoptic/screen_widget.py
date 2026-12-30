@@ -40,7 +40,8 @@ from epw_os.gui.synoptic.painter import (PrimitivePainter, animation_rotation, b
                                          parse_color)
 from epw_os.gui.synoptic.rooms import closed_rooms, floor_color, room_labels, shade
 from epw_os.gui.synoptic.walls3d import draw_walls, drawn_height
-from epw_os.gui.synoptic.screen_state import (GOOD_QUALITIES, ObjectPresentation, TagReader, format_value, push_button_bit,
+from epw_os.gui.synoptic.screen_state import (GOOD_QUALITIES, ObjectPresentation, TagReader, alarm_button_action,
+                                              format_value, push_button_bit,
                                               present_object)
 
 # The editor's ScadaTheme.ts, verbatim.
@@ -191,6 +192,8 @@ class SynopticScreenWidget(QWidget):
         self._document = None
         self._load_error = None
         self._tag_reader = TagReader(None)
+        self._tag_manager = None
+        self._replay = None           # etap G: a black box TagSnapshot while replaying
         self._apparatus_registry = None
         self._analog_units = {}
         self._geometry_result = shared_geometry()
@@ -208,10 +211,30 @@ class SynopticScreenWidget(QWidget):
     # -- inputs ----------------------------------------------------------------------
 
     def set_sources(self, tag_manager=None, apparatus_registry=None, analog_units=None):
+        self._tag_manager = tag_manager
+        self._replay = None
         self._tag_reader = TagReader(tag_manager)
         self._apparatus_registry = apparatus_registry
         self._analog_units = dict(analog_units or {})
         self.update()
+
+    def set_replay(self, snapshot):
+        """Etap G: `snapshot` is a black box TagSnapshot (core/black_box.py)
+        - the screen reads IT instead of the live TagManager, through the
+        same TagReader and the same present_object(), so a moment in the
+        past is drawn exactly as it was drawn then. None returns to live.
+        While replaying nothing is commandable and clicks go nowhere."""
+        self._replay = snapshot
+        self._tag_reader = TagReader(snapshot if snapshot is not None else getattr(self, "_tag_manager", None))
+        self.update()
+
+    @property
+    def replaying(self) -> bool:
+        return getattr(self, "_replay", None) is not None
+
+    @property
+    def replay_snapshot(self):
+        return getattr(self, "_replay", None)
 
     def set_screen(self, screens: dict):
         """`screens`: ProjectManager.get_embedded_screens() - {} means no
@@ -308,8 +331,11 @@ class SynopticScreenWidget(QWidget):
         return None
 
     def presentation_for(self, obj: dict) -> ObjectPresentation:
-        return present_object(obj, self._geometry_result.geometry, self._apparatus_registry, self._tag_reader,
-                              self._analog_units)
+        presentation = present_object(obj, self._geometry_result.geometry, self._apparatus_registry,
+                                      self._tag_reader, self._analog_units)
+        if self.replaying:
+            presentation.commandable = False        # the past takes no commands
+        return presentation
 
     def _ordered_objects(self):
         objects = list(self._document.project.objects) if self._document is not None else []
@@ -322,9 +348,12 @@ class SynopticScreenWidget(QWidget):
     # -- mouse -------------------------------------------------------------------------
 
     def mouseReleaseEvent(self, event):
+        if self.replaying:
+            super().mouseReleaseEvent(event)        # etap G: a click on the past does nothing
+            return
         if event.button() == Qt.MouseButton.LeftButton:
             obj = self.object_at(event.position())
-            if obj is not None and (obj.get("deviceId") or push_button_bit(obj)):
+            if obj is not None and (obj.get("deviceId") or push_button_bit(obj) or alarm_button_action(obj)[0]):
                 self.object_clicked.emit(obj, self.presentation_for(obj), event.globalPosition().toPoint())
         super().mouseReleaseEvent(event)
 
@@ -374,7 +403,30 @@ class SynopticScreenWidget(QWidget):
             self._draw_group_command(painter, command)
         for panel in project.setpoint_panels:
             self._draw_setpoint_panel(painter, panel)
+        if self.replaying:
+            self._draw_replay_banner(painter)
         painter.end()
+
+    def replay_banner_text(self) -> str:
+        snapshot = self.replay_snapshot
+        if snapshot is None:
+            return ""
+        from epw_os.i18n import tr
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(snapshot.at))
+        return tr("pages.synoptic.replay_banner", time=stamp)
+
+    def _draw_replay_banner(self, painter: QPainter):
+        """A yellow band across the top in widget pixels: the time being
+        shown and that the controls are inactive. Drawn over everything,
+        so no screen can hide that it shows the past."""
+        painter.resetTransform()
+        band = QRectF(0, 0, self.width(), 26)
+        painter.fillRect(band, QColor(255, 204, 0, 235))
+        painter.setPen(QPen(QColor("#000000")))
+        font = painter.font()
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(band, int(Qt.AlignmentFlag.AlignCenter), self.replay_banner_text())
 
     def _resolve_nets(self, objects, connections):
         """One net resolution per paint: every object's presentation is

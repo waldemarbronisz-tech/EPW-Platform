@@ -17,7 +17,19 @@ remove its lines first.
 ## Power supervision
 
 Two independent, optional checks: **Mains (230 V)** and **Battery**,
-each naming a point and whether the "OK" state is high.
+each naming a **logical source** and whether the "OK" state is high.
+
+The controller reads the tag's logical state, so the list offers only such sources:
+
+| Source | What it is |
+|---|---|
+| **DI** | a digital input of any card — ADA-16, an ADA-SEC line (the mains relay contact on a technical line), an old ELA/ADA card |
+| **CORE** | the CORE board's tags, when the project has a board: `Cabinet.Core.PowerOk` (24 V present, OK = high) and `Cabinet.Core.OnBattery` (running from the battery, OK = **low**) |
+| **bit** | an internal bit of the logic (BOOL, IN or OUT) — this is how a `PWR.*` register signal from an EPM or from a point role gets here: copy it to a bit in [Logic](help://logic) and pick the bit |
+| **other tag** | any tag typed by hand; the controller reads an unknown tag as healthy until such a tag appears |
+
+Analog inputs are not on the list: "Check project" reports one as an error,
+and a tag the project does not know as a warning.
 
 The platform's convention: **a healthy signal reads high**, so a severed
 cable or a dead module fails low and looks like a fault rather than like

@@ -61,6 +61,7 @@ def saved_language(settings=None) -> str:
 from studio.shell.menus import (
     build_intrusion_users_toolbar,
     build_signals_toolbar,
+    build_assembly_toolbar, build_connect_toolbar, build_core_board_toolbar, build_energy_toolbar,
     build_cards_toolbar, build_controller_toolbar, build_devices_toolbar,
     build_electrical_protection_toolbar, build_fixed_menu, build_help_toolbar, build_lines_toolbar,
     build_locations_toolbar, build_logic_context_toolbar, build_modules_toolbar,
@@ -143,6 +144,11 @@ _TREE_ITEM_PROTECTION_TESTS = "protection_tests"
 # of the project, no longer controller-local) and the service notes the
 # panel writes (read here).
 _TREE_ITEM_MQTT = "mqtt"
+# Etap D - the installation's hardware beyond the I/O cards: the CORE
+# board, third-party devices (EPW Connect), the Energy Manager.
+_TREE_ITEM_CORE_BOARD = "core_board"
+_TREE_ITEM_CONNECT = "connect"
+_TREE_ITEM_ENERGY = "energy"
 _TREE_ITEM_SERVICE_NOTES = "service_notes"
 _TREE_ITEM_OBJECT_LINKS = "object_links"
 _TREE_ITEM_HELP = "help"
@@ -165,6 +171,9 @@ _BREADCRUMB_KEYS = {
     _TREE_ITEM_CONTROLLER: "breadcrumb.controller_connection",
     _TREE_ITEM_PROTECTION_TESTS: "breadcrumb.protection_tests",
     _TREE_ITEM_MQTT: "breadcrumb.mqtt",
+    _TREE_ITEM_CORE_BOARD: "breadcrumb.core_board",
+    _TREE_ITEM_CONNECT: "breadcrumb.connect",
+    _TREE_ITEM_ENERGY: "breadcrumb.energy",
     _TREE_ITEM_SERVICE_NOTES: "breadcrumb.service_notes",
     _TREE_ITEM_OBJECT_LINKS: "breadcrumb.object_links",
     _TREE_ITEM_HELP: "breadcrumb.help",
@@ -218,6 +227,9 @@ _HELP_TOPIC_BY_TREE_KEY = {
     _TREE_ITEM_CONTROLLER: "controller",
     _TREE_ITEM_PROTECTION_TESTS: "protection_tests",
     _TREE_ITEM_MQTT: "mqtt",
+    _TREE_ITEM_CORE_BOARD: "core_board",
+    _TREE_ITEM_CONNECT: "connect",
+    _TREE_ITEM_ENERGY: "energy",
     _TREE_ITEM_SERVICE_NOTES: "service_notes",
     _TREE_ITEM_OBJECT_LINKS: "object_links",
 }
@@ -495,6 +507,13 @@ class StudioMainWindow(QMainWindow):
         self._process_protection_panel = None
         self._controller_panel = None
         self._mqtt_panel = None
+        # Etap D (hardware_panels): the assembly panel OWNS the card
+        # registry (_cards_panel points at its embedded CardsPanel, so
+        # every existing caller keeps working); the other three stand alone.
+        self._assembly_panel = None
+        self._core_board_panel = None
+        self._connect_panel = None
+        self._energy_panel = None
         self._service_notes_panel = None
         self._object_links_panel = None
         self._protection_tests_panel = None
@@ -791,6 +810,10 @@ class StudioMainWindow(QMainWindow):
         # the help's "Jak powstaje projekt".
         self._item_locations = add_active_leaf(config, _TREE_ITEM_LOCATIONS, "tree.locations", icon_locations)
         self._item_io_cards = add_active_leaf(config, _TREE_ITEM_IO_CARDS, "tree.io_cards", icon_io_cards)
+        # Etap D: the CORE board sits next to the modules it supervises.
+        self._item_core_board = add_active_leaf(
+            config, _TREE_ITEM_CORE_BOARD, "tree.core_board", icons.icon("project_registers")
+        )
         self._item_point_registry = add_active_leaf(
             config, _TREE_ITEM_POINT_REGISTRY, "tree.point_registry", icon_point_registry
         )
@@ -823,6 +846,11 @@ class StudioMainWindow(QMainWindow):
         # (site_format.apply_object_links), and last the service notes -
         # the panel's logbook, only read here, needing nothing above.
         self._item_mqtt = add_active_leaf(config, _TREE_ITEM_MQTT, "tree.mqtt", icons.icon("draw_wire"))
+        # Etap D: EPW Connect (third-party devices the controller polls)
+        # and the Energy Manager that reads them - after MQTT, like MQTT
+        # a project setting the tags feed, nothing above needs them.
+        self._item_connect = add_active_leaf(config, _TREE_ITEM_CONNECT, "tree.connect", icons.icon("draw_wire"))
+        self._item_energy = add_active_leaf(config, _TREE_ITEM_ENERGY, "tree.energy", icons.icon("project_registers"))
         self._item_object_links = add_active_leaf(
             config, _TREE_ITEM_OBJECT_LINKS, "tree.object_links", icons.icon("add_group_command")
         )
@@ -1281,6 +1309,15 @@ class StudioMainWindow(QMainWindow):
         "lines": ("_lines_panel", "_open_lines"),
         "process_protection": ("_process_protection_panel", "_open_process_protection"),
         "modules": ("_modules_panel", "_open_modules"),
+        # Etap B, pięć płytek: the bus checks (duplicate unit id, a SEC
+        # address outside 1-7, more channels than the model has) are all
+        # about a CARD, so the report has to land on the card registry -
+        # the devices panel would open a list the issue is not in.
+        "cards": ("_cards_panel", "_open_io_cards"),
+        "buses": ("_assembly_panel", "_open_io_cards"),
+        "core_board": ("_core_board_panel", "_open_core_board"),
+        "connect": ("_connect_panel", "_open_connect"),
+        "energy": ("_energy_panel", "_open_energy"),
         "screens": ("_synoptic_panel", "_open_screens"),
     }
 
@@ -1480,6 +1517,12 @@ class StudioMainWindow(QMainWindow):
                 self._open_controller()
             elif key == _TREE_ITEM_MQTT:
                 self._open_mqtt()
+            elif key == _TREE_ITEM_CORE_BOARD:
+                self._open_core_board()
+            elif key == _TREE_ITEM_CONNECT:
+                self._open_connect()
+            elif key == _TREE_ITEM_ENERGY:
+                self._open_energy()
             elif key == _TREE_ITEM_SERVICE_NOTES:
                 self._open_service_notes()
             elif key == _TREE_ITEM_OBJECT_LINKS:
@@ -1870,18 +1913,68 @@ class StudioMainWindow(QMainWindow):
         self._refresh_shared_toolbar_state()
 
     def _open_io_cards(self):
-        if self._cards_panel is None:
-            from studio.shell.project_panels import CardsPanel
-            self._cards_panel = CardsPanel(self)
+        """Etap D: "Konfiguracja zespołu urządzeń" - hardware_panels.
+        DeviceAssemblyPanel, which embeds the card registry (CardsPanel)
+        as its first tab; self._cards_panel keeps pointing at that
+        embedded registry so validation navigation, live updates and
+        the wizard's refresh calls all still land."""
+        if self._assembly_panel is None:
+            from studio.shell.hardware_panels import DeviceAssemblyPanel
+            self._assembly_panel = DeviceAssemblyPanel(self)
+            self._cards_panel = self._assembly_panel.cards_panel
         else:
-            self._cards_panel.refresh()
+            self._assembly_panel.refresh()
         self._show_aspect_container(
-            _TREE_ITEM_IO_CARDS, self._cards_panel, build_cards_toolbar, self._cards_panel
+            _TREE_ITEM_IO_CARDS, self._assembly_panel, build_assembly_toolbar, self._assembly_panel
         )
         self._status_editor.setText(tr("statusbar.no_editor"))
         self._active = _TREE_ITEM_IO_CARDS
         self._refresh_fixed_menu_state()
         self._refresh_shared_toolbar_state()
+
+    def _open_core_board(self):
+        if self._core_board_panel is None:
+            from studio.shell.hardware_panels import CoreBoardPanel
+            self._core_board_panel = CoreBoardPanel(self)
+        else:
+            self._core_board_panel.refresh()
+        self._show_aspect_container(
+            _TREE_ITEM_CORE_BOARD, self._core_board_panel, build_core_board_toolbar, self._core_board_panel
+        )
+        self._status_editor.setText(tr("statusbar.no_editor"))
+        self._active = _TREE_ITEM_CORE_BOARD
+        self._refresh_fixed_menu_state()
+        self._refresh_shared_toolbar_state()
+        if self.live_enabled():
+            self._core_board_panel.poll()
+
+    def _open_connect(self):
+        if self._connect_panel is None:
+            from studio.shell.hardware_panels import ConnectPanel
+            self._connect_panel = ConnectPanel(self)
+        else:
+            self._connect_panel.refresh()
+        self._show_aspect_container(_TREE_ITEM_CONNECT, self._connect_panel, build_connect_toolbar, self._connect_panel)
+        self._status_editor.setText(tr("statusbar.no_editor"))
+        self._active = _TREE_ITEM_CONNECT
+        self._refresh_fixed_menu_state()
+        self._refresh_shared_toolbar_state()
+        if self.live_enabled():
+            self._connect_panel.poll()
+
+    def _open_energy(self):
+        if self._energy_panel is None:
+            from studio.shell.hardware_panels import EnergyPanel
+            self._energy_panel = EnergyPanel(self)
+        else:
+            self._energy_panel.refresh()
+        self._show_aspect_container(_TREE_ITEM_ENERGY, self._energy_panel, build_energy_toolbar, self._energy_panel)
+        self._status_editor.setText(tr("statusbar.no_editor"))
+        self._active = _TREE_ITEM_ENERGY
+        self._refresh_fixed_menu_state()
+        self._refresh_shared_toolbar_state()
+        if self.live_enabled():
+            self._energy_panel.poll()
 
     def _open_locations(self):
         if self._locations_panel is None:
@@ -2701,8 +2794,17 @@ class StudioMainWindow(QMainWindow):
     def _on_live_updated(self, tags, forces):
         if self._point_registry_panel is not None:
             self._point_registry_panel.apply_live(tags, forces)
-        if self._cards_panel is not None:
+        if self._assembly_panel is not None:
+            self._assembly_panel.apply_live(tags, forces)
+        elif self._cards_panel is not None:
             self._cards_panel.apply_live(tags, forces)
+        # Etap D: the three hardware pages poll their own endpoint only
+        # while they are the open page - no background traffic for a
+        # page nobody is looking at.
+        for key, hw_panel in ((_TREE_ITEM_CORE_BOARD, self._core_board_panel), (_TREE_ITEM_CONNECT, self._connect_panel),
+                              (_TREE_ITEM_ENERGY, self._energy_panel)):
+            if hw_panel is not None and self._active == key:
+                hw_panel.apply_live(tags, forces)
         panel = self._synoptic_panel
         if panel is not None and panel.is_page_ready():
             panel.push_live_values(self._live_monitor.values() if self._live_monitor.connected else None)
@@ -2929,6 +3031,11 @@ class StudioMainWindow(QMainWindow):
             self._process_protection_panel.refresh()
         if self._mqtt_panel is not None:
             self._mqtt_panel.refresh()
+        if self._assembly_panel is not None:
+            self._assembly_panel.refresh()
+        for hw_panel in (self._core_board_panel, self._connect_panel, self._energy_panel):
+            if hw_panel is not None:
+                hw_panel.refresh()
         if self._service_notes_panel is not None:
             self._service_notes_panel.refresh()
         if self._object_links_panel is not None:

@@ -218,11 +218,18 @@ def test_the_built_in_default_topology_is_gone_from_the_core():
 
 def test_a_node_never_reports_another_devices_status():
     """"EPM-01": "Device.Modbus.Status" - a protocol's health shown under
-    a device's name, because that device had no tag of its own."""
+    a device's name, because that device had no tag of its own.
+
+    Etap H retired page_system_topology.py, which is where that literal
+    lived; the replacement page (page_device_network.py) must not grow
+    it back. A tag address is read as the LINE it sits on, so a comment
+    explaining the rule does not trip it.
+    """
     page = (_REPO / "runtime" / "epw_os" / "gui" / "pages" /
-            "page_system_topology.py").read_text(encoding="utf-8")
+            "page_device_network.py").read_text(encoding="utf-8")
 
     for number, line in enumerate(page.splitlines(), 1):
         if line.lstrip().startswith("#"):
             continue
         assert '"EPM-01": "Device.Modbus.Status"' not in line, f"line {number}"
+        assert "Device.Modbus.Status" not in line, f"line {number}: {line.strip()}"

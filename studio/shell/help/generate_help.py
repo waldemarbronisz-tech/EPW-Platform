@@ -235,11 +235,15 @@ brama). Karta stoi w jednej lokalizacji, a każdy jej punkt dziedziczy ją
 domyślnie. Bez tego później nie da się odpowiedzieć na pytanie „gdzie
 jest ten zacisk".
 
-## Krok 4. Karty wejść/wyjść i magistrala
+## Krok 4. Zespół urządzeń i magistrale
 
-[Karty wejść/wyjść](help://io_cards) — jeden wiersz na jeden fizyczny
-moduł: id (pierwszy człon każdego adresu), model, jakie ma rodzaje
-kanałów i po ile, adres Modbus, lokalizacja.
+[Konfiguracja zespołu urządzeń](help://io_cards) — jeden wiersz na
+jeden fizyczny moduł: id (pierwszy człon każdego adresu), model, jakie
+ma rodzaje kanałów i po ile, adres Modbus, magistrala A albo B,
+lokalizacja. Moduły ADA-16, KARIS-8 i ADA-SEC mają własne zakładki
+z nastawami; sterownik z podglądem na żywo potrafi je też wykryć na
+magistrali. Płyta pod Raspberry Pi ma swoją gałąź: [Płyta
+CORE](help://core_board).
 
 **To jest moment, w którym powstają punkty.** Karta `ELA1` z 32 kanałami
 DI tworzy `ELA1.DI.1` … `ELA1.DI.32` w rejestrze punktów, automatycznie.
@@ -327,6 +331,9 @@ stronie sprawdzisz potem [stan logiki](help://controller), nastawy na
 
 - [Integracja MQTT](help://mqtt) — jeśli sterownik ma rozmawiać z Home
   Assistantem.
+- [EPW Connect](help://connect) i [Energia](help://energy) — jeśli
+  sterownik ma czytać falownik, licznik czy magazyn i bilansować
+  odbiory.
 - [Powiązania obiektu](help://object_links) — jeśli sterowniki mają
   widzieć nawzajem swoje wartości.
 - [Test zabezpieczeń](help://protection_tests) — po uruchomieniu, jako
@@ -372,11 +379,15 @@ boiler room, the gate). A card sits in one location and every point on
 it inherits that location by default. Without this you cannot later
 answer "where is this terminal".
 
-## Step 4. I/O cards and the bus
+## Step 4. Device assembly and the buses
 
-[I/O Cards](help://io_cards) — one row per physical module: the id (the
-first segment of every address), the model, which channel kinds it has
-and how many of each, its Modbus address, its location.
+[Device assembly configuration](help://io_cards) — one row per
+physical module: the id (the first segment of every address), the
+model, which channel kinds it has and how many of each, its Modbus
+address, bus A or B, its location. The ADA-16, KARIS-8 and ADA-SEC
+modules have their own tabs with settings; a controller in live view
+can also discover them on the bus. The board under the Raspberry Pi has
+its own branch: [CORE board](help://core_board).
 
 **This is the moment points come into existence.** A card `ELA1` with 32
 DI channels creates `ELA1.DI.1` … `ELA1.DI.32` in the point registry,
@@ -467,6 +478,9 @@ state](help://controller), the live settings and the counters.
 
 - [MQTT Integration](help://mqtt) — if the controller is to talk to Home
   Assistant.
+- [EPW Connect](help://connect) and [Energy](help://energy) — if the
+  controller is to read an inverter, a meter or storage and balance
+  loads.
 - [Object Links](help://object_links) — if controllers are to see each
   other's values.
 - [Protection Tests](help://protection_tests) — after commissioning, as
@@ -969,113 +983,434 @@ Project](help://validation).
 )
 
 topic(
-    "io_cards", "project", "Karty wejść/wyjść", "I/O Cards",
+    "io_cards", "project", "Konfiguracja zespołu urządzeń", "Device assembly configuration",
     """
-# Karty wejść/wyjść
+# Konfiguracja zespołu urządzeń
 
-Fizyczne moduły tego sterownika — i **jedyne** miejsce, w którym
-powstają punkty.
+Sprzęt tego sterownika: moduły ADA-16, KARIS-8 i ADA-SEC na dwóch
+magistralach RS-485, stare karty ELA/ADA/EPM, parametry magistral
+i wykrywanie tego, co naprawdę odpowiada na przewodzie. To **jedyne**
+miejsce, w którym powstają punkty.
 
-## Wiersz = jeden moduł
+## Fronty u góry
+
+Pasek frontów rysuje każdy moduł z projektu tak, jak wygląda w szafie
+— tą samą implementacją, której używa panel sterownika. Bez podglądu
+na żywo fronty są szare. Z podglądem każda dioda pokazuje stan
+**odczytany z modułu**: kolor diody RGB jest tym, co moduł zgłasza
+w swoim obrazie, nigdy tym, co chcieliśmy ustawić. Dioda bez odczytu
+jest „nie wiadomo", nie zgaszona. Diody TX/RX migają w rytmie ramek —
+tego odpytywanie nie odda, więc są pokazane jako „ruch na magistrali"
+wyliczony z odpytywania i tak podpisane.
+
+## Zakładka „Rejestr kart"
+
+Jeden wiersz = jeden fizyczny moduł:
 
 | Kolumna | Znaczenie |
 |---|---|
-| **Id** | pierwszy człon każdego adresu tej karty (`ELA1` → `ELA1.DI.1`). Bez kropki i bez spacji |
-| **Model** | katalogowy typ modułu |
-| **Kanały (rodzaj i liczba)** | zaznaczasz rodzaje, które karta ma, i wpisujesz liczbę kanałów każdego |
-| **Adres Modbus** | 1–247, unikalny w projekcie; puste = moduł nie jest jeszcze zaadresowany i **nie odpowiada na magistrali** |
+| **Id** | pierwszy człon każdego adresu tej karty (`ADA-1` → `ADA-1.DI.1`). Bez kropki i bez spacji |
+| **Model** | `ADA-16`, `KARIS-8`, `ADA-SEC` albo model starej karty |
+| **Kanały** | rodzaje i liczby kanałów; dla modeli z katalogu liczby są ograniczone przez sprzęt |
+| **Adres Modbus** | zakres zależy od modelu: ADA-SEC 1–7 (przełączniki DIP), ADA-16 i KARIS-8 1–127, stare karty 1–247. Unikalny **na jednej magistrali** |
 | **Lokalizacja** | gdzie stoi; dziedziczą ją wszystkie jej punkty |
-| **Odpowiada** | tylko w trybie „Na żywo": czy sterownik ma z niej odczyt |
-
-Karta z **DI i AI** to **jeden wiersz z dwoma zaznaczeniami**, nie dwa
-wiersze. Jeden fizyczny moduł ma jeden adres i jedną lokalizację, więc
-dzielenie go na dwa wiersze zmuszałoby do wpisywania tego dwa razy.
-
-## Rodzaje kanałów
-
-`DI` wejścia dwustanowe, `DO` wyjścia dwustanowe, `AI` wejścia
-analogowe, `AO` wyjścia analogowe. Adres ma postać `id.RODZAJ.numer`,
-bez zer wiodących.
-
-## Co się dzieje po dodaniu karty
+| **Odpowiada** | tylko „Na żywo": czy sterownik ma z niej odczyt |
+| **Magistrala** | A albo B. Ten sam adres na A i na B to dwa przewody — dozwolone |
 
 Punkty powstają natychmiast w [Rejestrze punktów](help://points).
-**Zmniejszenie liczby kanałów usuwa nadmiarowe punkty razem z ich
-opisami** — z ostrzeżeniem. Usunięcie karty usuwa wszystkie jej punkty.
+Zmniejszenie liczby kanałów usuwa nadmiarowe punkty razem z opisami,
+usunięcie karty usuwa wszystkie jej punkty. Na sterowniku dzieje się to
+samo przy [przeładowaniu projektu](help://controller).
 
-Na sterowniku dzieje się to samo przy [przeładowaniu
-projektu](help://controller): karta skasowana w Studiu zabiera swoje
-tagi.
+## Zakładki ADA-16, KARIS-8, ADA-SEC
 
-## Magistrala Modbus
+Każdy model ma swoją zakładkę z listą swoich modułów i nastawami tego,
+który jest zaznaczony: czas utraty łączności (po tylu milisekundach bez
+ramki od CORE moduł sam wchodzi w stan bezpieczny), wydłużanie impulsów
+DI, cztery diody RGB. Pod spodem tabela kanałów.
 
-Pod tabelą: **Transport** (RTU po porcie szeregowym albo TCP), a do tego
-port i prędkość oraz parzystość dla RTU, albo adres bramy i port TCP.
+**Wartości wyliczone są pokazane na szaro i nie da się ich tu zmienić.**
+Czas impulsu i stan wyjścia DO po utracie łączności pochodzą z aparatu
+podpiętego do punktu — zmienia się je w [Rejestrze
+aparatów](help://devices). Tryb wejścia KARIS-8 pochodzi z typu
+sygnału punktu (0–10 V albo 4–20 mA): **kanał bez typu sygnału jest
+w module wyłączony i nigdy nie będzie odczytany** — Studio pokazuje to
+na czerwono, a [Sprawdź projekt](help://validation) zgłasza błąd. Typ
+zacisku ADA-SEC pochodzi z [linii dozorowej](help://lines).
 
-To jest ustawienie **projektu**. To, który sterownik fizycznie używa
-Modbusa, a który symulatora, jest ustawieniem lokalnym sterownika —
-widać je w [Połączeniu ze sterownikiem](help://controller).
+Na dole: obraz nastaw (rejestry 900+), dokładnie taki, jaki sterownik
+wyśle do modułu, odczyta z powrotem i porówna po CRC.
 
-## Lokalizacje
+## Zakładka „Magistrale"
 
-Przyciski **Dodaj lokalizację** / **Usuń lokalizację** prowadzą do tej
-samej listy co dział [Lokalizacje](help://locations) — są tutaj, bo
-lokalizacja jest polem karty i najczęściej brakuje jej właśnie w tym
-momencie.
+Magistrala A to dotychczasowa magistrala kart, B jest opcjonalna. Nowy
+projekt dostaje 115200 8E1. Parametry to te, które runtime naprawdę
+obsługuje: transport, port, prędkość, parzystość, bity danych i stopu.
+Karta na magistrali B przy nieskonfigurowanej B jest błędem
+sprawdzania projektu.
+
+## Zakładka „Wykrywanie"
+
+Sterownik przeszukuje wybraną magistralę w podanym zakresie adresów
+(tylko odczyt bloku IDENT, między zwykłymi odpytaniami, niczego nie
+zapisuje). Wymaga podglądu na żywo i poziomu Engineer. Wynik jest
+porównany z projektem i każdy rozjazd wypisany: moduł z projektu, który
+**nie odpowiada**; moduł na magistrali, którego **nie ma w projekcie**;
+**inny typ** pod adresem niż w projekcie. Znaleziony moduł dodajesz do
+projektu jednym przyciskiem — dostaje kanały z katalogu, adres i
+magistralę z wyniku.
 """,
     """
-# I/O Cards
+# Device assembly configuration
 
-This controller's physical modules — and the **only** place where points
-come into existence.
+This controller's hardware: ADA-16, KARIS-8 and ADA-SEC modules on two
+RS-485 buses, the legacy ELA/ADA/EPM cards, the bus parameters and the
+discovery of what really answers on the wire. The **only** place where
+points come into existence.
 
-## One row = one module
+## The fronts at the top
+
+The strip draws every module of the project as it looks in the cabinet
+— with the same implementation the controller's own panel uses. Without
+live view the fronts are grey. With live view every LED shows the state
+**read from the module**: an RGB LED's colour is what the module reports
+in its image, never what we meant to set. An LED without a reading is
+"unknown", not off. TX/RX blink with the frames — polling cannot show
+that, so they appear as "bus traffic" inferred from polling and are
+labelled as such.
+
+## The "Card registry" tab
+
+One row = one physical module:
 
 | Column | Meaning |
 |---|---|
-| **Id** | the first segment of every address on this card (`ELA1` → `ELA1.DI.1`). No dot, no space |
-| **Model** | the catalogue type of the module |
-| **Channels (kind and count)** | tick the kinds the card has, and enter how many channels of each |
-| **Modbus address** | 1–247, unique in the project; blank = the module is not addressed yet and **does not answer on the bus** |
+| **Id** | the first segment of every address on this card (`ADA-1` → `ADA-1.DI.1`). No dot, no space |
+| **Model** | `ADA-16`, `KARIS-8`, `ADA-SEC` or a legacy card model |
+| **Channels** | kinds and counts; for catalogue models the counts are bounded by the hardware |
+| **Modbus address** | the range depends on the model: ADA-SEC 1–7 (DIP switches), ADA-16 and KARIS-8 1–127, legacy cards 1–247. Unique **on one bus** |
 | **Location** | where it sits; all of its points inherit it |
 | **Responds** | in Live mode only: whether the controller is getting readings from it |
+| **Bus** | A or B. The same address on A and on B is two wires — allowed |
 
-A card with **DI and AI** is **one row with two ticks**, not two rows.
-One physical module has one address and one location, so splitting it
-across two rows would mean entering those twice.
+Points appear immediately in the [Point Registry](help://points).
+Reducing the channel count deletes the surplus points with their
+descriptions, removing a card removes all of its points. The same
+happens on the controller when the [project is
+reloaded](help://controller).
 
-## Channel kinds
+## The ADA-16, KARIS-8, ADA-SEC tabs
 
-`DI` digital inputs, `DO` digital outputs, `AI` analog inputs, `AO`
-analog outputs. An address is `id.KIND.number`, with no leading zeros.
+Each model has its own tab with its modules and the settings of the
+selected one: link-loss time (after this many milliseconds without a
+frame from CORE the module enters its safe state on its own), DI pulse
+stretching, four RGB LEDs. Below it, the channel table.
 
-## What happens when you add a card
+**Derived values are shown grey and cannot be edited here.** A DO's
+pulse time and its state after link loss come from the apparatus bound
+to the point — edited in the [Apparatus registry](help://devices). A
+KARIS-8 input's mode comes from the point's signal type (0–10 V or
+4–20 mA): **a channel without a signal type is switched off in the
+module and never read** — Studio shows it red and [Check
+Project](help://validation) reports an error. An ADA-SEC terminal's type
+comes from its [alarm line](help://lines).
 
-The points appear immediately in the [Point Registry](help://points).
-**Reducing the channel count deletes the surplus points together with
-their descriptions** — with a warning. Removing a card removes all of
-its points.
+At the bottom: the settings image (registers 900+), exactly what the
+controller sends to the module, reads back and compares by CRC.
 
-The same happens on the controller when the [project is
-reloaded](help://controller): a card deleted in Studio takes its tags
-with it.
+## The "Buses" tab
 
-## The Modbus bus
+Bus A is the existing card bus, B is optional. A new project gets
+115200 8E1. The parameters are the ones the runtime really supports:
+transport, port, speed, parity, data and stop bits. A card on bus B
+while B is unconfigured is a project-check error.
 
-Below the table: **Transport** (RTU over a serial port, or TCP), then
-the port, baud rate and parity for RTU, or the gateway address and TCP
-port.
+## The "Discovery" tab
 
-This is a **project** setting. Which controller physically uses Modbus
-and which uses the simulator is a controller-local setting — visible in
-[Controller Connection](help://controller).
+The controller sweeps the chosen bus over the given address range
+(IDENT reads only, between its regular polls, writes nothing). Needs
+live view and the Engineer level. The result is compared with the
+project and every mismatch listed: a module in the project that **does
+not answer**; a module on the bus that is **not in the project**; a
+**different type** at an address than the project says. A found module
+is added to the project with one button — it gets the catalogue's
+channels and the address and bus from the result.
+""",
+)
 
-## Locations
+topic(
+    "core_board", "project", "Płyta CORE", "CORE board",
+    """
+# Płyta CORE
 
-The **Add location** / **Remove location** buttons lead to the same list
-as the [Locations](help://locations) branch — they are here because a
-location is a field of a card, and this is usually the moment one turns
-out to be missing.
+Płyta CORE01 pod Raspberry Pi: zasilanie 24 V z pomiarem prądu, szyny
+5 V i 3,3 V, czujnik temperatury i wilgotności, wentylator, akumulator
+podtrzymania, watchdog, diody stanu i cztery diody RGB. Źródłem prawdy
+o tym, co płyta umie, jest dokument `CORE01_BOARD.md` w repozytorium —
+Studio pokazuje tylko to, co tam opisano.
+
+## Po lewej: nastawy z projektu
+
+Wybór płyty (brak płyty = sterownik pracuje bez CORE01 i niczego nie
+mierzy), korekta i próg alarmu temperatury, margines punktu rosy,
+krzywa wentylatora (od jakiej temperatury startuje, od jakiej pełne
+obroty, poniżej ilu obrotów alarm), zakresy napięć każdej szyny oraz
+czas pracy z akumulatora, po którym sterownik sam bezpiecznie się
+wyłącza.
+
+Cztery diody RGB płyty mają reguły jak diody modułów: efekt stały albo
+zależny od tagu BOOL, osobno dla prawdy i fałszu. **Tag o nieznanej
+wartości albo złej jakości gasi diodę** — „brak alarmu = zielona" nie
+świeci na zielono, gdy stanu alarmu nikt nie zna.
+
+## Po prawej: płyta na żywo
+
+Z podglądem na żywo Studio pyta sterownik o stan płyty. Front CORE
+pokazuje diody w stanie **odczytanym** z pinów i z układu LP5012 — nie
+w tym, który sterownik chciał ustawić. Tabela pomiarów: temperatura,
+wilgotność, punkt rosy, napięcia i prąd, obroty wentylatora, zasilanie
+sieciowe, praca z akumulatora, czy watchdog jest kopany i czy zapisy na
+dysk są dozwolone. Brak odczytu to „brak odczytu", nie zero.
+
+Niżej alarmy płyty i błędy czujników oraz lista pętli, które pilnuje
+watchdog, z informacją, czy każda żyje. Zawieszona pętla zatrzymuje
+kopanie watchdoga; płyta po kilku sekundach puszcza przekaźnik „STAN
+CORE" i zapala ALARM.
+
+Studio niczego na płycie nie przełącza — wentylator, diody i wyłączenie
+są sprawą sterownika. Na sterowniku bez płyty strona mówi to wprost.
+""",
+    """
+# CORE board
+
+The CORE01 board under the Raspberry Pi: 24 V supply with current
+measurement, 5 V and 3.3 V rails, a temperature and humidity sensor,
+a fan, a backup battery, a watchdog, status LEDs and four RGB LEDs. The
+source of truth on what the board can do is `CORE01_BOARD.md` in the
+repository — Studio shows only what is described there.
+
+## Left: settings from the project
+
+The board choice (no board = the controller runs without CORE01 and
+measures nothing), temperature offset and alarm threshold, dew-point
+margin, the fan curve (from which temperature it starts, from which it
+runs at full speed, below how many rpm it alarms), the voltage range of
+each rail and the time on battery after which the controller shuts
+itself down safely.
+
+The board's four RGB LEDs take rules like the modules' LEDs: a fixed
+effect or one driven by a BOOL tag, separately for true and false. **A
+tag of unknown value or bad quality turns the LED off** — "no alarm =
+green" does not glow green when nobody knows the alarm state.
+
+## Right: the board live
+
+With live view on, Studio asks the controller for the board's state.
+The CORE front shows the LEDs in the state **read back** from the pins
+and the LP5012 — not the one the controller meant to set. The
+measurement table: temperature, humidity, dew point, voltages and
+current, fan speed, mains power, battery operation, whether the
+watchdog is being kicked and whether disk writes are allowed. No
+reading is "no reading", not zero.
+
+Below: board alarms and sensor faults, and the list of loops the
+watchdog supervises with whether each is alive. A hung loop stops the
+watchdog kicks; after a few seconds the board releases the "CORE
+STATE" relay and lights ALARM.
+
+Studio switches nothing on the board — the fan, the LEDs and the
+shutdown are the controller's business. On a controller without a
+board the page says so plainly.
+""",
+)
+
+topic(
+    "connect", "project", "EPW Connect", "EPW Connect",
+    """
+# EPW Connect
+
+Obce urządzenia, które sterownik odpytuje i których wartości stają się
+tagami: falownik, licznik energii, magazyn, pompa ciepła, wentylacja.
+Każde urządzenie powstaje z **profilu** — mapy rejestrów albo punktów
+końcowych opisującej konkretny model — i dostaje adres właściwy dla
+protokołu profilu.
+
+## Skąd są profile
+
+Profile leżą w runtime (`epw_os/connect/profiles`) i Studio czyta je
+stamtąd; sterownik z podglądem na żywo dokłada swoje. Dziś są to
+**wyłącznie profile symulatora i ogólny profil SunSpec**. Profile
+prawdziwych urządzeń — konkretnego falownika, licznika, magazynu, pompy
+ciepła — **nie istnieją**, bo nie ma ich dokumentacji producenta. To
+stan **BLOCKED — MISSING SOURCE**, napisany wprost na stronie; żaden
+rejestr nie jest wymyślony. Profil pokazuje też, czy był zweryfikowany
+na sprzęcie — dziś żaden nie był.
+
+## Urządzenie
+
+Identyfikator (litery, cyfry, podkreślenie), nazwa, profil, czy jest
+włączone i czy sterownik może do niego **pisać**. Zapisy idą wyłącznie
+przez Command Managera — tak samo jak każda komenda z panelu — więc
+blokady logiki obowiązują i tu. Adres zależy od protokołu: Modbus TCP
+(host, port, adres jednostki), Modbus RTU (port szeregowy, adres), REST
+(URL, limit czasu), MQTT (broker, port, prefiks tematów).
+
+**Loginy, hasła i tokeny nigdy nie są częścią projektu.** Podaje się je
+na sterowniku, w pliku lokalnym; plik projektu ich nie zawiera, a przy
+zapisie są wycinane.
+
+## Na żywo
+
+Z podglądem na żywo kolumna „Stan" pokazuje, czy sterownik ma z
+urządzeniem łączność, a tabela odczytów — wartości zaznaczonego
+urządzenia z jakością i wiekiem. Jeśli na sterowniku plik lokalny
+przykrywa sekcję z projektu, sterownik to zgłasza i Studio pokazuje tę
+uwagę.
+
+## Sprawdzanie projektu
+
+[Sprawdź projekt](help://validation) zgłasza urządzenie z nieznanym
+profilem oraz urządzenie RTU na tym samym porcie szeregowym, co
+magistrala kart — dwa mastery na jednym przewodzie.
+""",
+    """
+# EPW Connect
+
+Third-party devices the controller polls and whose values become tags:
+an inverter, an energy meter, storage, a heat pump, ventilation. Each
+device is created from a **profile** — a map of registers or endpoints
+describing one model — and gets the address its profile's protocol
+needs.
+
+## Where the profiles come from
+
+Profiles live in the runtime (`epw_os/connect/profiles`) and Studio
+reads them from there; a controller in live view adds its own. Today
+they are **only the simulator's profiles and the generic SunSpec
+profile**. Profiles for real devices — a specific inverter, meter,
+storage, heat pump — **do not exist**, because their manufacturer
+documents are not available. That is **BLOCKED — MISSING SOURCE**, said
+plainly on the page; no register is invented. A profile also shows
+whether it was verified on hardware — today none was.
+
+## A device
+
+Identifier (letters, digits, underscore), name, profile, whether it is
+enabled and whether the controller may **write** to it. Writes go only
+through the Command Manager — like every command from the panel — so
+the logic's interlocks apply here too. The address depends on the
+protocol: Modbus TCP (host, port, unit address), Modbus RTU (serial
+port, address), REST (URL, timeout), MQTT (broker, port, topic prefix).
+
+**Logins, passwords and tokens are never part of the project.** They
+are entered on the controller, in a local file; the project file does
+not contain them and they are stripped on save.
+
+## Live
+
+With live view on, the "State" column shows whether the controller has
+a link to the device, and the readings table the selected device's
+values with quality and age. If a local file on the controller
+overrides the project's section, the controller reports it and Studio
+shows that note.
+
+## Project check
+
+[Check Project](help://validation) reports a device with an unknown
+profile and an RTU device on the same serial port as the card bus —
+two masters on one wire.
+""",
+)
+
+topic(
+    "energy", "project", "Energia", "Energy",
+    """
+# Energia
+
+Nastawy Energy Managera — części sterownika, która bilansuje produkcję
+PV, sieć, magazyn i odbiory. Studio **nie dokłada tu żadnej funkcji**:
+nazwy źródeł, nazwy i zakresy limitów oraz pola odbioru pochodzą
+z runtime (`epw_os/energy/config.py`) i są odczytywane stamtąd, a każda
+zmiana jest sprawdzana tą samą funkcją, którą sterownik sprawdza
+sekcję przy starcie. Co sterownik by odrzucił, Studio pokazuje jako
+odrzucone — jego słowami, na czerwono, u góry strony.
+
+## Źródła
+
+Tagi, z których Energy Manager czyta bilans: moc z sieci (dodatnia =
+pobór), moc PV, moc magazynu, stan naładowania, obecność sieci,
+częstotliwość, praca wyspowa, stop awaryjny, napięcia faz. To zwykle
+tagi urządzeń z [EPW Connect](help://connect).
+
+## Limity
+
+Maksymalny pobór z sieci (opcjonalny — niezaznaczony znaczy „bez
+ograniczenia"), rezerwa magazynu i histereza, margines nadwyżki
+i tolerancja deficytu, zwłoki załączania i wyłączania, czas ustalania,
+reakcja na nieświeże dane, potwierdzenie zaniku i powrotu sieci, progi
+napięcia i częstotliwości, czas ręcznego nadpisania. Zakres każdego
+pola widać w podpowiedzi; pochodzi z runtime.
+
+## Odbiory
+
+Co Energy Manager może przełączać: moc, priorytet (mniejsza liczba =
+ważniejszy — załączany pierwszy, zrzucany ostatni), czy tylko
+z nadwyżki PV, wyjście (punkt DO sterownika albo komenda do urządzenia
+EPW Connect), minimalny SOC, minimalne czasy pracy i przerwy, limit
+startów, zrzucanie przy deficycie, praca na zasilaniu awaryjnym, tag
+sprzężenia, zakres komfortu, harmonogram i warunki.
+
+## Na żywo
+
+Z podglądem na żywo Studio pokazuje tryb pracy, stan sieci i wyspy,
+zmierzone wielkości (wyliczone są tak podpisane) oraz każdy odbiór
+z powodem jego stanu — tym, który podaje silnik. Studio niczego nie
+przełącza i nie zmienia trybu; to robi się z panelu, przez Command
+Managera.
+""",
+    """
+# Energy
+
+The Energy Manager's settings — the part of the controller that
+balances PV production, the grid, storage and loads. Studio **adds no
+function here**: the source names, the limit names and ranges and the
+load fields come from the runtime (`epw_os/energy/config.py`) and are
+read from there, and every edit is checked with the same function the
+controller uses on its section at start. What the controller would
+refuse, Studio shows as refused — in its words, in red, at the top.
+
+## Sources
+
+The tags the Energy Manager reads its balance from: grid power
+(positive = import), PV power, storage power, state of charge, grid
+present, frequency, island mode, emergency stop, phase voltages.
+Usually tags of [EPW Connect](help://connect) devices.
+
+## Limits
+
+Maximum grid import (optional — unticked means "no limit"), storage
+reserve and hysteresis, surplus margin and deficit tolerance, switch-on
+and switch-off delays, settle time, reaction to stale data, grid loss
+and return confirmation, voltage and frequency thresholds, manual
+override time. Each field's range is in its tooltip; it comes from the
+runtime.
+
+## Loads
+
+What the Energy Manager may switch: power, priority (lower number =
+more important — switched on first, shed last), surplus-only, the
+output (a controller DO point or a command to an EPW Connect device),
+minimum SOC, minimum run and off times, start limit, shedding on
+deficit, operation on backup power, feedback tag, comfort range,
+schedule and conditions.
+
+## Live
+
+With live view on, Studio shows the mode, grid and island state, the
+measured quantities (calculated ones are labelled) and every load with
+the reason for its state — the one the engine gives. Studio switches
+nothing and changes no mode; that is done from the panel, through the
+Command Manager.
 """,
 )
 
@@ -1604,7 +1939,19 @@ przepnij albo usuń jej linie.
 ## Nadzór zasilania
 
 Dwa niezależne, opcjonalne sprawdzenia: **Sieć (230 V)** i **Akumulator**,
-każde wskazujące punkt i to, czy stan „w porządku" jest wysoki.
+każde wskazujące **źródło logiczne** i to, czy stan „w porządku" jest wysoki.
+
+Sterownik czyta stan logiczny tagu, więc lista podaje tylko takie źródła:
+
+| Źródło | Co to jest |
+|---|---|
+| **DI** | wejście cyfrowe dowolnej karty — ADA-16, linia ADA-SEC (styk przekaźnika sieci na linii techn.), stara karta ELA/ADA |
+| **CORE** | tagi płyty CORE, gdy projekt ma płytę: `Cabinet.Core.PowerOk` (24 V obecne, OK = wysoki) i `Cabinet.Core.OnBattery` (praca z akumulatora, OK = **niski**) |
+| **bit** | bit wewnętrzny logiki (BOOL, IN albo OUT) — tak trafia tu sygnał rejestru `PWR.*` z EPM albo z roli punktu: przepisz go w [Logice](help://logic) na bit i wskaż bit |
+| **inny tag** | dowolny tag wpisany ręcznie; sterownik czyta nieznany tag jako sprawny, dopóki taki tag się nie pojawi |
+
+Wejścia analogowe nie są na liście: „Sprawdź projekt" zgłasza je jako błąd,
+a tag spoza projektu jako ostrzeżenie.
 
 Konwencja platformy: **sprawny sygnał czyta się jako wysoki**, żeby
 przerwany przewód albo martwy moduł spadał w dół i wyglądał jak awaria,
@@ -1647,7 +1994,19 @@ remove its lines first.
 ## Power supervision
 
 Two independent, optional checks: **Mains (230 V)** and **Battery**,
-each naming a point and whether the "OK" state is high.
+each naming a **logical source** and whether the "OK" state is high.
+
+The controller reads the tag's logical state, so the list offers only such sources:
+
+| Source | What it is |
+|---|---|
+| **DI** | a digital input of any card — ADA-16, an ADA-SEC line (the mains relay contact on a technical line), an old ELA/ADA card |
+| **CORE** | the CORE board's tags, when the project has a board: `Cabinet.Core.PowerOk` (24 V present, OK = high) and `Cabinet.Core.OnBattery` (running from the battery, OK = **low**) |
+| **bit** | an internal bit of the logic (BOOL, IN or OUT) — this is how a `PWR.*` register signal from an EPM or from a point role gets here: copy it to a bit in [Logic](help://logic) and pick the bit |
+| **other tag** | any tag typed by hand; the controller reads an unknown tag as healthy until such a tag appears |
+
+Analog inputs are not on the list: "Check project" reports one as an error,
+and a tag the project does not know as a warning.
 
 The platform's convention: **a healthy signal reads high**, so a severed
 cable or a dead module fails low and looks like a fault rather than like

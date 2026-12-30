@@ -59,6 +59,7 @@ BUTTON_LONG_S = 3.0
 LED_TEST_S = 2.0
 FAN_FAULT_AFTER_S = 10.0
 STUDIO_LED_HOLD_S = 15.0
+LED_READBACK_PERIOD_S = 1.0         # etap H: the pins and the LP5012 read back at most this often
 NET_CHECK_PERIOD_S = 5.0
 ERROR_LOG_PERIOD_S = 30.0           # one log line per failing part per this long
 SYS_CLASS_NET = Path("/sys/class/net")
@@ -196,7 +197,12 @@ class CoreBoardService:
             "button": False, "kicking": False, "liveness": {}, "sensor_faults": [], "alarms": [],
             "leds": {name: False for name in STATUS_LEDS}, "rgb": {}, "rgb_ready": False,
             "shutdown_pending": None, "led_test_until": None, "errors": {},
+            # Etap H (rozszerzenie): what the pins and the LED driver READ
+            # BACK, as opposed to "leds"/"rgb" above (what was written).
+            # None = the read failed or was never made.
+            "leds_read": None, "rgb_read": None, "leds_read_at": None,
         }
+        self._led_readback_at = None
         self._last_sensors = now - SENSOR_PERIOD_S
         self._last_net_check = 0.0
         self._net_ok = False
@@ -310,6 +316,9 @@ class CoreBoardService:
             self._guard("fan", self._fan, now)
         self._guard("leds", self._status_leds, now)
         self._guard("rgb", self._rgb, now)
+        if self._led_readback_at is None or now - self._led_readback_at >= LED_READBACK_PERIOD_S:
+            self._led_readback_at = now
+            self._guard("led_readback", self._read_back_leds, now)
 
     # -- watchdog ----------------------------------------------------------------------------------
 
@@ -582,6 +591,58 @@ class CoreBoardService:
                 self.backend.set_led(name, on)
                 self._led_sent[name] = on
         self.state["leds"] = dict(wanted)
+
+    def _read_back_leds(self, now: float):
+        """Reads the LED pins and the LP5012 back - the screen draws the
+        CORE front from THIS, never from what _status_leds()/_rgb() meant
+        to set. A failed read leaves None (the front shows "unknown"),
+        and a pin that reads differently from what was written is
+        visible as exactly that. With the watchdog not kicking the board
+        has taken the LEDs over and the chip is unpowered: nothing is
+        read and the image says so."""
+        # A reading that is not made now is not a reading: both halves
+        # start as None every time, so a failed pin read can never leave
+        # last second's LP5012 colours on screen as if they were current.
+        self.state.update(leds_read=None, rgb_read=None, leds_read_at=now)
+        if not self.state["kicking"]:
+            return
+        leds = self.backend.read_leds()
+        self.state["leds_read"] = {name: (None if leds.get(name) is None else bool(leds.get(name)))
+                                   for name in STATUS_LEDS}
+        if self.state["rgb_ready"]:
+            rgb = self.backend.read_rgb()
+            self.state["rgb_read"] = {int(n): tuple(int(v) for v in value) for n, value in rgb.items()}
+
+    def led_image(self) -> dict:
+        """What shared.front_view.led_states_for_core() draws the CORE
+        front from: the READ-BACK LED and RGB states, whether the watchdog
+        kicks, the measured rails against their limits, PWR_OK and the
+        bus traffic. Nothing here is what the service wanted to set."""
+        with self._lock:
+            state = dict(self.state)
+        cfg = self.cfg
+
+        def within(value, low, high):
+            if value is None:
+                return None
+            return float(low) <= float(value) <= float(high)
+
+        traffic = {}
+        for driver in (getattr(self.core, "modbus_drivers", None) or []):
+            reader = getattr(driver, "bus_traffic", None)
+            if callable(reader):
+                try:
+                    traffic[getattr(driver, "bus_name", "?")] = reader()
+                except Exception:  # noqa: BLE001 - a bus that cannot answer is "unknown", not a crash
+                    traffic[getattr(driver, "bus_name", "?")] = {"tx": None, "rx": None}
+        return {
+            "kicking": bool(state["kicking"]),
+            "leds": state["leds_read"], "rgb": state["rgb_read"], "read_at": state["leds_read_at"],
+            "v24_ok": within(state["v24"], cfg["v24_min"], cfg["v24_max"]),
+            "v5_ok": within(state["v5"], cfg["v5_min"], cfg["v5_max"]),
+            "power_ok": state["power_ok"], "traffic": traffic,
+            "intended": {"leds": dict(state["leds"]), "rgb": dict(state["rgb"])},
+        }
 
     def _core_active_alarms(self) -> list:
         manager = getattr(self.core, "alarm_manager", None)
