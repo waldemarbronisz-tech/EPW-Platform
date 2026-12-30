@@ -275,7 +275,7 @@ for a_, s, o, k_ in ((1620, "DZ_NUMER", "Wybrane zdarzenie: numer", {}), (1621, 
 q = dict(fc_r=HR, fc_w="FC16", jak="na polecenie", st=KOD)
 w(d, "Uzbrajanie", M.COMMAND_SEC_CODE, "POL_KOD", "Polecenie", war="1 uzbrój, 2 uzbrój nocnie, 3 rozbrój, 4 zablokuj linię, 5 odblokuj linię, 6 początek testu, 7 koniec testu, 8 wycisz, 9 kasuj pamięć alarmu", uw="Zapisać 400-402 jednym FC16.", **q)
 w(d, "Uzbrajanie", M.COMMAND_SEC_ARGUMENT, "POL_ARGUMENT", "Numer strefy albo linii", war="0 = cała centrala", **q)
-w(d, "Uzbrajanie", M.COMMAND_SEC_SEQUENCE, "POL_NUMER", "Numer polecenia: moduł wykonuje je, gdy numer się zmieni", uw="Po starcie CORE musi odczytać ten rejestr i liczyć dalej. Licząc od zera, trafi w ten sam numer i polecenie przepadnie.", **q)
+w(d, "Uzbrajanie", M.COMMAND_SEC_SEQUENCE, "POL_NUMER", "Numer polecenia: moduł wykonuje je, gdy numer się zmieni", uw="Po starcie CORE musi odczytać ten rejestr i liczyć dalej. Licząc od zera, może trafić w ten sam numer i polecenie przepadnie.", **q)
 w(d, "Uzbrajanie", M.COMMAND_SEC_RESULT, "POL_WYNIK", "Wynik polecenia z rejestru 402", fc_r=HR, war="0 czeka, 1 przyjęte, 2 niegotowe, 3 nieznane, 4 odmowa na miejscu, 5 zły podpis, 6 brak uprawnień, 7 blokada po złych kodach", jak="po poleceniu", st=KOD, uw="Wyniki 5-7 nowe.")
 UP = "Dotyczy rozbrojenia, blokady linii i kasowania pamięci. Wymaga decyzji Waldka."
 w(d, "Podpis polecenia", 610, "LOSOWA", "Jednorazowa liczba losowa do podpisu", n=4, typ="uint64", uw="Ważna 30 s i na jedno polecenie. Każdy odczyt daje nową. " + UP)

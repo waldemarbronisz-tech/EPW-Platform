@@ -16,7 +16,7 @@
 
 ## Błędy poważne
 
-**1. Rozbrojenie przepada po restarcie sterownika.** Próba na emulatorze: uzbrojenie, restart EPW OS, rozbrojenie. Centrala dostała zero nowych poleceń i została uzbrojona, a program zgłosił „ACCEPTED”. Przyczyna: licznik poleceń startuje od zera i trafia w ten sam numer co ostatnie polecenie.
+**1. Rozbrojenie może przepaść po restarcie sterownika.** Próba na emulatorze: uzbrojenie, restart EPW OS, rozbrojenie. Centrala dostała zero nowych poleceń i została uzbrojona, a program zgłosił „ACCEPTED”. Przyczyna: licznik poleceń po restarcie startuje od zera. Gdy przed restartem poszło dokładnie jedno polecenie, pierwsze nowe ma ten sam numer i centrala je pomija. Uzbroić, zrestartować, rozbroić: to zwykły przypadek.
 
 **2. Wentylator w CORE rev. E stanie, gdy będzie gorąco.** Program jest napisany pod rev. D, gdzie 0 oznacza pełne obroty. W rev. E 0 oznacza postój. To samo dzieje się przy błędzie czujnika i po zatrzymaniu programu. Stwierdzone z kodu i schematu, bez próby na płytce.
 

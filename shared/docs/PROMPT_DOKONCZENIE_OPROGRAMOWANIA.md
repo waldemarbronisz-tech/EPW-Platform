@@ -19,7 +19,7 @@ Zanim zaczniesz: potwierdź w kodzie każdy punkt etapu 1. Jeśli któryś okaż
 
 ### Etap 1. Błędy (osobny PR, najpierw)
 
-1. **Rozbrojenie przepada po restarcie sterownika.** `sec_module_authority.py`: `_sequence` startuje od 0, a moduł reaguje na zmianę rejestru 402. Pierwsze polecenie po restarcie ma ten sam numer co poprzednie, więc moduł go nie wykonuje. Program bierze stary wynik z 403 i zgłasza przyjęcie. Napraw: po połączeniu odczytaj 402 i licz dalej, także po powrocie łączności. Bez odczytu nie wysyłaj polecenia. Wynik uznaj tylko dla numeru wysłanego w tej sesji i po zapisie. Sukces uzbrojenia lub rozbrojenia potwierdza dopiero obraz modułu (1003). Test: ten sam emulator, uzbrojenie, restart sterownika, rozbrojenie; oraz numer 65535 i zero.
+1. **Rozbrojenie może przepaść po restarcie sterownika.** `sec_module_authority.py`: `_sequence` startuje od 0, a moduł reaguje na zmianę rejestru 402. Gdy w module stoi 1 (przed restartem poszło jedno polecenie), pierwsze nowe polecenie też ma numer 1 i moduł go nie wykonuje. Program bierze stary wynik z 403 i zgłasza przyjęcie. Napraw: po połączeniu odczytaj 402 i licz dalej, także po powrocie łączności. Bez odczytu nie wysyłaj polecenia. Wynik uznaj tylko dla numeru wysłanego w tej sesji i po zapisie. Sukces uzbrojenia lub rozbrojenia potwierdza dopiero obraz modułu (1003). Test: ten sam emulator, uzbrojenie, restart sterownika, rozbrojenie; oraz numer 65535 i zero.
 2. **Wyścig przy odczycie ADA Secure, czerwone CI.** `modbus_driver._poll_module()` wysyła `sec_module_image` przed `driver_comm_ok`. Obraz jest widoczny, gdy stan urządzenia to jeszcze „nieznany”, i polecenie dostaje odmowę. Wysyłaj obraz po `driver_comm_ok`. Test z opóźnieniem 0,4 s w `_read_leds`: dziś zawsze pada, po poprawce musi przechodzić. Nie wydłużaj czasu w istniejącym teście.
 3. **Fałszywy „Alarm”.** `sec_module_authority.py` ustawia `Alarm` od każdego bitu 1004, więc także od pamięci alarmu, testu linii i usterki linii. Alarmem są tylko bity 0, 1, 2, 7, 8, 9 albo stan ALARM. Pozostałe mają własne tagi.
 4. **Bity 1004:** obowiązuje katalog (`SEC_ALARM_*`, bity 0-6). Popraw `MODULE_REGISTER_MAP.md`. Nowe: 7 napad lub przymus, 8 pożar, 9 zalanie, 10 usterka sygnalizatora, 11 usterka zasilania, 12 utracone nastawy.
@@ -65,7 +65,7 @@ Nastawy 340-343, stan 432, kasowanie 441, liczniki DI 400-431 i 440. Progi kolor
 **Sterownik**
 - Co obieg: 1000-1019, 1100-1135, dla punktów 1400 / 1500 / 1600 rejestry +0 do +47 i +66 do +72, 1700-1707. Rzadziej: energie, THD, wartości największe, 700-703, 3000-3003. Blok 1300-1317 jak w innych modułach. Najwyżej 125 rejestrów na odczyt.
 - Nastawy ze zgodnością CRC i 399, jak w innych modułach. Czas UTC 950-952 co 10 min i po połączeniu.
-- Tagi z jakością: brak odpowiedzi, jakość 1-3 albo kąt 0xFFFF daje brak wartości, nigdy zero. Energie 64-bitowe bez utraty dokładności.
+- Tagi z jakością: brak odpowiedzi, jakość 2 lub 3 albo kąt 0xFFFF daje brak wartości, nigdy zero. Jakość 1 (brak kalibracji) daje wartość z ostrzeżeniem. Energie 64-bitowe bez utraty dokładności.
 
 **Studio**
 - Nazwy trzech punktów, przekładnia, liczba przejść przewodu, kierunek i faza każdego przekładnika, rodzaj czujnika.
