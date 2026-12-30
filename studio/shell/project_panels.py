@@ -104,10 +104,11 @@ from shared.help_animation import AnimatedHelpBrowser
 from shared.logic.internal_bits import direction_of, internal_bit_id, panel_level_of
 from studio.shell.i18n import tr
 from shared.module_catalog import (
-    MODEL_SEC, SEC_MAX_UNIT_ID, SEC_MIN_UNIT_ID, is_catalog_model, module_spec, valid_sec_unit_id,
+    MAX_UNIT_ID, MIN_UNIT_ID, MODEL_KARIS8, MODEL_SEC, SEC_MAX_UNIT_ID, SEC_MIN_UNIT_ID, is_catalog_model,
+    module_spec, normalize_model, valid_sec_unit_id,
 )
 from studio.shell.project_format import (
-    duplicate_unit_ids,
+    BUS_A, BUS_B, duplicate_unit_ids, module_unit_id_issues,
     effective_location,
     Card, Device, ELECTRICAL_PROTECTION_ACTIONS, ElectricalProtectionStage, IntrusionUser, Line,
     LineInputMode, LineParametrization, LineType, Location, MqttConfig, NORMAL_STATE_NC, NORMAL_STATE_NO,
@@ -978,6 +979,19 @@ class _ChannelKindsEditor(QWidget):
             spin.blockSignals(False)
 
 
+def card_unit_id_range(model) -> tuple:
+    """(lo, hi) of the Modbus unit ids a card of `model` may carry - the
+    module's own property: ADA-SEC 1-7 (DIP switches), the catalogue
+    modules 1-127 (firmware contract), the old ELA/ADA/EPM cards the
+    protocol's 1-247."""
+    model = (model or "").upper()
+    if model == MODEL_SEC:
+        return SEC_MIN_UNIT_ID, SEC_MAX_UNIT_ID
+    if is_catalog_model(model):
+        return MIN_UNIT_ID, MAX_UNIT_ID
+    return 1, 247
+
+
 class CardsPanel(QWidget):
     """"Skład urządzenia" - the physical ELA/ADA/EPM I/O module registry:
     address (id), model, channel kinds (DI/DO/AI/AO, each with its own
@@ -993,8 +1007,9 @@ class CardsPanel(QWidget):
     punkty" happens HERE, not in the point registry panel, which only
     ever shows what cards already produced."""
 
-    _CARD_COLS = ["id", "model", "channel_kinds", "modbus_unit_id", "location", "responds"]
+    _CARD_COLS = ["id", "model", "channel_kinds", "modbus_unit_id", "location", "responds", "bus"]
     _RESPONDS_COL = 5
+    _BUS_COL = 6
 
     def select_card(self, card_id: str):
         """Validation report navigation target (etap B) - same shape as
@@ -1006,10 +1021,15 @@ class CardsPanel(QWidget):
                 self.cards_table.scrollToItem(item)
                 return
 
-    def __init__(self, studio_window, parent=None):
+    def __init__(self, studio_window, parent=None, embedded=False):
+        """`embedded` (etap D): inside hardware_panels.DeviceAssemblyPanel
+        the two buses have their own tab (BusesTab, bus A AND bus B), so
+        the single-bus form below is hidden there - one place to edit
+        bus A, never two."""
         super().__init__(parent)
         self._studio_window = studio_window
         self._loading = False
+        self._embedded = bool(embedded)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -1018,7 +1038,8 @@ class CardsPanel(QWidget):
         self.cards_table = QTableWidget(0, len(self._CARD_COLS))
         self.cards_table.setHorizontalHeaderLabels([
             tr("cards.col_id"), tr("cards.col_model"), tr("cards.col_channel_kinds"),
-            tr("cards.col_modbus_unit_id"), tr("cards.col_location"),
+            tr("cards.col_modbus_unit_id"), tr("cards.col_location"), tr("cards.col_responds"),
+            tr("cards.col_bus"),
         ])
         _prep_table(self.cards_table)
         _make_column_resizable(self.cards_table, 1, 220)
@@ -1030,7 +1051,10 @@ class CardsPanel(QWidget):
 
         self.cards_table.itemChanged.connect(self._on_card_item_changed)
 
-        layout.addWidget(_section_label(tr("cards.modbus_bus_heading")))
+        self.bus_box = QWidget()
+        bus_box_layout = QVBoxLayout(self.bus_box)
+        bus_box_layout.setContentsMargins(0, 0, 0, 0)
+        bus_box_layout.addWidget(_section_label(tr("cards.modbus_bus_heading")))
         bus_form = QFormLayout()
         self.transport_combo = QComboBox()
         self.transport_combo.addItem(tr("cards.modbus_transport_rtu"), "RTU")
@@ -1050,7 +1074,10 @@ class CardsPanel(QWidget):
         self.tcp_port_spin = QSpinBox()
         self.tcp_port_spin.setRange(1, 65535)
         bus_form.addRow(tr("cards.modbus_tcp_port"), self.tcp_port_spin)
-        layout.addLayout(bus_form)
+        bus_box_layout.addLayout(bus_form)
+        layout.addWidget(self.bus_box)
+        if self._embedded:
+            self.bus_box.hide()
 
         self.transport_combo.currentIndexChanged.connect(self._on_bus_changed)
         self.port_edit.editingFinished.connect(self._on_bus_changed)
@@ -1139,6 +1166,40 @@ class CardsPanel(QWidget):
         self.cards_table.setItem(row, self._RESPONDS_COL, responds)
         self._paint_responds_cell(row, card.id)
         self.cards_table.setCellWidget(row, 4, card_loc_combo)
+        # Etap D: which of the two RS-485 buses the module hangs on. The
+        # same unit id on A and on B is two wires - allowed; on one bus
+        # it is a collision - refused in _on_card_item_changed/_on_card_bus_changed.
+        bus_combo = QComboBox()
+        for bus in (BUS_A, BUS_B):
+            bus_combo.addItem(tr("cards.bus_name", bus=bus), bus)
+        idx = bus_combo.findData(getattr(card, "bus", BUS_A) or BUS_A)
+        bus_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        bus_combo.currentIndexChanged.connect(lambda _i, r=row: self._on_card_bus_changed(r))
+        self.cards_table.setCellWidget(row, self._BUS_COL, bus_combo)
+
+    def _on_card_bus_changed(self, row):
+        if self._loading:
+            return
+        project = self._studio_window._project
+        card = project.cards[row]
+        combo = self.cards_table.cellWidget(row, self._BUS_COL)
+        new_bus = combo.currentData() or BUS_A
+        if new_bus == (card.bus or BUS_A):
+            return
+        if card.modbus_unit_id is not None and any(
+                c.modbus_unit_id == card.modbus_unit_id and (c.bus or BUS_A) == new_bus
+                for c in project.cards if c is not card):
+            QMessageBox.warning(
+                self, tr("cards.duplicate_modbus_unit_title"),
+                tr("cards.duplicate_modbus_unit_on_bus_text", unit_id=card.modbus_unit_id, bus=new_bus),
+            )
+            self._loading = True
+            combo.setCurrentIndex(combo.findData(card.bus or BUS_A))
+            self._loading = False
+            return
+        card.bus = new_bus
+        project.touch()
+        self._studio_window._on_project_changed()
 
     # -- live: SafetyKernel's Safety.<card>.Healthy says whether the module answers ----------------
 
@@ -1283,28 +1344,42 @@ class CardsPanel(QWidget):
             self._loading = False
             new_id = card.id
         card.id = new_id or card.id
-        card.model = new_model
+        # A catalogue model typed in any case ("karis-8", "Ada16") is the
+        # catalogue's own spelling from here on - the controller matches
+        # on it (module_catalog.normalize_model).
+        card.model = normalize_model(new_model) if is_catalog_model(new_model) else new_model
+        if card.model != new_model:
+            self._loading = True
+            self.cards_table.item(row, 1).setText(card.model)
+            self._loading = False
 
         # User report #3: range AND uniqueness both validated, each with
         # its own message - a duplicate address is a different mistake
         # from a non-numeric/out-of-range one, and conflating them into
         # one generic warning would leave the user guessing which it was.
         modbus_text = self.cards_table.item(row, 3).text().strip()
+        lo, hi = card_unit_id_range(card.model)
         if not modbus_text:
             card.modbus_unit_id = None
-        elif not modbus_text.isdigit() or not (1 <= int(modbus_text) <= 247):
+        elif not modbus_text.isdigit() or not (lo <= int(modbus_text) <= hi):
+            # Etap D: the range is the MODULE'S - 1-7 for ADA-SEC (three
+            # DIP switches), 1-127 for ADA-16 / KARIS-8 (the firmware
+            # contract, MODULE_REGISTER_MAP.md), 1-247 for the old cards.
             QMessageBox.warning(
-                self, tr("cards.invalid_modbus_unit_title"), tr("cards.invalid_modbus_unit_text")
+                self, tr("cards.invalid_modbus_unit_title"),
+                tr("cards.invalid_modbus_unit_range_text", lo=lo, hi=hi, model=card.model or "?"),
             )
             self._loading = True
             self.cards_table.item(row, 3).setText(_fmt(card.modbus_unit_id))
             self._loading = False
         else:
             unit_id = int(modbus_text)
-            if unit_id != card.modbus_unit_id and any(c.modbus_unit_id == unit_id for c in project.cards if c is not card):
+            bus = card.bus or BUS_A
+            if unit_id != card.modbus_unit_id and any(
+                    c.modbus_unit_id == unit_id and (c.bus or BUS_A) == bus for c in project.cards if c is not card):
                 QMessageBox.warning(
                     self, tr("cards.duplicate_modbus_unit_title"),
-                    tr("cards.duplicate_modbus_unit_text", unit_id=unit_id),
+                    tr("cards.duplicate_modbus_unit_on_bus_text", unit_id=unit_id, bus=bus),
                 )
                 self._loading = True
                 self.cards_table.item(row, 3).setText(_fmt(card.modbus_unit_id))
@@ -5631,6 +5706,93 @@ def validate_project(project) -> list:
                        n=int(count or 0), limit=limit),
                     "cards", "select_card", card.id,
                 ))
+
+    # 16) Etap D - a catalogue module's address must be 1-127 (the
+    # firmware contract); the catalogue's module_unit_id_issues() is the
+    # one place that knows the bound.
+    for card_id, unit in module_unit_id_issues(project):
+        issues.append(ValidationIssue(
+            "error",
+            tr("validation.msg_module_address_out_of_range", card=card_id, unit=unit, lo=MIN_UNIT_ID, hi=MAX_UNIT_ID),
+            "cards", "select_card", card_id,
+        ))
+
+    # 17) Etap D - a KARIS-8 input without a signal type. The controller
+    # derives the channel's mode (0-10 V / 4-20 mA) from the point's
+    # signal type; without one the channel is configured OFF and never
+    # read. A silent zero on an analogue input is the wrong kind of
+    # quiet, so this is an ERROR, pointing at the card.
+    for card in project.cards:
+        if (card.model or "").upper() != MODEL_KARIS8:
+            continue
+        for point in project.points:
+            if point.address.startswith(f"{card.id}.AI.") and not (point.signal_type or "").strip():
+                issues.append(ValidationIssue(
+                    "error",
+                    tr("validation.msg_karis_input_without_signal_type", address=point.address, card=card.id),
+                    "cards", "select_card", card.id,
+                ))
+
+    # 18) Etap D - a card on bus B while bus B is not configured: the
+    # controller refuses to start the module ("startup.modbus_bus_b_missing").
+    # The thing to fix is the BUS, so the target is the Buses tab of
+    # the assembly page, not the card row.
+    if any((c.bus or BUS_A) == BUS_B for c in project.cards) and not project.modbus_bus_b.configured:
+        first = next(c for c in project.cards if (c.bus or BUS_A) == BUS_B)
+        issues.append(ValidationIssue(
+            "error", tr("validation.msg_bus_b_unconfigured", card=first.id), "buses", "show_buses", BUS_B,
+        ))
+
+    # 19) Etap D - the same serial port for a module bus and an EPW
+    # Connect RTU device. Two masters on one wire talk over each other;
+    # the controller cannot open the port twice either.
+    bus_ports = {}
+    for name, bus in ((BUS_A, project.modbus_bus), (BUS_B, project.modbus_bus_b)):
+        if bus.configured and bus.transport == "RTU" and bus.port.strip():
+            bus_ports[bus.port.strip()] = name
+    for device in project.connect.devices:
+        conn = device.connection or {}
+        port = str(conn.get("port") or "").strip()
+        if str(conn.get("transport", "TCP")).upper() == "RTU" and port in bus_ports:
+            issues.append(ValidationIssue(
+                "error",
+                tr("validation.msg_connect_shares_bus_port", device=device.id, port=port, bus=bus_ports[port]),
+                "connect", "select_device", device.id,
+            ))
+
+    # 20) Etap D - a Connect device with a profile nobody has. Checked
+    # only when the runtime's profiles are readable at all (Studio
+    # installed next to the runtime); a profile file missing is a
+    # WARNING - the controller may carry one Studio does not see.
+    try:
+        from studio.shell import runtime_contracts
+        known = runtime_contracts.connect_profiles() if runtime_contracts.connect_profiles_available() else None
+    except Exception:  # pragma: no cover - a broken runtime tree is not this check's business
+        known = None
+    if known is not None:
+        for device in project.connect.devices:
+            if device.profile and device.profile not in known:
+                issues.append(ValidationIssue(
+                    "warning",
+                    tr("validation.msg_connect_unknown_profile", device=device.id, profile=device.profile),
+                    "connect", "select_device", device.id,
+                ))
+
+    # 21) Etap D - the Energy section as the controller would read it.
+    # runtime/epw_os/energy/config.py's normalize() is THE rule; what it
+    # refuses, the controller refuses at start. Only an enabled section
+    # is checked - a disabled one is ignored by the runtime too.
+    if project.energy.enabled:
+        try:
+            from studio.shell import runtime_contracts
+            from studio.shell.project_format import energy_section
+            fault = runtime_contracts.energy_check(energy_section(project))
+        except Exception as exc:  # pragma: no cover
+            fault = str(exc)
+        if fault:
+            issues.append(ValidationIssue(
+                "error", tr("validation.msg_energy_refused_by_runtime", text=fault), "energy", None, None,
+            ))
 
     # 7) "moduł ma dane, ale nie jest w składzie urządzenia"
     for feature_id in MODULE_IDS:

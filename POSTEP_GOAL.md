@@ -19,12 +19,12 @@ czego nie ma. Jeden raz tak zrobiłem i tak to wyszło.
 | A — dokończenie sprzątania | **zrobione** (A3 jako PROPOSED) | `4e08d52` | płótno bierze węzły z tej samej `Topology` co drzewko; lista urządzeń budowana z projektu, status nigdy z literału; A3 opisane, nie wdrożone |
 | B — katalog modułów | **zrobione** | `965890e` | `ADA-SEC` typ 3 w katalogu, nastawy i obraz SEC, deklaracje karty w formacie projektu (schemat 4), trzy kontrole magistrali w Studiu, mapa rejestrów SEC i EPM jako BLOCKED |
 | C — alarm: moduł rządzi | **zrobione** | `48dae33` | autorytet w module, żądania przez `CommandManager`, zero zapisu uzbrojenia i blokad w `runtime_state.json`, lista blokad i stan modułu widoczne stale, rozbieżność = alarm |
-| D — EPW Studio | nietknięte | — | **zakres zmieniony przez rozszerzenie (niżej)**: „Konfiguracja zespołu urządzeń" z zakładkami per model i widokiem frontów, ustawienia modułu, linie SEC, wykrywanie modułów, kontrola projektu |
+| D — EPW Studio | **zrobione** (profile Connect prawdziwych urządzeń: BLOCKED — MISSING SOURCE) | *(numer w następnym commicie)* | „Konfiguracja zespołu urządzeń" z frontami na żywo i zakładkami ADA-16 / KARIS-8 / ADA-SEC, nastawy modułu, wartości z aparatów jako wyliczone, linie SEC, dwie magistrale, wykrywanie modułów z rozjazdem, gałęzie „Płyta CORE", „EPW Connect", „Energia" z podglądem na żywo, sześć nowych kontroli projektu, pomoc i tłumaczenia; dwa małe dodatki REST w runtime (`/core-board`, pole `front` w `/modules`) |
 | E — przyciski w synoptyce | nietknięte | — | uzbrój / rozbrój / zablokuj / odblokuj / test jako żądania |
 | F — próba na symulatorze | nietknięte | — | symulator `ADA-SEC`, pełna próba od projektu do panelu |
 | G — czarna skrzynka i odtwarzanie | nietknięte | — | stan w chwili T, bufor kołowy, suwak czasu na synoptyce |
 | H — widok frontów urządzeń | **runtime zrobiony, Studio czeka na D** | `8feecc0` + `bf9446a` | opis frontów w katalogu prosto z plików KiCada, jedna implementacja rysowania (`shared/front_view.py`), zakładka „Device network" zastąpiła Topologię w EPW OS. **Punkt 2 dokumentu — widok frontów w Studiu — robię w etapie D**, bo to ta sama strona |
-| H+ — diody świecą naprawdę (rozszerzenie, 2026-12-30) | **zrobione** (runtime; Studio z D) | *(numer w następnym commicie)* | kolor diody RGB ODCZYTANY z modułu (nowy blok OBRAZ DIOD 1300+, PROPOSED — NOT IMPLEMENTED), nigdy z reguły; kolor bez odczytu = „nie wiadomo"; front CORE z odczytu pinów i LP5012 z powrotem; TX/RX, 24V, zła polaryzacja jako stany wnioskowane i tak rysowane; opis frontów sprawdzony z renderami; gałąź sprzętowa scalona |
+| H+ — diody świecą naprawdę (rozszerzenie, 2026-12-30) | **zrobione** (runtime; Studio w D) | `051618f` | kolor diody RGB ODCZYTANY z modułu (nowy blok OBRAZ DIOD 1300+, PROPOSED — NOT IMPLEMENTED), nigdy z reguły; kolor bez odczytu = „nie wiadomo"; front CORE z odczytu pinów i LP5012 z powrotem; TX/RX, 24V, zła polaryzacja jako stany wnioskowane i tak rysowane; opis frontów sprawdzony z renderami; gałąź sprzętowa scalona |
 
 ## Etap B — co dokładnie powstało
 
@@ -277,6 +277,186 @@ który odpowiada. Poprawione i obejrzane ponownie:
 - BRAK POŁĄCZENIA to plakietka w prawym górnym rogu, moduł bez łączności ma
   przerywaną obwódkę i ciemniejsze tło.
 
+## Etap D — EPW Studio (2026-12-30, druga maszyna)
+
+Jedna nowa gałąź drzewa zastąpiła „Karty wejść/wyjść" i trzy doszły obok;
+wszystko w `studio/shell/hardware_panels.py`, z tych samych dwóch źródeł co
+reszta Studia: obiekt projektu (co SKONFIGUROWANE) i REST sterownika (co SIĘ
+DZIEJE). Studio tu konfiguruje i podgląda — żaden przycisk niczego nie
+przełącza; jedyne zapisy na sterownik to wykrywanie (odczyt IDENT, nic do
+modułów) i projekt przez gałąź Sterownik.
+
+### Konfiguracja zespołu urządzeń (`_open_io_cards`, klucz drzewa bez zmian)
+
+- **Fronty u góry** — `FrontsStrip`: CORE pierwszy, potem moduły magistrali
+  w kolejności adresów, tym samym `shared/front_view.py` co strona EPW OS.
+  Z podglądem na żywo stan diod pochodzi z pola `front` w `GET /api/v1/modules`
+  (= `ModbusDriver.led_image()`: obraz, napięcia, OBRAZ DIOD odczytany,
+  ruch) i z `GET /api/v1/core-board`; bez podglądu wszystko „nie wiadomo".
+- **Rejestr kart** — dotychczasowy `CardsPanel`, osadzony (`embedded=True`
+  chowa formularz jednej magistrali, bo magistrale mają swoją zakładkę).
+  Nowa kolumna **Magistrala** (A/B); zakres adresu po modelu
+  (`card_unit_id_range`: ADA-SEC 1–7, katalog 1–127, stare karty 1–247);
+  duplikat sprawdzany **na jednej magistrali**; model z katalogu
+  normalizowany do pisowni katalogu.
+- **Zakładki ADA-16 / KARIS-8 / ADA-SEC** (`ModelTab`): lista modułów modelu,
+  adres, magistrala, rewizja z katalogu, czas utraty łączności z wartością
+  rejestru (`link_loss_register`), wydłużanie DI, cztery diody RGB
+  (`RgbRulesEditor`), obraz nastaw 900+ z CRC — dokładnie `settings_words()`.
+  Tabela kanałów: ADA-16 impuls i stan po utracie **z aparatu**, tylko do
+  odczytu; KARIS-8 typ sygnału i filtr edytowalne (są polem punktu), tryb
+  w module wyliczony, **kanał bez typu sygnału na czerwono z listą pod
+  tabelą**; ADA-SEC typ zacisku z linii, strefa z numerem, deklaracja zworek
+  12/24 V, zasilanie czujek, sygnalizatory, rozgrzewanie.
+- **Magistrale** — A i B (`_BusForm`): transport, port, prędkość, parzystość,
+  bity danych i stopu, host, port TCP; to, co `ModbusBusConfig` niesie, nic
+  więcej. Nowy projekt ma 115200 8E1 z formatu.
+- **Wykrywanie** — `POST /api/v1/modules/discover` (Engineer) i `GET`
+  co sekundę; `discovery_verdicts()` czysto z (projekt, status): `ok`,
+  `silent` (tylko po ZAKOŃCZENIU i tylko w przeszukanym zakresie),
+  `foreign`, `type_mismatch`, `legacy`. „Dodaj zaznaczony do projektu" robi
+  kartę z kanałami z katalogu pod adresem i magistralą z wyniku; karta
+  starej generacji nie ma IDENT, więc nie ma z czego — dodaje się ją
+  ręcznie.
+
+### Płyta CORE, EPW Connect, Energia
+
+- **Płyta CORE** (`CoreBoardPanel`): `CoreBoardConfig` w formularzu
+  (płyta, progi, wentylator, zakresy szyn, akumulator, cztery RGB) i na
+  żywo `GET /api/v1/core-board` — front z `led_states_for_core()` z tego,
+  co piny i LP5012 ODCZYTAŁY, tabela pomiarów (brak = „brak odczytu", nie
+  zero), alarmy, błędy czujników, pilnowane pętle. Sterownik bez płyty
+  mówi to wprost.
+- **EPW Connect** (`ConnectPanel`): urządzenia z profili. Profile czytane
+  **po ścieżce z runtime** (`studio/shell/runtime_contracts.py`:
+  `runtime/epw_os/connect/profiles/*.json`) i dokładane z `GET
+  /connect/profiles` sterownika. Adres zależny od protokołu profilu
+  (Modbus TCP/RTU, REST, MQTT). Na żywo stan z `/connect` i odczyty
+  z `/connect/devices/<id>/values`; uwagi sterownika (np. `connect.local.json`
+  przykrywa projekt) pokazane. **Profile prawdziwych urządzeń: BLOCKED —
+  MISSING SOURCE**, napisane na stronie; są tylko profile symulatora
+  i ogólny SunSpec, żaden nie jest „zweryfikowany na sprzęcie".
+- **Energia** (`EnergyPanel`): źródła, limity, odbiory. Nazwy źródeł,
+  nazwy i zakresy limitów oraz domyślne pola odbioru pochodzą z
+  `runtime/epw_os/energy/config.py` **ładowanego po ścieżce** — w Studiu
+  nie ma drugiej tabeli. Każda zmiana sprawdzana `normalize()` runtime;
+  odmowa pokazana jego słowami. Na żywo `GET /energy`: tryb, sieć, wyspa,
+  wartości (wyliczone podpisane), każdy odbiór z powodem silnika. Żadnego
+  przełączania.
+
+### Kontrole projektu (`validate_project`, nowe numery 16–21)
+
+16 adres modułu katalogowego poza 1–127 (`module_unit_id_issues`);
+17 **wejście KARIS-8 bez typu sygnału — błąd** (kanał w module wyłączony);
+18 karta na magistrali B przy nieskonfigurowanej B — cel nawigacji „buses"
+(zakładka Magistrale, bo to magistralę trzeba naprawić); 19 ten sam port
+szeregowy magistrali kart i urządzenia RTU EPW Connect; 20 nieznany profil
+Connect (ostrzeżenie, tylko gdy profile runtime są czytelne); 21 sekcja
+Energia odrzucana przez `normalize()` runtime (tylko gdy włączona).
+Istniejące 13–15 bez zmian. Dwa moduły z jednym adresem na magistrali
+i za dużo kanałów dla modelu były już z etapu B.
+
+### Runtime — dwa małe dodatki tylko do odczytu
+
+- `GET /api/v1/core-board` (`backend/core_board_api.py`): `{present, board,
+  status: CoreBoardService.status(), leds: led_image()}`; login czytelnika
+  jak każdy GET; bez płyty `present: false`.
+- `GET /api/v1/modules`: każdy moduł dostał `front` = `driver.led_image(id)`.
+  Nic w tych polach nie pochodzi z reguł wysłanych do modułu.
+
+### Pomoc i tłumaczenia
+
+Temat `io_cards` napisany od nowa (zespół urządzeń), nowe tematy
+`core_board`, `connect`, `energy` (rozdział „project", po polsku i po
+angielsku, każdy > 700 znaków), krok 4 i „co jeszcze warto zrobić"
+w `workflow` uzupełnione, `_HELP_TOPIC_BY_TREE_KEY` dla trzech nowych
+gałęzi. 348 nowych kluczy `pl` + 348 `en` (parzystość sprawdzona
+skryptem), wszystko przez `tr()`.
+
+### Czym udowodnione
+
+- `test_device_assembly.py` (8): wartości z aparatów jako wyliczone i
+  nieedytowalne; **kanał KARIS-8 bez typu sygnału = czerwona komórka,
+  lista pod tabelą i błąd Sprawdź projekt**, naprawa w zakładce zdejmuje
+  błąd; zakres adresów modelu w rejestrze kart i w kontroli; kolizja na
+  jednej magistrali odrzucona, na dwóch dozwolona, karta na B bez B →
+  nawigacja do zakładki Magistrale, skonfigurowanie B zdejmuje błąd;
+  reguły RGB na karcie i w `module_rgb` widoku projektu; zakładka SEC;
+  **moduł dodany w Studiu → zapis → `load_project` → `build_project_view`
+  → `ModbusDriver.configure` → emulator ADA-16 pod adresem 21 na
+  wirtualnej magistrali dostaje nastawy** (`accepted`, `applied` równe
+  obrazowi nastaw); fronty z `front` modułu (niebieska RGB1 z odczytu),
+  moduł bez odczytu cały „nie wiadomo".
+- `test_module_discovery.py` (5): `silent` dopiero po zakończeniu
+  i tylko w zakresie; `foreign` i `legacy`; `type_mismatch` słowami;
+  zakładka renderuje wynik i dodaje znaleziony moduł jednym ruchem
+  (karta KARIS-8 @7 z ośmioma punktami), nie dodaje dwa razy ani karty
+  bez IDENT; **od końca do końca**: prawdziwy `ModbusDriver` na
+  `VirtualBus` z emulatorami za wirtualnym sterownikiem HTTP
+  (`tests/_virtual_controller.py`), Studio startuje sweep przez REST
+  i odpytuje status — `ok` 1, `silent` 3, `foreign` 7, `ok` 9 (stara
+  karta).
+- `test_core_board_panel.py` (6): nastawy do `project.core`; reguły RGB
+  CORE konfigurowalne; bez odczytu wszystko „nie wiadomo" i puste;
+  **obraz na żywo z prawdziwego `CoreBoardService` na `FakeBackend`**
+  (RUN = D203 świeci, „kopany: tak", temperatura z odczytu), LP5012 bez
+  odczytu → RGB „nie wiadomo”, reszta zostaje; błąd czujnika jako wiersz
+  alarmów, brak wartości = „brak odczytu"; sondowanie tylko przy
+  podglądzie na żywo.
+- `test_connect_panel.py` (5): profile = profile runtime, BLOCKED —
+  MISSING SOURCE na stronie, żadnego wymyślonego profilu; urządzenie
+  z adresem wg protokołu (TCP i RTU) w `connect_section`; nieznany profil
+  i wspólny port szeregowy jako kontrole z nawigacją; **hasła i tokeny
+  (także w URL) nie trafiają do pliku**; stan i odczyty ze sterownika
+  z uwagą o `connect.local.json`, profile sterownika dołożone, nie
+  zamienione.
+- `test_energy_panel.py` (5): limity = `LIMITS` runtime (zakresy spinów
+  i podpowiedzi); **nastawa zapisana w Studiu → plik → `energy_section`
+  → `normalize()` runtime → `EnergyManager.configure()` ma tę wartość**
+  (rezerwa 35 %, limit poboru 8000 W, odbiór z harmonogramem i warunkiem);
+  odmowa runtime pokazana jego słowami i jako błąd Sprawdź projekt, sekcja
+  wyłączona = nic; odbiory z domyślnymi runtime; podgląd na żywo
+  z powodami silnika, Studio nie wysyła żadnego POST poza heartbeatem
+  wymuszeń.
+- `runtime/epw_os/tests/test_core_board_api.py` (2) i rozszerzony test API
+  w `test_two_buses_and_modules.py` (pole `front`).
+- Zrzuty (obejrzane): `docs/screenshots/stage_d/assembly_modules.png`
+  (fronty na żywo, zakładka ADA-16 z impulsem 300 ms z Q1 i ON po utracie
+  z KM1), `assembly_karis_missing_signal_type.png` (siedem czerwonych
+  kanałów), `discovery_mismatch.png` (ADA1 zgodny, SEC1 i K1 NIE
+  ODPOWIADAJĄ, KARIS-8 @7 obcy, ELA1 @9 stara karta zgodna),
+  `core_board_live.png` (front CORE z odczytu, pomiary, brak alarmów),
+  `connect.png` (PV1 ONLINE, MET1 OFFLINE, BLOCKED na stronie, 3450 W),
+  `energy.png` (limity z runtime, sekcja przechodzi sprawdzenie).
+
+### Pełne zestawy po D (z korzenia repo, Python 3.12.10, przypięte wersje)
+
+| zestaw | wynik |
+|---|---|
+| `shared/tests` | 257 passed |
+| `studio/shell` (cały katalog) | 372 passed (343 + 29 nowych) |
+| `studio/logic` | 2319 passed, 1 skipped |
+| `runtime/epw_os/tests` | 2019 passed, 334 skipped, 3 failed — te same trzy tylko-Windows (`pty`, `comm_signals`, `safety_kernel`), patrz „Znane tło" |
+| `runtime/gui_smoke` | 158 passed |
+| `test_pinned_versions_are_what_is_installed.py` | 6 passed |
+
+### Zmienione istniejące testy i dlaczego
+
+Żaden istniejący test nie został zmieniony ani osłabiony. Kontrola 18
+dostała cel „buses" zamiast „cards" właśnie dlatego, żeby
+`test_sec_project_checks::test_the_same_address_on_the_other_bus_is_not_reported`
+(karty na B bez skonfigurowanej B, `target == "cards"` puste) został
+prawdziwy bez dotykania — i dlatego, że to magistrala jest do naprawy.
+
+### Czego nie zrobiłem w D i dlaczego
+
+- **Profile EPW Connect prawdziwych urządzeń** — BLOCKED — MISSING SOURCE,
+  brak dokumentacji producentów; strona mówi to wprost.
+- **Kalibracja KARIS-8 jako procedura na sprzęcie** — BLOCKED, wymaga
+  modułu i firmware; stan AI „nieskalibrowany" (4) jest pokazywany jako
+  odczyt (podpowiedź diody kanału), nie ustawiany.
+- Brak `GOAL_EPW_do_konca.md` w repozytorium (patrz „Otwarte pytania").
+
 ## Rozszerzenie H — diody świecą naprawdę (2026-12-30, druga maszyna)
 
 Wymaganie: *to, co widzę fizycznie w szafie, ma być na monitorze w tym
@@ -422,6 +602,10 @@ odłożonym drzewie przed rozpoczęciem pracy:
 - `test_logic_visibility.py::test_the_reload_is_audited` — padł raz w pełnym
   przebiegu, przechodzi sam i przechodzi cały swój plik. Zależny od kolejności
   albo od czasu; nie dotyka niczego, co zmieniam.
+- `test_connect_integration.py::test_core_reads_devices_guards_writes_and_reloads`
+  — padł raz w pełnym przebiegu runtime po H+ (wiele `wait(...)` w jednym
+  teście), przeszedł sam cztery razy i w drugim pełnym przebiegu. Niestabilny
+  pod obciążeniem, nie dotyka moich zmian.
 
 ## A3 — PROPOSED, NOT IMPLEMENTED
 
@@ -462,6 +646,11 @@ wykracza poza etap A. Wykracza.
 
 ## Otwarte pytania do właściciela
 
+- **Brak `GOAL_EPW_do_konca.md` w repozytorium** (2026-12-30). Prompt
+  wznowienia odsyła do niego po szczegóły etapów D–G; nie ma go na żadnej
+  gałęzi zdalnej ani lokalnie. Etap D zrobiłem według masterpromptu
+  i rozstrzygnięć z rozmowy (kolejność: masterprompt wygrywa). Jeśli plik
+  zawiera coś ponad to — potrzebuję go przed E.
 - **Brak README płytek w repozytorium.** SEC01 rev. A i FRONT04 rev. A nie są
   nigdzie w repo ani na gałęziach zdalnych. Fakty o SEC pochodzą z treści
   zadania i na etap B wystarczają. O FRONT04 zadanie nie podaje żadnego faktu —
