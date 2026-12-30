@@ -997,7 +997,7 @@ stanu, przycisk „Na żywo”).
   nie rósł bez potrzeby. Jeśli mają być nastawami, to w sekcji `core`.
 - Nic na sprzęcie.
 
-## Poprawka po zgłoszeniu (2026-12-30): źródła nadzoru zasilania
+## Poprawka po zgłoszeniu (2026-12-30): źródła nadzoru zasilania (commit `480ada1`)
 
 Zgłoszenie: lista „Nadzór zasilania” w Strefach podawała wejścia KARIS-8
 (punkty AI). Sterownik (`intrusion_manager._recompute_power_state`) czyta
@@ -1028,6 +1028,49 @@ Pełne zestawy po poprawce (korzeń repo, Python 3.12.10): runtime
 `safety_kernel` — Windows, „Znane tło”); `gui_smoke` + przypięcia 164 passed;
 `shared` + `studio/logic` 2576 passed, 1 skipped; `studio/shell` 384 passed
 (378 + 6), powtórzony po regeneracji pomocy.
+
+## Poprawka CI po otwarciu PR (2026-12-30): dwa zadania czerwone na GitHubie
+
+PR gałęzi pokazał trzy czerwone zadania: „Runtime (push)” po 6 min oraz
+„Studio — Shell” (push i pull_request) po ~25 s. Dostępu do logów
+GitHuba z tej maszyny nie było (brak zalogowanego `gh`), więc oba
+zadania odtworzyłem **dokładnie jak w `ci.yml`**: powłoka w czystym
+venv z samym `studio/shell/requirements.txt` + pytest, runtime w
+kontenerze `python:3.12` (Linux, te same pakiety apt, `pytest -q
+epw_os/tests/` i `pytest -q gui_smoke/` z katalogu `runtime/`,
+`PYTHONPATH=.`). Obie porażki odtworzone jeden do jednego.
+
+- **Studio — Shell**: pięć modułów etapu D (`test_connect_panel`,
+  `test_core_board_panel`, `test_device_assembly`, `test_energy_panel`,
+  `test_module_discovery`) padało przy zbieraniu na `import fastapi` —
+  `tests/_virtual_controller.py` uruchamia prawdziwy runtime
+  (`ModbusDriver` na symulatorze, `CoreBoardService`, `core_board_api`),
+  a zadanie CI instalowało tylko PySide6. Poprawka: zadanie `studio-shell`
+  w `ci.yml` instaluje też `runtime/requirements.txt` (tak jak zadanie
+  `cross-platform` od zawsze); helper robi `pytest.importorskip("fastapi")`
+  z nazwanym powodem, więc venv z samym PySide6 dostaje **5 pominiętych**,
+  nie 5 błędów zbierania. Nic nie osłabione: w CI zależności są i testy
+  chodzą (384 passed w kontenerze Linux).
+- **Runtime**: `pytest -q gui_smoke/` z katalogu `runtime/` padało przy
+  zbieraniu `test_intrusion_module_strip` i `test_intrusion_night_arming`:
+  `intrusion_manager` importuje `from shared import alarm_buttons`
+  (etap E), a pakiet `shared` trafia na `sys.path` dopiero, gdy ktoś
+  zaimportuje `epw_os/core/logic_runtime.py` (tak jest w sterowniku —
+  `epw_core` ładuje silnik logiki wcześnie — i tak było w
+  `epw_os/tests`, ale nie dla modułu zbieranego jako pierwszy w
+  `gui_smoke`). Poprawka: `runtime/conftest.py` **dopisuje** (nigdy nie
+  wstawia na początek) korzeń repozytorium, tą samą regułą co
+  `logic_runtime`. Sterownik bez zmian; `test_headless.py` z `runtime/`
+  przechodził przed i po.
+
+Przebiegi po poprawce — kontener Linux `python:3.12` jak CI:
+`test_headless.py` OK; `epw_os/tests` **2045 passed, 334 skipped, 0 failed**
+(na Linuksie trzy „windowsowe” testy przechodzą); `gui_smoke` **158 passed**;
+`studio/shell/tests` **384 passed**. Windows (korzeń repo, Python 3.12.10):
+`gui_smoke` z `runtime/` CI-style 158 passed; `studio/shell` 384 passed
+(pełny venv) i 355 passed + 5 skipped (venv z samym PySide6);
+`epw_os/tests` 2042 passed, 334 skipped, 3 failed (te same trzy z „Znanego tła”:
+`pty`, `comm_signals`, `safety_kernel`).
 
 ## Środowisko
 

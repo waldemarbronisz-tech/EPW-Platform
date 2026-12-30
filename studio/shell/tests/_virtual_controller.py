@@ -38,6 +38,14 @@ for p in (str(REPO_ROOT), str(RUNTIME)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+# These helpers need the runtime's own dependencies (FastAPI, SQLAlchemy -
+# runtime/requirements.txt), not just the shell's PySide6. A shell-only venv
+# gets a named skip of the etap D modules, not an ImportError at collection;
+# CI installs both files, so there they run.
+import pytest  # noqa: E402
+
+pytest.importorskip("fastapi", reason="etap D tests drive the real runtime: pip install -r runtime/requirements.txt")
+
 from epw_os.core.events import EventBus  # noqa: E402
 from epw_os.drivers.modbus_driver import ModbusDriver  # noqa: E402
 from epw_os.backend.core_board_api import _jsonable  # noqa: E402

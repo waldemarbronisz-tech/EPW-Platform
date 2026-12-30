@@ -147,10 +147,17 @@ jobs:
             libxcb-sync1 libxcb-xkb1 libxcb1 libx11-xcb1 libdbus-1-3 \
             libfontconfig1 libglib2.0-0
 
+      # Etap D (2026-12-30): studio/shell/tests/_virtual_controller.py drives
+      # the REAL runtime (ModbusDriver on the simulator, CoreBoardService,
+      # core_board_api) so the proofs are the runtime's own, not a mirror -
+      # which means this job needs runtime/requirements.txt too, exactly as
+      # the cross-platform job below already does. Without it the five
+      # etap D modules fail at collection on `import fastapi`.
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r studio/shell/requirements.txt
+          pip install -r runtime/requirements.txt
           pip install pytest
 
       - name: Pytest suite
